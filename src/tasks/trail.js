@@ -159,10 +159,14 @@ function smoothPath(points) {
   return d;
 }
 
-/* A kirajzolt görbe mintái (pont + érintő), hogy a csapdákat az útvonal
-   mellé, a vonal két oldalára lehessen tenni — így a vonalat át kell
-   fűzni közöttük. */
-function curveSamples(points, perSeg = 24) {
+/* A csapdák a szakaszokra esnek, a vonal pedig félkörös kitérővel kerüli
+   ki őket: a szakaszt felbontjuk (előtte / mellette / utána), és a görbe
+   ezeken a kerülő pontokon megy át. Ha a kitérő metszést okozna, a csapda
+   kimarad — a vonal egyszerűsége fontosabb. */
+/* A kirajzolt görbe mintái (ugyanaz a Catmull-Rom, mint a smoothPath),
+   hogy a kitérő tényleg elkerülje a csapdát — a pontok távolsága nem elég,
+   a görbe belóghat a csapda fölé. */
+function curveSamples(points, perSeg = 20) {
   const out = [];
   for (let i = 0; i < points.length - 1; i++) {
     const p0 = points[i - 1] || points[i];
@@ -173,37 +177,58 @@ function curveSamples(points, perSeg = 24) {
     const c2 = { x: p2.x - (p3.x - p1.x) / 4, y: p2.y - (p3.y - p1.y) / 4 };
     for (let k = 0; k < perSeg; k++) {
       const t = k / perSeg, mt = 1 - t;
-      const x = mt * mt * mt * p1.x + 3 * mt * mt * t * c1.x + 3 * mt * t * t * c2.x + t * t * t * p2.x;
-      const y = mt * mt * mt * p1.y + 3 * mt * mt * t * c1.y + 3 * mt * t * t * c2.y + t * t * t * p2.y;
-      const dx = 3 * mt * mt * (c1.x - p1.x) + 6 * mt * t * (c2.x - c1.x) + 3 * t * t * (p2.x - c2.x);
-      const dy = 3 * mt * mt * (c1.y - p1.y) + 6 * mt * t * (c2.y - c1.y) + 3 * t * t * (p2.y - c2.y);
-      const l = Math.hypot(dx, dy) || 1;
-      out.push({ x, y, tx: dx / l, ty: dy / l });
+      out.push({
+        x: mt * mt * mt * p1.x + 3 * mt * mt * t * c1.x + 3 * mt * t * t * c2.x + t * t * t * p2.x,
+        y: mt * mt * mt * p1.y + 3 * mt * mt * t * c1.y + 3 * mt * t * t * c2.y + t * t * t * p2.y,
+      });
     }
   }
   return out;
 }
 
-function decoysAlong(nodes, m, rng) {
-  const samples = curveSamples(nodes);
-  if (!samples.length) return [];
+function buildPts(nodes, placed) {
   const out = [];
-  const step = Math.max(3, Math.floor(samples.length / (m * 2)));
-  let side = 1, i = step, guard = 0;
-  while (out.length < m && guard++ < samples.length * 2) {
-    const s = samples[i % samples.length];
-    i += step;
-    const off = 36 + rng.float() * 8;
-    const p = { x: s.x - s.ty * off * side, y: s.y + s.tx * off * side };
-    side = -side;
-    if (p.x < 46 || p.y < 46 || p.x > W - 46 || p.y > H - 46) continue;
-    if (nodes.some((n) => Math.hypot(n.x - p.x, n.y - p.y) < 58)) continue;
-    // a vonal bármely pontjától legalább 30 px — ne érjen hozzá egy visszakanyarodó szakaszhoz
-    if (samples.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 30)) continue;
-    if (out.some((d) => Math.hypot(d.x - p.x, d.y - p.y) < 44)) continue;
-    out.push(p);
+  for (let i = 0; i < nodes.length - 1; i++) {
+    out.push(nodes[i]);
+    const c = placed.find((p) => p.seg === i);
+    if (c) out.push(c.before, c.apex, c.after);
   }
+  out.push(nodes[nodes.length - 1]);
   return out;
+}
+
+function routeWithDecoys(nodes, rng, want) {
+  const R = 40;
+  let placed = [];
+
+  for (let i = 0; i < nodes.length - 1 && placed.length < want; i++) {
+    if (rng.float() >= 0.8) continue;
+    const a = nodes[i], b = nodes[i + 1];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const side = rng.chance(0.5) ? 1 : -1;
+    const before = { x: mid.x - ux * R * 1.05, y: mid.y - uy * R * 1.05 };
+    const apex = { x: mid.x - uy * R * side, y: mid.y + ux * R * side };
+    const after = { x: mid.x + ux * R * 1.05, y: mid.y + uy * R * 1.05 };
+    const cand = { seg: i, mid, before, apex, after };
+
+    const trial = buildPts(nodes, [...placed, cand]);
+    if (!isSimple(trial)) continue;
+    if (curveSamples(trial).some((q) => Math.hypot(q.x - mid.x, q.y - mid.y) < 28)) continue;
+    placed.push(cand);
+  }
+
+  // a végleges görbe a későbbi pontoktól eltérhet: ami mégis közel kerül, kiesik
+  for (let pass = 0; pass < 8; pass++) {
+    const samples = curveSamples(buildPts(nodes, placed));
+    const bad = placed.find((c) => samples.some((q) => Math.hypot(q.x - c.mid.x, q.y - c.mid.y) < 28));
+    if (!bad) break;
+    placed = placed.filter((c) => c !== bad);
+  }
+
+  return { pts: buildPts(nodes, placed), decoys: placed.map((c) => c.mid) };
 }
 
 function cross(o, a, b) {
@@ -232,7 +257,7 @@ export default {
   hint: '1 → A → 2 → B …',
   build(rng, level, opts = {}) {
     const total = [12, 16, 20][level - 1];
-    const decoyCount = [10, 13, 16][level - 1];
+    const decoyCount = [8, 11, 14][level - 1];
     const pad = 70;
 
     const tag = (i) => {
@@ -263,8 +288,9 @@ export default {
       if (bestApex >= 32) break;
     }
 
-    // csapdák az útvonal mellé: a vonalat át kell fűzni közöttük
-    const decoys = nodes ? decoysAlong(nodes, decoyCount, rng) : [];
+    // csapdák az útvonalra: a vonal félkörös kitérővel kerüli ki őket
+    const route = nodes ? routeWithDecoys(nodes, rng, decoyCount) : { pts: [], decoys: [] };
+    const decoys = route.decoys;
 
     // biztonsági háló: kör mentén, szög szerint — garantáltan metszésmentes
     if (!nodes) {
@@ -278,7 +304,7 @@ export default {
     const body = (answers) => {
       let s = '';
       if (answers) {
-        s += `<path d="${smoothPath(nodes)}" fill="none" stroke="#c2402a" stroke-width="2.8" stroke-linecap="round" opacity=".85"/>`;
+        s += `<path d="${smoothPath(route.pts.length ? route.pts : nodes)}" fill="none" stroke="#c2402a" stroke-width="2.8" stroke-linecap="round" opacity=".85"/>`;
       }
       const r = 30;
       const numCol = opts.color ? '#1f4fbf' : '#14181a';
@@ -296,9 +322,9 @@ export default {
         });
       }
 
-      // csapdák: üres, szaggatott körök — nem állomások
+      // csapdák: üres, szaggatott körök az útvonalon — a vonal kikerüli őket
       for (const d of decoys) {
-        s += `<circle cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="21" fill="#ffffff" stroke="#9aa29e" stroke-width="1.7" stroke-dasharray="4 3"/>`;
+        s += `<circle cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="20" fill="#ffffff" stroke="#9aa29e" stroke-width="1.7" stroke-dasharray="4 3"/>`;
       }
 
       return svgWrap(W, H, s);
