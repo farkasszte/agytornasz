@@ -63,17 +63,12 @@ function farthest(rng, pts, n) {
   return chosen;
 }
 
-function scatter(rng, n, decoys, pad) {
+function scatter(rng, n, pad) {
   const bw = W - 2 * pad, bh = H - 2 * pad;
-  let r = Math.sqrt((0.62 * bw * bh) / (n + decoys));
+  let r = Math.sqrt((0.62 * bw * bh) / n);
   for (let tries = 0; tries < 30; tries++) {
     const pts = bridson(rng, pad, pad, bw, bh, r);
-    if (pts.length >= n + decoys) {
-      const chosen = farthest(rng, pts, n);
-      const used = new Set(chosen);
-      const rest = pts.filter((p) => !used.has(p));
-      return { chosen, decoys: rng.shuffle(rest).slice(0, decoys) };
-    }
+    if (pts.length >= n) return farthest(rng, pts, n);
     r *= 0.93;
   }
   return null;
@@ -164,6 +159,53 @@ function smoothPath(points) {
   return d;
 }
 
+/* A kirajzolt görbe mintái (pont + érintő), hogy a csapdákat az útvonal
+   mellé, a vonal két oldalára lehessen tenni — így a vonalat át kell
+   fűzni közöttük. */
+function curveSamples(points, perSeg = 24) {
+  const out = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i - 1] || points[i];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] || points[i + 1];
+    const c1 = { x: p1.x + (p2.x - p0.x) / 4, y: p1.y + (p2.y - p0.y) / 4 };
+    const c2 = { x: p2.x - (p3.x - p1.x) / 4, y: p2.y - (p3.y - p1.y) / 4 };
+    for (let k = 0; k < perSeg; k++) {
+      const t = k / perSeg, mt = 1 - t;
+      const x = mt * mt * mt * p1.x + 3 * mt * mt * t * c1.x + 3 * mt * t * t * c2.x + t * t * t * p2.x;
+      const y = mt * mt * mt * p1.y + 3 * mt * mt * t * c1.y + 3 * mt * t * t * c2.y + t * t * t * p2.y;
+      const dx = 3 * mt * mt * (c1.x - p1.x) + 6 * mt * t * (c2.x - c1.x) + 3 * t * t * (p2.x - c2.x);
+      const dy = 3 * mt * mt * (c1.y - p1.y) + 6 * mt * t * (c2.y - c1.y) + 3 * t * t * (p2.y - c2.y);
+      const l = Math.hypot(dx, dy) || 1;
+      out.push({ x, y, tx: dx / l, ty: dy / l });
+    }
+  }
+  return out;
+}
+
+function decoysAlong(nodes, m, rng) {
+  const samples = curveSamples(nodes);
+  if (!samples.length) return [];
+  const out = [];
+  const step = Math.max(3, Math.floor(samples.length / (m * 2)));
+  let side = 1, i = step, guard = 0;
+  while (out.length < m && guard++ < samples.length * 2) {
+    const s = samples[i % samples.length];
+    i += step;
+    const off = 36 + rng.float() * 8;
+    const p = { x: s.x - s.ty * off * side, y: s.y + s.tx * off * side };
+    side = -side;
+    if (p.x < 46 || p.y < 46 || p.x > W - 46 || p.y > H - 46) continue;
+    if (nodes.some((n) => Math.hypot(n.x - p.x, n.y - p.y) < 58)) continue;
+    // a vonal bármely pontjától legalább 30 px — ne érjen hozzá egy visszakanyarodó szakaszhoz
+    if (samples.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 30)) continue;
+    if (out.some((d) => Math.hypot(d.x - p.x, d.y - p.y) < 44)) continue;
+    out.push(p);
+  }
+  return out;
+}
+
 function cross(o, a, b) {
   return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 }
@@ -190,7 +232,7 @@ export default {
   hint: '1 → A → 2 → B …',
   build(rng, level, opts = {}) {
     const total = [12, 16, 20][level - 1];
-    const decoyCount = [6, 8, 10][level - 1];
+    const decoyCount = [10, 13, 16][level - 1];
     const pad = 70;
 
     const tag = (i) => {
@@ -202,11 +244,10 @@ export default {
     };
 
     // több indulásból a legnagyobb legkisebb szögű láncot tartjuk meg
-    let nodes = null, decoys = [], bestApex = -1, bestLen = Infinity;
+    let nodes = null, bestApex = -1, bestLen = Infinity;
     for (let attempt = 0; attempt < 12; attempt++) {
-      const pack = scatter(rng, total, decoyCount, pad);
-      if (!pack) continue;
-      const pts = pack.chosen;
+      const pts = scatter(rng, total, pad);
+      if (!pts) continue;
       for (let k = 0; k < 6; k++) {
         const order = shorten(pts, untangle(pts, rng));
         const cand = order.map((pi, i) => ({ x: pts[pi].x, y: pts[pi].y, ...tag(i) }));
@@ -215,13 +256,15 @@ export default {
         const len = pathLength(pts, order);
         if (apex > bestApex + 3 || (apex >= bestApex - 3 && len < bestLen - 1)) {
           nodes = cand;
-          decoys = pack.decoys;
           bestApex = apex;
           bestLen = len;
         }
       }
       if (bestApex >= 32) break;
     }
+
+    // csapdák az útvonal mellé: a vonalat át kell fűzni közöttük
+    const decoys = nodes ? decoysAlong(nodes, decoyCount, rng) : [];
 
     // biztonsági háló: kör mentén, szög szerint — garantáltan metszésmentes
     if (!nodes) {
@@ -264,7 +307,7 @@ export default {
     return {
       title: 'Szám–betű vonal',
       instruction:
-        'Kösd össze a pontokat sorban: 1 → A → 2 → B → 3 → C, egészen a végéig. Az üres, szaggatott körök csapdák — nem kell összekötni őket. A vonal nem keresztezi önmagát, és nem kell felemelni a ceruzát.',
+        'Kösd össze a pontokat sorban: 1 → A → 2 → B → 3 → C, egészen a végéig. Az üres, szaggatott körök csapdák: a vonal nem mehet át rajtuk, ki kell kerülni őket. A vonal nem keresztezi önmagát, és nem kell felemelni a ceruzát.',
       weight: 1,
       body,
     };
