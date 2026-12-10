@@ -6,4 +6,6 @@ dist/
 # Vercel
 .vercel
 
-.vercel
+# munkaanyag (nem publikus)
+minta/
+JOG.md

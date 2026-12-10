@@ -1,6 +1,6 @@
-# agytorna — feladatlap-műhely
+# agytornász — feladatlap-műhely
 
-Nyomtatható, generált agytorna-feladatlapok böngészőben. Kilenc feladattípus,
+Nyomtatható, generált agytornász-feladatlapok böngészőben. Kilenc feladattípus,
 A4-es nyomtatás (és PDF a nyomtatási párbeszédből), megoldókulcs, kérhető.
 
 Az oldal szándékosan nem állítja, hogy fejleszti a figyelmet vagy az iskolai
@@ -78,8 +78,8 @@ src/palette.js        színes mód palettája
 src/ink.js            érintőképernyős rajzréteg a lapok fölött
 src/tasks/*.js        egy fájl = egy generátor
 scripts/test-*.mjs    generátor- és rejtvény-tesztek
-JOG.md                szerzői jogi / védjegy-helyzet
-LICENSES.md           betűtípus-licencek (SIL OFL)
+LICENSE               MIT (forráskód)
+LICENSES.md           licencek: MIT + SIL OFL (betűtípusok)
 ```
 
 ### Egy generátor szerződése
@@ -133,6 +133,14 @@ bun scripts/test-puzzles.mjs   # a kirajzolt SVG visszaolvasása:
                                #   labirintus: van összefüggő útvonal
                                #   szín-szó: tinta ≠ szó
 ```
+
+## Licenc és jogi oldal
+
+- A forráskód **MIT** (`LICENSE`), a betűtípusok **SIL OFL 1.1** (`src/fonts/OFL-*.txt`),
+  részletek a `LICENSES.md`-ben.
+- Az élő oldalon **impresszum** és **adatkezelési tájékoztató** van (`#impresszum`,
+  `#adatkezeles`), a láblécből linkelve. Az oldal nem gyűjt adatot: nincs süti,
+  analitika, fiók és űrlap.
 
 ## Ismert korlátok
 

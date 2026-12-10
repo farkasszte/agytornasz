@@ -481,6 +481,19 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 }
 .source-list a:hover{ border-color:var(--ink) }
 
+.legal{ padding:74px 0 70px; border-top:1px solid var(--line); background:var(--band) }
+.legal__grid{ max-width:var(--w); margin:0 auto; padding:0 var(--pad); display:grid; grid-template-columns:1fr 1fr; gap:0 56px }
+.legal__block{ font-size:13.5px; line-height:1.62; color:var(--ink-2) }
+.legal__block h3{ font-family:var(--display); font-size:18px; margin-bottom:10px }
+.legal__block p{ margin:0 0 10px; max-width:62ch }
+.legal__block b{ font-weight:600; color:var(--ink) }
+.legal__block a{ color:var(--ink); text-decoration:none; border-bottom:1px solid var(--line) }
+.legal__block a:hover{ border-color:var(--ink) }
+.legal__date{ color:var(--muted); font-size:12px; margin-top:14px }
+.footer__links{ margin:8px 0 0; font-size:12px; color:#8b938f }
+.footer__links a{ color:#c3cac6; text-decoration:none; border-bottom:1px solid transparent; padding-bottom:1px }
+.footer__links a:hover{ border-color:#c3cac6 }
+
 /* ── footer ───────────────────────────────────────────────── */
 .footer{ background:var(--ink); color:#c3cac6; padding:44px 0 }
 .footer__grid{
@@ -536,6 +549,7 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
   .ledger{ grid-template-columns:1fr }
   .ledger__col + .ledger__col{ border-left:0; padding-left:0; border-top:1px solid var(--line); margin-top:22px }
   .uses__grid{ grid-template-columns:1fr }
+  .legal__grid{ grid-template-columns:1fr; gap:24px }
   .footer__grid{ grid-template-columns:1fr; gap:14px }
   .source-list li{ grid-template-columns:22px minmax(0,1fr) }
   .source-list a{ grid-column:2; grid-row:auto; justify-self:start; margin-top:4px }

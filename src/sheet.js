@@ -55,7 +55,7 @@ function pageHTML(page, { cfg, index, total, answer }) {
 
   return `<div class="page-stage"><div class="page${answer ? ' page--answer' : ''}${mono}">
     <header class="sheet-head">
-      <div class="sheet-brand">agytorna<small>${brand} · ${LEVELS[cfg.level]}</small></div>
+      <div class="sheet-brand">agytornász<small>${brand} · ${LEVELS[cfg.level]}</small></div>
       <div class="sheet-fields">
         ${field('Név', cfg.head.name)}
         ${field('Dátum', cfg.head.date)}
@@ -64,7 +64,7 @@ function pageHTML(page, { cfg, index, total, answer }) {
     </header>
     <div class="sheet-body">${tasks}</div>
     <footer class="sheet-foot">
-      <span>agytorna — feladatlap-műhely</span>
+      <span>agytornász — feladatlap-műhely</span>
       <span>változat ${esc(String(cfg.seed))}</span>
       <span>${index} / ${total}</span>
     </footer>

@@ -1,5 +1,13 @@
 # Licencek
 
+## Forráskód
+
+MIT License — © 2026 Farkas Gergely. A teljes szöveg: [`LICENSE`](LICENSE).
+
+A MIT a forráskódra vonatkozik (a generátorokra, a lapösszeállításra, a
+stílusokra). Nem terjed ki a betűtípusokra és nem a felhasználó által
+mentett/nyomtatott lapokra.
+
 ## Betűtípusok
 
 A projektben helyben tárolt betűtípusok a SIL Open Font License 1.1 alatt
@@ -17,13 +25,12 @@ A woff2 fájlok a Google Fonts API-ból származnak, változatlanul.
 Minden feladat saját generátorral készül, minden ábra saját SVG.
 Harmadik féltől származó rejtvény, szólista, ikon vagy fotó nincs a projektben.
 
+A generált feladatlapok szabadon nyomtathatók, tanórán és otthon
+felhasználhatók. A teljes feladatkészlet vagy a generátor kereskedelmi
+újraterjesztése nem engedett.
+
 ## Szöveg és kutatás
 
-A tudományos hivatkozások szerzői, évszámmal és folyóirattal szerepelnek;
-a szöveg átfogalmazás, nem másolat.
-
-## Kód
-
-A forráskód felhasználási feltétele még nincs kitűzve (belső projekt).
-Nyilvános közzététel előtt érdemes licencet választani (pl. MIT a kódra,
-CC BY 4.0 a szövegre) — ezt a `JOG.md` 7. pontja is jelzi.
+A tudományos hivatkozások szerzővel, évszámmal és folyóirattal szerepelnek;
+a szöveg átfogalmazás, nem másolat. Az idézett művek jogai a szerzőké és a
+kiadóké.

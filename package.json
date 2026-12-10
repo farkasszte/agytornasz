@@ -1,9 +1,10 @@
 {
-  "name": "agytorna",
+  "name": "agytornasz",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Nyomtatható agytorna feladatlap-generátor",
+  "description": "Nyomtatható agytornász feladatlap-generátor",
+  "license": "MIT",
   "scripts": {
     "dev": "vite --port 3210 --strictPort",
     "build": "vite build",
