@@ -142,6 +142,22 @@ function shorten(pts, order) {
 
 /* A pontokon átfutó sima görbe (Catmull-Rom → köbös Bézier), hogy a
    megoldásvonal ívezzen, ne törjön meg minden pontnál. */
+/* Centripetális Catmull-Rom (alpha = 0,5): a tangens a pontok távolságával
+   skálázódik, ezért a görbe nem lő túl a csomópontokon és nem csinál hurkot
+   éles szögeknél — a klasszikus 1/4-es változat igen. */
+function crControls(p0, p1, p2, p3, alpha = 0.5) {
+  const d = (a, b) => Math.max(1e-3, Math.hypot(b.x - a.x, b.y - a.y)) ** alpha;
+  const t0 = 0, t1 = t0 + d(p0, p1), t2 = t1 + d(p1, p2), t3 = t2 + d(p2, p3);
+  const m1x = (t2 - t1) * ((p1.x - p0.x) / (t1 - t0) - (p2.x - p0.x) / (t2 - t0) + (p2.x - p1.x) / (t2 - t1));
+  const m1y = (t2 - t1) * ((p1.y - p0.y) / (t1 - t0) - (p2.y - p0.y) / (t2 - t0) + (p2.y - p1.y) / (t2 - t1));
+  const m2x = (t2 - t1) * ((p2.x - p1.x) / (t2 - t1) - (p3.x - p1.x) / (t3 - t1) + (p3.x - p2.x) / (t3 - t2));
+  const m2y = (t2 - t1) * ((p2.y - p1.y) / (t2 - t1) - (p3.y - p1.y) / (t3 - t1) + (p3.y - p2.y) / (t3 - t2));
+  return {
+    c1: { x: p1.x + m1x / 3, y: p1.y + m1y / 3 },
+    c2: { x: p2.x - m2x / 3, y: p2.y - m2y / 3 },
+  };
+}
+
 function smoothPath(points) {
   if (points.length < 2) return '';
   let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
@@ -150,11 +166,8 @@ function smoothPath(points) {
     const p1 = points[i];
     const p2 = points[i + 1];
     const p3 = points[i + 2] || points[i + 1];
-    const c1x = p1.x + (p2.x - p0.x) / 4;
-    const c1y = p1.y + (p2.y - p0.y) / 4;
-    const c2x = p2.x - (p3.x - p1.x) / 4;
-    const c2y = p2.y - (p3.y - p1.y) / 4;
-    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    const { c1, c2 } = crControls(p0, p1, p2, p3);
+    d += ` C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)}, ${c2.x.toFixed(1)} ${c2.y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
   }
   return d;
 }
@@ -173,8 +186,7 @@ function curveSamples(points, perSeg = 20) {
     const p1 = points[i];
     const p2 = points[i + 1];
     const p3 = points[i + 2] || points[i + 1];
-    const c1 = { x: p1.x + (p2.x - p0.x) / 4, y: p1.y + (p2.y - p0.y) / 4 };
-    const c2 = { x: p2.x - (p3.x - p1.x) / 4, y: p2.y - (p3.y - p1.y) / 4 };
+    const { c1, c2 } = crControls(p0, p1, p2, p3);
     for (let k = 0; k < perSeg; k++) {
       const t = k / perSeg, mt = 1 - t;
       out.push({
@@ -206,18 +218,30 @@ function routeWithDecoys(nodes, rng, want) {
     const a = nodes[i], b = nodes[i + 1];
     const dx = b.x - a.x, dy = b.y - a.y;
     const len = Math.hypot(dx, dy) || 1;
+    if (len < 116) continue; // rövid szakaszon a kitérő nem fér el a csomópontok között
     const ux = dx / len, uy = dy / len;
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const side = rng.chance(0.5) ? 1 : -1;
-    const before = { x: mid.x - ux * R * 1.05, y: mid.y - uy * R * 1.05 };
-    const apex = { x: mid.x - uy * R * side, y: mid.y + ux * R * side };
-    const after = { x: mid.x + ux * R * 1.05, y: mid.y + uy * R * 1.05 };
-    const cand = { seg: i, mid, before, apex, after };
+    const off = Math.min(R * 1.05, len * 0.28, len / 2 - 34);
 
-    const trial = buildPts(nodes, [...placed, cand]);
-    if (!isSimple(trial)) continue;
-    if (curveSamples(trial).some((q) => Math.hypot(q.x - mid.x, q.y - mid.y) < 28)) continue;
-    placed.push(cand);
+    // mindkét oldalt megpróbáljuk: a rövidebb kitérő lóg be kevésbé a szomszédok közé
+    let best = null, bestLen = Infinity;
+    for (const side of [1, -1]) {
+      const before = { x: mid.x - ux * off, y: mid.y - uy * off };
+      const apex = { x: mid.x - uy * R * side, y: mid.y + ux * R * side };
+      const after = { x: mid.x + ux * off, y: mid.y + uy * off };
+      const cand = { seg: i, mid, before, apex, after };
+
+      const trial = buildPts(nodes, [...placed, cand]);
+      if (!isSimple(trial)) continue;
+      const samples = curveSamples(trial);
+      if (samples.some((q) => Math.hypot(q.x - mid.x, q.y - mid.y) < 28)) continue;
+      let plen = 0;
+      for (let k = 1; k < samples.length; k++) {
+        plen += Math.hypot(samples[k].x - samples[k - 1].x, samples[k].y - samples[k - 1].y);
+      }
+      if (plen < bestLen) { best = cand; bestLen = plen; }
+    }
+    if (best) placed.push(best);
   }
 
   // a végleges görbe a későbbi pontoktól eltérhet: ami mégis közel kerül, kiesik
@@ -257,7 +281,7 @@ export default {
   hint: '1 → A → 2 → B …',
   build(rng, level, opts = {}) {
     const total = [12, 16, 20][level - 1];
-    const decoyCount = [8, 11, 14][level - 1];
+    const decoyCount = [8, 10, 12][level - 1];
     const pad = 70;
 
     const tag = (i) => {
