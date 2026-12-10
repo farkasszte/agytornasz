@@ -10,7 +10,8 @@ export function svgWrap(w, h, inner) {
 
 export function text(x, y, s, { size = 20, cls = 'tsk-num', anchor = 'middle', weight = null, fill = null, opacity = null } = {}) {
   const w = weight ? ` font-weight="${weight}"` : '';
-  const f = fill ? ` fill="${fill}"` : '';
+  // inline style: erősebb, mint a .tsk-* osztályok CSS fill-je
+  const f = fill ? ` style="fill:${fill}"` : '';
   const o = opacity != null ? ` opacity="${opacity}"` : '';
   return `<text x="${x}" y="${y}" class="${cls}" font-size="${size}" text-anchor="${anchor}" dominant-baseline="central"${w}${f}${o}>${esc(s)}</text>`;
 }
