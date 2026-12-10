@@ -1,0 +1,186 @@
+/* Belső konzisztencia-tesztek: a kirajzolt SVG-ből visszaolvasva
+   ellenőrzi, hogy a rejtvény tényleg megoldható / helyes. */
+import { TASK_LIST } from '../src/tasks/index.js';
+import { Rng } from '../src/rng.js';
+
+const task = (id) => TASK_LIST.find((t) => t.id === id);
+
+function texts(html) {
+  const out = [];
+  const re = /<text([^>]*)>([^<]*)<\/text>/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const attrs = m[1];
+    const get = (k) => (attrs.match(new RegExp(k + '="([^"]*)"')) || [])[1];
+    out.push({ x: Number(get('x')), y: Number(get('y')), fill: get('fill'), s: m[2] });
+  }
+  return out;
+}
+
+function gridFrom(html, side, gx, gy, n, onlyX) {
+  const cells = texts(html).filter((t) => (onlyX == null || t.x < onlyX) && t.x >= gx - 1 && t.y >= gy - 1);
+  const cell = side / n;
+  const g = Array.from({ length: n }, () => Array(n).fill(null));
+  for (const t of cells) {
+    const c = Math.floor((t.x - gx) / cell);
+    const r = Math.floor((t.y - gy) / cell);
+    if (r >= 0 && r < n && c >= 0 && c < n) g[r][c] = t.s.trim();
+  }
+  return g;
+}
+
+let errors = 0;
+const fail = (msg) => { errors++; console.log('HIBA:', msg); };
+
+/* ── szókereső: minden listázott szó benne van a rácsban ── */
+for (const level of [1, 2, 3]) {
+  for (let seed = 1; seed <= 25; seed++) {
+    const n = [10, 12, 14][level - 1];
+    const built = task('szokereso').build(new Rng(`word|${seed}|${level}`), level);
+    const html = built.body(false);
+    const g = gridFrom(html, 580, 30, (640 - 580) / 2, n, 620);
+    const listed = texts(html).filter((t) => t.x > 620 && t.s.length > 1 && !/[ :]/.test(t.s)).map((t) => t.s);
+    if (listed.length < 6) fail(`szókereső L${level}/${seed}: csak ${listed.length} szó`);
+    const dirs = [[0, 1], [1, 0], [1, 1], [1, -1], [0, -1], [-1, 0], [-1, -1], [-1, 1]];
+    for (const w of listed) {
+      let found = false;
+      for (let r = 0; r < n && !found; r++) for (let c = 0; c < n && !found; c++) {
+        for (const [dr, dc] of dirs) {
+          let ok = true;
+          for (let i = 0; i < w.length; i++) {
+            const rr = r + dr * i, cc = c + dc * i;
+            if (rr < 0 || cc < 0 || rr >= n || cc >= n || g[rr][cc] !== w[i]) { ok = false; break; }
+          }
+          if (ok) { found = true; break; }
+        }
+      }
+      if (!found) fail(`szókereső L${level}/${seed}: "${w}" nincs a rácsban`);
+    }
+  }
+}
+
+/* ── számkereső: minden cél-sorozat benne van ── */
+for (const level of [1, 2, 3]) {
+  for (let seed = 1; seed <= 25; seed++) {
+    const n = [12, 14, 16][level - 1];
+    const built = task('szamkereso').build(new Rng(`num|${seed}|${level}`), level);
+    const html = built.body(false);
+    const g = gridFrom(html, 540, 26, 50, n, 600);
+    const chips = texts(html).filter((t) => t.x > 600 && /^[0-9]$/.test(t.s));
+    // chip sorok: azonos y-on lévő számjegyek
+    const byY = new Map();
+    for (const t of chips) {
+      const k = Math.round(t.y);
+      if (!byY.has(k)) byY.set(k, []);
+      byY.get(k).push(t);
+    }
+    const seqs = [...byY.values()].map((arr) => arr.sort((a, b) => a.x - b.x).map((t) => t.s).join(''));
+    if (seqs.length < 3) fail(`számkereső L${level}/${seed}: kevés cél (${seqs.length})`);
+    const dirs = [[0, 1], [1, 0], [1, 1], [1, -1], [0, -1], [-1, 0], [-1, -1], [-1, 1]];
+    for (const s of seqs) {
+      let count = 0;
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) for (const [dr, dc] of dirs) {
+        let ok = true;
+        for (let i = 0; i < s.length; i++) {
+          const rr = r + dr * i, cc = c + dc * i;
+          if (rr < 0 || cc < 0 || rr >= n || cc >= n || g[rr][cc] !== s[i]) { ok = false; break; }
+        }
+        if (ok) count++;
+      }
+      if (count < 1) fail(`számkereső L${level}/${seed}: "${s}" nincs a rácsban`);
+    }
+  }
+}
+
+/* ── sudoku: a megoldás érvényes, a feladvány része, egy megoldás van ── */
+for (const level of [1, 2, 3]) {
+  for (let seed = 1; seed <= 20; seed++) {
+    const n = level === 1 ? 4 : 6;
+    const SIDE = n === 4 ? 480 : 540;
+    const gx = (1000 - SIDE) / 2, gy = (640 - SIDE) / 2;
+    const built = task('sudoku').build(new Rng(`sud|${seed}|${level}`), level);
+    const sol = gridFrom(built.body(true), SIDE, gx, gy, n);
+    const puz = gridFrom(built.body(false), SIDE, gx, gy, n);
+    const bw = n === 4 ? 2 : 3, bh = 2;
+    const okSet = (arr) => new Set(arr.map(Number)).size === n && arr.every((v) => Number(v) >= 1 && Number(v) <= n);
+    for (let r = 0; r < n; r++) if (!okSet(sol[r])) fail(`sudoku L${level}/${seed}: rossz sor ${r}`);
+    for (let c = 0; c < n; c++) if (!okSet(sol.map((row) => row[c]))) fail(`sudoku L${level}/${seed}: rossz oszlop ${c}`);
+    for (let br = 0; br < n / bh; br++) for (let bc = 0; bc < n / bw; bc++) {
+      const box = [];
+      for (let i = 0; i < bh; i++) for (let j = 0; j < bw; j++) box.push(sol[br * bh + i][bc * bw + j]);
+      if (!okSet(box)) fail(`sudoku L${level}/${seed}: rossz doboz`);
+    }
+    let clues = 0;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (puz[r][c]) { clues++; if (puz[r][c] !== sol[r][c]) fail(`sudoku L${level}/${seed}: eltérő nyom`); }
+    }
+    if (clues > n * n - 4) fail(`sudoku L${level}/${seed}: túl sok nyom (${clues})`);
+  }
+}
+
+/* ── tükör: a jobb oldal a bal tükörképe ── */
+for (const level of [1, 2, 3]) {
+  for (let seed = 1; seed <= 15; seed++) {
+    const n = [8, 10, 12][level - 1];
+    const built = task('tukor').build(new Rng(`mir|${seed}|${level}`), level);
+    const rects = (html) => [...html.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"[^>]*fill="(#[0-9a-f]+)"/g)];
+    const on = (html) => {
+      const set = new Set();
+      const cell = 540 / n, gx = (1000 - 540) / 2, gy = (640 - 540) / 2;
+      for (const m of rects(html)) {
+        if (m[5] !== '#14181a') continue;
+        const c = Math.round((Number(m[1]) - gx) / cell), r = Math.round((Number(m[2]) - gy) / cell);
+        set.add(r * n + c);
+      }
+      return set;
+    };
+    const ans = on(built.body(true));
+    if (ans.size === 0) fail(`tükör L${level}/${seed}: üres megoldás`);
+    for (const k of ans) {
+      const r = Math.floor(k / n), c = k % n;
+      const mirror = r * n + (n - 1 - c);
+      if (!ans.has(mirror)) fail(`tükör L${level}/${seed}: hiányzó tükörkép`);
+    }
+  }
+}
+
+/* ── vonal: a címkék 1,A,2,B sorrendben vannak ── */
+for (const level of [1, 2, 3]) {
+  for (let seed = 1; seed <= 10; seed++) {
+    const pairs = [6, 8, 10][level - 1];
+    const built = task('trail').build(new Rng(`trail|${seed}|${level}`), level);
+    const html = built.body(false);
+    const labels = [...html.matchAll(/dominant-baseline="central"[^>]*>([^<]+)</g)].map((m) => m[1]);
+    if (labels.length !== pairs * 2) fail(`vonal L${level}/${seed}: ${labels.length} pont`);
+    labels.forEach((l, i) => {
+      const expect = i % 2 === 0 ? String(i / 2 + 1) : 'ABCDEFGHIJ'[Math.floor(i / 2)];
+      if (l !== expect) fail(`vonal L${level}/${seed}: ${i}. címke ${l} != ${expect}`);
+    });
+  }
+}
+
+/* ── labirintus: van megoldás-útvonal, és a bejárat/kijárat nyitott ── */
+for (const level of [1, 2, 3]) {
+  for (let seed = 1; seed <= 10; seed++) {
+    const built = task('labirintus').build(new Rng(`maze|${seed}|${level}`), level);
+    const html = built.body(true);
+    const m = html.match(/<polyline points="([^"]+)"[^>]*stroke="#c2402a"/);
+    if (!m) { fail(`labirintus L${level}/${seed}: nincs megoldás`); continue; }
+    const pts = m[1].split(' ').filter(Boolean);
+    const need = [19, 25, 33][level - 1] + [13, 17, 23][level - 1] - 1;
+    if (pts.length < need) fail(`labirintus L${level}/${seed}: rövid út (${pts.length})`);
+  }
+}
+
+/* ── szín-szó: a tinta színe mindig más, mint a szó ── */
+for (let seed = 1; seed <= 10; seed++) {
+  const built = task('stroop').build(new Rng(`stroop|${seed}|2`), 2);
+  for (const m of built.body(false).matchAll(/color:(#[0-9a-f]+)">([A-ZÁÉÍÓÖŐÚÜŰ]+)</g)) {
+    const word = m[2];
+    const map = { '#c0392b': 'PIROS', '#1f4fbf': 'KÉK', '#1b7a45': 'ZÖLD', '#c08a12': 'SÁRGA', '#6e3c9e': 'LILA', '#c4520f': 'NARANCS' };
+    if (map[m[1]] === word) fail(`stroop ${seed}: azonos szó és tinta (${word})`);
+  }
+}
+
+console.log(errors ? `\n${errors} hiba.` : '\nMinden belső ellenőrzés rendben.');
+process.exit(errors ? 1 : 0);

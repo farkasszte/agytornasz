@@ -1,0 +1,145 @@
+# agytorna — feladatlap-műhely
+
+Nyomtatható, generált agytorna-feladatlapok böngészőben. Kilenc feladattípus,
+A4-es nyomtatás (és PDF a nyomtatási párbeszédből), megoldókulcs, kérhető.
+
+Az oldal szándékosan nem állítja, hogy fejleszti a figyelmet vagy az iskolai
+teljesítményt: a Brain Gym és a „brain training” irodalmában ilyen hatást nem
+sikerült igazolni. A feladatlap jó szünet, jó játék és jó gyakorlás — ennyi.
+A részletes indoklás és a források az oldal „Mit mond a kutatás” szakaszában
+vannak, a lényeg itt is:
+
+| Állítás | Amit a vizsgálatok mutatnak | Forrás |
+|---|---|---|
+| A Brain Gym mozgásai fejlesztik a tanulást | 5 lektorált vizsgálat, mind „súlyos módszertani hibákkal”; a hivatkozott írások 64%-a a szervezet saját, lektorálás nélküli lapjában jelent meg | Hyatt 2007; Spaulding, Mostert & Beam 2010 |
+| A gyakorlatok tudományos alapja az agyfélteke-integráció | A Brain Gym International maga írja: „empirikus tapasztalat, nem neurológiai kutatás”; a bizonyíték anekdota | Wellcome Trust 2014 |
+| A számítógépes agytorna fejleszti az elmét | 11 430 fő, 6 hét: minden gyakorolt feladatban javulás, a nem gyakoroltakban semmi átvitel | Owen és mtsai 2010 (Nature) |
+| A „brain training” ipar bizonyítékai erősek | 132 hivatkozott cikk: kevés bizonyíték távoli átvitelre, egyik sem felelt meg minden minőségi elvárásnak | Simons és mtsai 2016 |
+| A munkamemória-tréning átjár a tanulásba | Rövid távú, feladatspecifikus javulás; intelligencia- és tanulási átvitel nincs | Melby-Lervåg, Redick & Hulme 2016; Cortese és mtsai 2015 |
+| A mozgás viszont számít | 92 RCT, 25 334 gyerek: az órai odafigyelésre nagy (bizonytalan) hatás, a fluid intelligenciára kicsi; az általános figyelemre nincs egyértelmű haszon | Vasilopoulos és mtsai 2023 |
+
+## Futtatás
+
+```bash
+bun install
+bun run dev        # http://localhost:3210
+bun run build      # dist/
+bun run preview    # a build ellenőrzése, 3211
+```
+
+Nincs backend, nincs fiók, nincs analitika: minden a böngészőben készül.
+
+## Feladattípusok
+
+| id | név | mit generál | súly |
+|---|---|---|---|
+| `szamkereso` | Számkereső | rejtett számsorok rácsban (egyedi előfordulás ellenőrzéssel) | 1 |
+| `szokereso` | Szókereső | magyar szavak 8 irányban, témánként | 1 |
+| `jelkod` | Jelkód | szimbólumkulcs + kódolt üzenet (48 jelvariáns) | 1 |
+| `labirintus` | Labirintus | DFS-labirintus, megoldásútvonallal | 2 |
+| `trail` | Szám–betű vonal | 1 → A → 2 → B pontok, jitterelt elrendezés | 1 |
+| `sorozat` | Számsorozatok | 8 szabálytípus (+, −, ×, váltakozó, lépcső, négyzet, Fibonacci) | 1 |
+| `tukor` | Tükörrajz | fél minta, tengelyre tükrözve | 1 |
+| `sudoku` | Minisudoku | 4×4 / 6×6, egyedi megoldás ellenőrzéssel | 1 |
+| `stroop` | Szín-szó tábla | szó és tintaszín szándékos ütköztetése | 1 |
+
+## Színes mód
+
+A „Színes feladatok” kapcsoló (alapból be) nem a feladat nehézségét változtatja,
+hanem a jelölést: a szám- és szókeresőben minden cél saját színt kap (a keresőlista
+és a megoldókulcs azonos színkóddal), a sudoku dobozai halvány tónust, a
+szám–betű vonal két színt, a labirintus zöld/piros be- és kijáratot, a tükörrajz
+kék tengelyt. Kikapcsolva minden fekete-fehér — a feladat ugyanaz marad.
+
+A színek a `src/palette.js`-ben vannak; a generátorok `build(rng, level, opts)`
+harmadik paraméterében kapják meg (`opts.color`).
+
+## Érintőképernyő
+
+- **Rajz mód**: a lapok fölé vászon kerül (`src/ink.js`), ujjal vagy tollal
+  lehet rájuk dolgozni; visszavonás és törlés oldalanként.
+- **Nagyítás**: 100–240% között, a lap 1:1 méretben is megnézhető; a nagyított
+  lap az előnézetben görgethető. Mobilon ez a gyakorlati mód.
+- A vászon csak az előnézetben létezik: a nyomtatott lapra nem kerül rá, és a
+  `#printRoot` másolatban nem is jelenik meg.
+- A rajz nem javítja magát: ez kézírásos megoldás, nem automatikus teszt.
+
+## Szerkezet
+
+```
+index.html            tartalom (magyar, egy oldal)
+src/style.css         design + A4 oldal-stílus + print media
+src/fonts.css         helyben tárolt woff2 (Zilla Slab, IBM Plex Sans)
+src/main.js           űrlap ⇄ állapot, előnézet, méretezés, nyomtatás
+src/sheet.js          lapösszeállítás, tördelés, oldal-HTML
+src/rng.js            mulberry32 + seed → determinisztikus lap
+src/svg.js            SVG-segédek (mindent SVG-be rajzolunk: vektoros nyomtatás)
+src/palette.js        színes mód palettája
+src/ink.js            érintőképernyős rajzréteg a lapok fölött
+src/tasks/*.js        egy fájl = egy generátor
+scripts/test-*.mjs    generátor- és rejtvény-tesztek
+JOG.md                szerzői jogi / védjegy-helyzet
+LICENSES.md           betűtípus-licencek (SIL OFL)
+```
+
+### Egy generátor szerződése
+
+```js
+export default {
+  id: 'pelda', name: 'Példa', hint: 'egy soros leírás',
+  build(rng, level) {
+    // rng: determinisztikus (ugyanaz a seed → ugyanaz a feladat)
+    // level: 1 | 2 | 3
+    return {
+      title: 'Példa', instruction: 'Mit kell csinálni?',
+      weight: 1,                    // 1 = fél oldal, 2 = egész oldal
+      tag: 'színes nyomtatás',      // opcionális jelvény a cím mellett
+      body(answers) { return '<svg …>…</svg>' },  // answers=true → megoldás
+    };
+  },
+};
+```
+
+Új típus felvétele: tedd be a fájlt, importáld a `src/tasks/index.js`-ben,
+és vedd fel az `ICONS` közé (a választóhoz kell egy 24×24-es ikon).
+
+### Tördelés
+
+- `weight: 2` (labirintus) mindig külön oldalt kap.
+- A fél oldalas feladatok kettesével kerülnek egy lapra.
+- Ha marad egy magányos fél oldalas feladat, az a lap közepére kerül
+  (`.task--solo`), hogy ne csússzon a fejléc alá.
+- A megoldókulcs a tartalom mögé kerül, ugyanazzal a tördeléssel, oldalpáronként.
+
+## Nyomtatás / PDF
+
+- `@page { size: A4; margin: 0 }`, a lap `.page` 210×297 mm, belső margó 12–13 mm.
+- A nyomtatásra szánt DOM külön konténerben (`#printRoot`) él, hogy a weboldal
+  semmilyen eleme ne szivárogjon a papírra.
+- A fájl minden méretet mm/pt-ben ad meg, tehát a nyomtatás nem függ a képernyőtől.
+- PDF: a nyomtatási párbeszédben „Mentés PDF-be”, A4, margó nélkül. A kimenet
+  vektoros (Chrome-mal ellenőrizve: 6 oldal → 6 PDF-oldal, 595×842 pt).
+
+## Tesztek
+
+```bash
+bun scripts/test-tasks.mjs     # 1080 generálás: nincs kivétel, nincs NaN/undefined
+bun scripts/test-puzzles.mjs   # a kirajzolt SVG visszaolvasása:
+                               #   szókereső: minden szó benne van a rácsban
+                               #   számkereső: minden célsorozat megtalálható
+                               #   sudoku: érvényes, egyedi megoldás
+                               #   tükör: a megoldás tényleg tükröz
+                               #   vonal: 1, A, 2, B sorrend
+                               #   labirintus: van összefüggő útvonal
+                               #   szín-szó: tinta ≠ szó
+```
+
+## Ismert korlátok
+
+- A szín-szó tábla színes nyomtatást kíván (a feladat lényege a szín).
+- A szókereső 8 irányban dolgozik, a magyar kétjegyű betűk (CS, SZ, GY…)
+  külön cellába kerülnek — ez a műfaj szokásos kompromisszuma.
+- A feladatok nem adaptívak: nincs mérés, nincs nehézségállítás játék közben.
+- Nincs mentés: a „változat” szám és a link őrzi meg az összeállítást.
+- A nyomtatási margó nulla; ha a nyomtató nem tud margó nélkül, 100%-os
+  méretezést kell választani, különben a szélső feladat levágódhat.

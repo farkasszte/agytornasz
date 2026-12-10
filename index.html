@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agytorna — nyomtatható feladatlapok, őszinte felirattal</title>
+<meta name="description" content="Generált, nyomtatható agytorna-feladatlapok 9 feladattípusból, A4-ben, PDF-be is. A gyakorlatok jó szünetet adnak; fejlesztő hatást nem ígérünk, mert arra nincs bizonyíték.">
+<meta property="og:title" content="Agytorna — nyomtatható feladatlapok">
+<meta property="og:description" content="Kilenc generált feladattípus, A4-es nyomtatás, megoldókulcs. Játék, nem terápia.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2314181a'/%3E%3Cg stroke='%23ffe066' stroke-width='2.2'%3E%3Cpath d='M6 12h20M6 20h20M12 6v20M20 6v20'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="./src/fonts.css">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+
+<div class="site">
+
+  <header class="topbar">
+    <a class="brand" href="#top">
+      <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1" y="1" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M11 3v26M21 3v26M3 11h26M3 21h26" stroke="currentColor" stroke-width="1" opacity=".45"/>
+        <path d="M7 24 L13 15 L19 20 L25 8" fill="none" stroke="currentColor" stroke-width="2.4"/>
+      </svg>
+      <span class="brand__name">agytorna</span>
+      <span class="brand__sub">feladatlap-műhely</span>
+    </a>
+
+    <nav class="nav" aria-label="Fő navigáció">
+      <a href="#generator">Feladatlapok</a>
+      <a href="#kutatas">Mit mond a kutatás</a>
+      <a href="#gyik">Gyakori kérdések</a>
+      <a href="#forrasok">Források</a>
+    </nav>
+
+    <a class="btn btn--primary btn--sm topbar__cta" href="#generator">Lapot generálok</a>
+  </header>
+
+  <main id="top">
+
+    <!-- ───────────────────────── hero ───────────────────────── -->
+    <section class="hero">
+      <div class="hero__grid">
+        <div class="hero__copy">
+          <p class="kicker"><span class="hl">Nyomtatható feladatlapok</span> — gyereknek, felnőttnek, szünetre</p>
+
+          <h1>Agytorna.<br><span class="dim">Nem agyfejlesztés.</span></h1>
+
+          <p class="lede">
+            Kilenc feladattípusból generálunk nyomtatható A4-es lapot: számkeresőt, labirintust,
+            szókeresőt, minisudokut és társait. Beállítod, kattintasz, nyomtatsz.
+            A lapok jó szünetet és jó játékot adnak — fejlesztő hatást viszont nem ígérünk,
+            mert ilyet a kutatások nem találtak.
+          </p>
+
+          <div class="hero__actions">
+            <a class="btn btn--primary" href="#generator">Feladatlapot kérek</a>
+            <a class="btn btn--ghost" href="#kutatas">Miért nem ígérünk fejlesztést?</a>
+          </div>
+
+          <dl class="facts">
+            <div><dt>9</dt><dd>feladattípus, mind generált</dd></div>
+            <div><dt>A4</dt><dd>nyomtatásra méretezve</dd></div>
+            <div><dt>∞</dt><dd>változat, mindig más sorrend</dd></div>
+            <div><dt>0</dt><dd>regisztráció, reklám, adatgyűjtés</dd></div>
+          </dl>
+        </div>
+
+        <div class="hero__sheet">
+          <div class="sheet-frame">
+            <div class="page-stage" id="heroStage"></div>
+          </div>
+          <p class="caption"><span class="dot"></span> Élő minta — ugyanaz a generátor, ami a lapodat csinálja.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── generator ───────────────────────── -->
+    <section class="gen" id="generator">
+      <header class="sec-head">
+        <p class="sec-kicker">Feladatlap-összeállító</p>
+        <h2>Állítsd össze a lapot</h2>
+        <p class="sec-lede">
+          A bal oldalon választasz, a jobb oldalon azonnal látod, mi kerül a nyomtatóba.
+          Minden feladat saját helyére kerül, a végére pedig kérhetsz megoldókulcsot.
+        </p>
+      </header>
+
+      <div class="gen__grid">
+        <form class="panel" id="controls" autocomplete="off">
+          <fieldset class="field">
+            <legend class="field__label">Feladattípusok <span class="field__hint" id="typeCount"></span></legend>
+            <div class="types" id="typeList"></div>
+            <div class="field__tools">
+              <button type="button" class="linkbtn" data-types="all">Mind</button>
+              <button type="button" class="linkbtn" data-types="random">Véletlen három</button>
+            </div>
+          </fieldset>
+
+          <fieldset class="field">
+            <legend class="field__label">Nehézség</legend>
+            <div class="seg" role="radiogroup" aria-label="Nehézség">
+              <label><input type="radio" name="level" value="1"><span>Könnyű<small>6–8 év</small></span></label>
+              <label><input type="radio" name="level" value="2"><span>Közepes<small>9–11 év</small></span></label>
+              <label><input type="radio" name="level" value="3"><span>Nehéz<small>12+</small></span></label>
+            </div>
+          </fieldset>
+
+          <div class="field-row">
+            <div class="field">
+              <label class="field__label" for="count">Hány feladat</label>
+              <select id="count" class="input">
+                <option value="2">2 feladat</option>
+                <option value="4">4 feladat</option>
+                <option value="6">6 feladat</option>
+                <option value="8">8 feladat</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field__label" for="variant">Változat</label>
+              <div class="seedbox">
+                <input id="variant" class="input input--mono" inputmode="numeric" value="1842" aria-label="Változat száma">
+                <button type="button" class="btn btn--ghost btn--icon" id="reroll" title="Új változat">↻</button>
+              </div>
+            </div>
+          </div>
+
+          <fieldset class="field">
+            <legend class="field__label">Fejléc a lapra <span class="field__hint">elhagyható</span></legend>
+            <div class="field-row field-row--3">
+              <label class="sr-only" for="fName">Név</label>
+              <input id="fName" class="input" placeholder="Név">
+              <label class="sr-only" for="fDate">Dátum</label>
+              <input id="fDate" class="input" placeholder="Dátum">
+              <label class="sr-only" for="fGroup">Csoport</label>
+              <input id="fGroup" class="input" placeholder="Csoport">
+            </div>
+          </fieldset>
+
+          <label class="check">
+            <input type="checkbox" id="answers" checked>
+            <span>Megoldókulcs a lap végére</span>
+          </label>
+          <label class="check">
+            <input type="checkbox" id="colorOn" checked>
+            <span>Színes feladatok <em class="check__hint">szürkén is olvasható</em></span>
+          </label>
+
+          <div class="panel__actions">
+            <button type="button" class="btn btn--primary btn--block" id="printBtn">Nyomtatás / mentés PDF-be</button>
+            <div class="panel__minor">
+              <button type="button" class="btn btn--ghost btn--sm" id="copyLink">Link másolása</button>
+              <span class="panel__note" id="printHint">A nyomtatási ablakban válaszd a „Mentés PDF-be” célt. A4, margó nélkül.</span>
+            </div>
+          </div>
+        </form>
+
+        <div class="preview">
+          <div class="preview__bar">
+            <span class="preview__meta" id="pageInfo">—</span>
+            <div class="preview__buttons">
+              <div class="zoombar" role="group" aria-label="Nagyítás">
+                <button type="button" class="btn btn--ghost btn--tiny" id="zoomOut" title="Kisebb">−</button>
+                <span id="zoomLabel">100%</span>
+                <button type="button" class="btn btn--ghost btn--tiny" id="zoomIn" title="Nagyobb">+</button>
+                <button type="button" class="linkbtn" id="zoomFit">illesztés</button>
+              </div>
+              <button type="button" class="btn btn--ghost btn--sm" id="inkBtn" aria-pressed="false">Rajz mód</button>
+              <span class="inktools" id="inkTools" hidden>
+                <button type="button" class="btn btn--ghost btn--sm" id="inkUndo" disabled>Vissza</button>
+                <button type="button" class="btn btn--ghost btn--sm" id="inkClear" disabled>Törlés</button>
+              </span>
+              <button type="button" class="btn btn--ghost btn--sm" id="printBtn2">Nyomtatás</button>
+            </div>
+          </div>
+          <div class="page-stack" id="previewStage"></div>
+          <p class="preview__hint" id="inkHint" hidden>Rajzolj ujjal vagy tollal a lapra. A vonalak nem kerülnek a nyomtatott lapra.</p>
+          <p class="preview__foot">
+            A nyomtatás a lapokat 1:1 méretben, margó nélkül küldi a nyomtatónak.
+            Ha a nyomtató nem tud margó nélkül, válaszd a „méretezés: 100%” beállítást.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── kutatás ───────────────────────── -->
+    <section class="science" id="kutatas">
+      <header class="sec-head sec-head--wide">
+        <p class="sec-kicker">Ami a felirat mögött van</p>
+        <h2>Miért nem írjuk rá, hogy „fejleszt”?</h2>
+        <p class="sec-lede">
+          A Brain Gym® néven ismert mozgásprogram a hetvenes évekből származik, és máig
+          felbukkan iskolákban. Az ötlet mögötte egyszerű: bizonyos mozgások állítólag
+          „integrálják” az agy féltekéit, és ettől könnyebb lesz a tanulás.
+          A gond nem a mozgással van. Hanem azzal az állítással, hogy ez fejleszti a figyelmet
+          vagy az iskolai teljesítményt.
+        </p>
+      </header>
+
+      <ol class="findings">
+        <li class="finding">
+          <div class="finding__num">01</div>
+          <div class="finding__body">
+            <h3>A gyakorlatok maguk tapasztalaton, nem kutatáson alapulnak</h3>
+            <p>
+              A program 26 mozgásos gyakorlatból áll — például „agy-gombok” és keresztmozgás —,
+              amelyeket Paul Dennison dolgozott ki „educational kinesiology” néven.
+              A Brain Gym International saját tájékoztatása szerint ezek a gyakorlatok
+              „empirikus tapasztalaton, nem neurológiai kutatásokon” nyugszanak, és az elsődleges
+              bizonyíték „a számtalan anekdotikus történet 1986 óta”.
+            </p>
+            <p class="src">Forrás: Wellcome Trust, <em>How neuroscience is affecting education</em>, 2014.</p>
+          </div>
+        </li>
+
+        <li class="finding">
+          <div class="finding__num">02</div>
+          <div class="finding__body">
+            <h3>Két független áttekintés ugyanarra jutott: nincs igazolt hatás</h3>
+            <p>
+              Keith Hyatt 2007-es áttekintése öt, lektorált folyóiratban megjelent vizsgálatot
+              talált — mindegyik „súlyos módszertani hibákkal” küzdött, és az adatok
+              „nem mutatták, hogy a Brain Gym tevékenységek jobbak lennének a semminél”.
+              Spaulding és munkatársai 2010-ben kiegészítették: a Brain Gym által hivatkozott
+              írások 64%-a a szervezet saját, lektorálás nélküli lapjában jelent meg.
+            </p>
+            <p class="src">Forrás: Hyatt, 2007, <em>Remedial and Special Education</em>; Spaulding, Mostert &amp; Beam, 2010, <em>Exceptionality</em>.</p>
+          </div>
+        </li>
+
+        <li class="finding">
+          <div class="finding__num">03</div>
+          <div class="finding__body">
+            <h3>A tanárok maguk is szünetként használják</h3>
+            <p>
+              Egy 2013-as brit tanárfelmérésben a válaszadók 39%-a használta korábban,
+              16%-a pedig még akkor is használta a Brain Gymet. Legtöbben órakezdő
+              bemelegítésként (48%), illetve az óra közbeni felfrissítésre (45%).
+              Vagyis a gyakorlat a szünet szerepét tölti be — ami valóban hasznos lehet,
+              csak nem azért, mert az agyféltekéket integrálja.
+            </p>
+            <p class="src">Forrás: Simmonds, <em>How neuroscience is affecting education</em>, Wellcome Trust, 2014.</p>
+          </div>
+        </li>
+
+        <li class="finding">
+          <div class="finding__num">04</div>
+          <div class="finding__body">
+            <h3>A számítógépes agytorna sem fejleszt általánosan</h3>
+            <p>
+              A legnagyobb ilyen vizsgálatban 11 430 ember gyakorolt hat héten át figyelmet,
+              memóriát, tervezést és térlátást. Minden gyakorolt feladatban látványosan
+              javultak — a nem gyakorolt feladatokra viszont semmi átvitel nem jelent meg,
+              még a kognitívan közeli feladatokra sem.
+            </p>
+            <p class="src">Forrás: Owen és mtsai, „Putting brain training to the test”, <em>Nature</em>, 2010.</p>
+          </div>
+        </li>
+
+        <li class="finding">
+          <div class="finding__num">05</div>
+          <div class="finding__body">
+            <h3>Az átfogó áttekintés is óvatos</h3>
+            <p>
+              Simons és munkatársai 132 olyan tanulmányt vizsgáltak át, amelyet agytorna-cégek
+              maguk hivatkoztak bizonyítékként. Következtetésük: a gyakorolt feladaton az emberek
+              javulnak, a közeli feladatokon kevésbé, a távoli, mindennapi teljesítményre pedig
+              alig van bizonyíték. Egyetlen hivatkozott vizsgálat sem felelt meg minden
+              módszertani elvárásnak.
+            </p>
+            <p class="src">Forrás: Simons és mtsai, <em>Psychological Science in the Public Interest</em>, 2016.</p>
+          </div>
+        </li>
+
+        <li class="finding">
+          <div class="finding__num">06</div>
+          <div class="finding__body">
+            <h3>A munkamemória-tréning közelre hat, távolra nem</h3>
+            <p>
+              A munkamemória-tréning rövid távon javítja a munkamemóriát, de az intelligenciára
+              és a tanulási teljesítményre nem mutatható ki átvitel — derül ki a 2016-os
+              meta-analízisből. ADHD-s gyerekeknél ugyanez a minta: a teszteken javulás,
+              a mindennapi tüneteken alig, és a vak értékelés eltünteti a legtöbb hatást.
+            </p>
+            <p class="src">Forrás: Melby-Lervåg, Redick &amp; Hulme, 2016; Cortese és mtsai, <em>JAACAP</em>, 2015.</p>
+          </div>
+        </li>
+
+        <li class="finding">
+          <div class="finding__num">07</div>
+          <div class="finding__body">
+            <h3>Ami viszont számít: mozgás, alvás, konkrét gyakorlás</h3>
+            <p>
+              92 randomizált vizsgálatot (25 334 gyerek) összegző 2023-as meta-analízis szerint
+              a testmozgás nagy hatással van az órai odafigyelésre (bizonytalan becsléssel),
+              kicsivel a fluid intelligenciára, az általános figyelemre viszont nem talált
+              egyértelmű hasznot. A tanulság: mozogni érdemes — de nem azért, mert egy
+              mozgásprogram „bekapcsolja az agyat”.
+            </p>
+            <p class="src">Forrás: Vasilopoulos és mtsai, <em>Educational Psychology Review</em>, 2023.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="ledger">
+        <div class="ledger__col ledger__col--yes">
+          <h3>Amit állítunk</h3>
+          <ul>
+            <li>A feladatok jó szünetet adnak, és önmagukban élvezetesek.</li>
+            <li>Aki egy feladattípust gyakorol, abban a feladattípusban javul — ez a közeli átvitel, és valós.</li>
+            <li>A lap használható iskolai szünetre, otthoni közös játékra, foglalkozás kiegészítőjeként.</li>
+          </ul>
+        </div>
+        <div class="ledger__col ledger__col--no">
+          <h3>Amit nem állítunk</h3>
+          <ul>
+            <li>Hogy fejleszti az általános figyelmet, az intelligenciát vagy a tanulási teljesítményt.</li>
+            <li>Hogy helyettesíti a szakértői vizsgálatot, a fejlesztő foglalkozást vagy a terápiát.</li>
+            <li>Hogy a mögötte álló „agyfélteke-integráció” elmélet tudományosan igazolt.</li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="science__close">
+        Ha gyerekednél tanulási vagy figyelmi nehézséget látsz, a feladatlap nem kiindulópont,
+        hanem kiegészítés. A vizsgálatot és a célzott fejlesztést szakember végzi.
+      </p>
+    </section>
+
+    <!-- ───────────────────────── mire jó ───────────────────────── -->
+    <section class="uses" id="mire">
+      <header class="sec-head">
+        <p class="sec-kicker">Ha már nem fejleszt</p>
+        <h2>Akkor mire jó ez az egész?</h2>
+      </header>
+      <div class="uses__grid">
+        <article class="use">
+          <h3>Szünet, ami tényleg szünet</h3>
+          <p>Öt-tíz perc, ceruza, papír, kifelé a képernyőből. A kutatás szerint a szünet és a mozgás önmagában is használ — ehhez nem kell agyfélteke-elmélet.</p>
+        </article>
+        <article class="use">
+          <h3>Közös játék, nem teszt</h3>
+          <p>Egy lap, két ceruza: a felnőtt ugyanazt tölti, mint a gyerek. Nincs pontszám, nincs összehasonlítás, csak a feladat.</p>
+        </article>
+        <article class="use">
+          <h3>Gyakorlás, ami át is jön</h3>
+          <p>A feladat maga. Aki sokat tölt ki szókeresőt, abban a szókeresőben lesz jó — és ez a fajta gyakorlás mérhető, ellentétben a „fejlesztéssel”.</p>
+        </article>
+        <article class="use">
+          <h3>Kiegészítés, nem csere</h3>
+          <p>Foglalkozás, terápia, iskolai fejlesztés mellé. Ha valaki azt mondja, hogy ezek a lapok kiváltják a szakértőt, az nem mi vagyunk.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── gyik ───────────────────────── -->
+    <section class="faq" id="gyik">
+      <header class="sec-head">
+        <p class="sec-kicker">Gyakori kérdések</p>
+        <h2>Amit a legtöbben kérdeznek</h2>
+      </header>
+
+      <div class="faq__list">
+        <details>
+          <summary>Akkor ez most hasznos vagy felesleges?</summary>
+          <p>Egyik sem. A feladatlap jó időtöltés, jó szünet és jó közös program. Fejlesztő hatást nem tulajdonítunk neki, mert ilyet a vizsgálatok nem igazoltak. Attól még lehet jó.</p>
+        </details>
+        <details>
+          <summary>Fejlődik tőle a figyelem?</summary>
+          <p>Nem bizonyítottan. Ami biztosan fejlődik: maga a feladat. Ha valaki sokat tölt ki labirintust, gyorsabban fog labirintust megoldani — ez a gyakorlás hatása, és nem szivárog át automatikusan más területekre.</p>
+        </details>
+        <details>
+          <summary>Kinek való?</summary>
+          <p>Olyan gyereknek, aki szeret rejtvényt fejteni, és olyan felnőttnek, aki szeretne 10 percre mást csinálni. Az életkor a nehézségi szinteknél csak támpont: nyugodtan válaszd azt, ami épp jólesik.</p>
+        </details>
+        <details>
+          <summary>Használhatom iskolában?</summary>
+          <p>Igen — szünetként, bemelegítésként, differenciált feladatként. Ne nevezd fejlesztésnek a szülők előtt, és ne írd a tanulási eredmények közé. Egy szünet attól még szünet, hogy nem mérünk rá semmit.</p>
+        </details>
+        <details>
+          <summary>Miért nincs „szakértők által ajánlott” felirat az oldalon?</summary>
+          <p>Mert nem lenne igaz. A Brain Gym körüli állításokat független áttekintések nem tudták megerősíteni, és nem szeretnénk, hogy egy feladatlapgyűjtemény tudományos tekintélyt kölcsönözzön magának.</p>
+        </details>
+        <details>
+          <summary>Hogyan lesz ebből PDF?</summary>
+          <p>A nyomtatás gombra kattintva a böngésző nyomtatási ablaka nyílik meg. Célként válaszd a „Mentés PDF-be” lehetőséget, méretnek az A4-et, margónak a „nincs” vagy a minimum. A feladatok vektorosak maradnak, tehát nagyításnál sem lesznek szemcsések.</p>
+        </details>
+        <details>
+          <summary>Használhatom táblagépen, nyomtatás nélkül?</summary>
+          <p>Igen. A „Rajz mód” bekapcsolásával ujjal vagy tollal dolgozhatsz a lapon, a nagyítással pedig közelebb hozhatod a feladatot. A vonalak nem kerülnek a nyomtatott lapra, és nem javítják ki magukat — ez kézírásos megoldás, nem automatikus teszt.</p>
+        </details>
+        <details>
+          <summary>Mennyi idő egy lap kitöltése?</summary>
+          <p>Egy feladat 5–15 perc, kortól és típustól függően. Egy négyfeladatos lap nyugodt tempóban 25–40 perc — pont egy kellemes szünet.</p>
+        </details>
+        <details>
+          <summary>Gyűjtötök adatot a feladatokról?</summary>
+          <p>Nem. Minden a böngésződben készül, nincs szerver, nincs fiók, nincs követés. A „link másolása” gomb csak a beállításaidat teszi a címbe.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── források ───────────────────────── -->
+    <section class="sources" id="forrasok">
+      <header class="sec-head">
+        <p class="sec-kicker">Források</p>
+        <h2>Amire a fenti szöveg támaszkodik</h2>
+        <p class="sec-lede">Mindegyik nyilvános, ellenőrizhető. A linkek új lapon nyílnak.</p>
+      </header>
+
+      <ol class="source-list">
+        <li>
+          <span class="source-list__authors">Hyatt, K. J. (2007).</span>
+          <span class="source-list__title">Brain Gym®: Building stronger brains or wishful thinking?</span>
+          <span class="source-list__meta">Remedial and Special Education, 28(2), 117–124.</span>
+          <a href="https://doi.org/10.1177/07419325070280020201" target="_blank" rel="noopener">doi.org</a>
+        </li>
+        <li>
+          <span class="source-list__authors">Spaulding, L. S., Mostert, M. P., &amp; Beam, A. P. (2010).</span>
+          <span class="source-list__title">Is Brain Gym® an effective educational intervention?</span>
+          <span class="source-list__meta">Exceptionality, 18(1), 18–30.</span>
+          <a href="https://digitalcommons.liberty.edu/educ_fac_pubs/148/" target="_blank" rel="noopener">szöveg</a>
+        </li>
+        <li>
+          <span class="source-list__authors">Simmonds, A. (2014).</span>
+          <span class="source-list__title">How neuroscience is affecting education: Report of teacher and parent surveys.</span>
+          <span class="source-list__meta">Wellcome Trust, London.</span>
+          <a href="https://cms.wellcome.org/sites/default/files/wtp055240.pdf" target="_blank" rel="noopener">pdf</a>
+        </li>
+        <li>
+          <span class="source-list__authors">Owen, A. M., Hampshire, A., Grahn, J. A., és mtsai (2010).</span>
+          <span class="source-list__title">Putting brain training to the test.</span>
+          <span class="source-list__meta">Nature, 465, 775–778.</span>
+          <a href="https://www.nature.com/articles/nature09042" target="_blank" rel="noopener">nature.com</a>
+        </li>
+        <li>
+          <span class="source-list__authors">Simons, D. J., Boot, W. R., Charness, N., és mtsai (2016).</span>
+          <span class="source-list__title">Do “brain-training” programs work?</span>
+          <span class="source-list__meta">Psychological Science in the Public Interest, 17(3), 103–186.</span>
+          <a href="https://doi.org/10.1177/1529100616661983" target="_blank" rel="noopener">doi.org</a>
+        </li>
+        <li>
+          <span class="source-list__authors">Melby-Lervåg, M., Redick, T. S., &amp; Hulme, C. (2016).</span>
+          <span class="source-list__title">Working memory training does not improve performance on measures of intelligence or other measures of “far transfer”.</span>
+          <span class="source-list__meta">Perspectives on Psychological Science, 11(4), 512–534.</span>
+          <a href="https://journals.sagepub.com/doi/10.1177/1745691616635612" target="_blank" rel="noopener">sagepub</a>
+        </li>
+        <li>
+          <span class="source-list__authors">Cortese, S., Ferrin, M., Brandeis, D., és mtsai (2015).</span>
+          <span class="source-list__title">Cognitive training for ADHD: meta-analysis of clinical and neuropsychological outcomes from randomized controlled trials.</span>
+          <span class="source-list__meta">Journal of the American Academy of Child &amp; Adolescent Psychiatry, 54(3), 164–174.</span>
+          <a href="https://pubmed.ncbi.nlm.nih.gov/25721181/" target="_blank" rel="noopener">pubmed</a>
+        </li>
+        <li>
+          <span class="source-list__authors">Vasilopoulos, F., Jeffrey, H., Wu, Y., &amp; Dumontheil, I. (2023).</span>
+          <span class="source-list__title">Multi-level meta-analysis of physical activity interventions during childhood.</span>
+          <span class="source-list__meta">Educational Psychology Review, 35, 59.</span>
+          <a href="https://doi.org/10.1007/s10648-023-09760-2" target="_blank" rel="noopener">springer</a>
+        </li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="footer__grid">
+      <p class="footer__brand">agytorna — feladatlap-műhely<br><span>Betűtípusok: Zilla Slab, IBM Plex Sans — SIL Open Font License</span></p>
+      <p class="footer__note">
+        A Brain Gym® a Brain Gym International bejegyzett védjegye. Ez az oldal független,
+        nem áll kapcsolatban a szervezettel, és nem értékesít semmilyen programot.
+      </p>
+      <p class="footer__note">
+        Az oldal nem nyújt orvosi, pszichológiai vagy gyógypedagógiai tanácsot.
+        Diagnózist és fejlesztési tervet szakember ad.
+      </p>
+    </div>
+  </footer>
+</div>
+
+<div id="printRoot" aria-hidden="true"></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
