@@ -36,6 +36,73 @@ function untangle(pts, rng) {
   return order;
 }
 
+/* 2-opt a hosszra: a metszés-bontás után rövidebb, kevésbé cikkcakkos lánc.
+   Csak akkor fogadunk el egy fordítást, ha nem hoz létre metszést. */
+function sharpest(pts, order) {
+  let min = 180;
+  for (let i = 1; i < order.length - 1; i++) {
+    const a = pts[order[i - 1]], b = pts[order[i]], c = pts[order[i + 1]];
+    const v1 = { x: a.x - b.x, y: a.y - b.y };
+    const v2 = { x: c.x - b.x, y: c.y - b.y };
+    const dot = v1.x * v2.x + v1.y * v2.y;
+    const m = Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y) || 1;
+    const ang = (Math.acos(Math.max(-1, Math.min(1, dot / m))) * 180) / Math.PI;
+    if (ang < min) min = ang;
+  }
+  return min;
+}
+
+function pathLength(pts, order) {
+  let s = 0;
+  for (let i = 1; i < order.length; i++) s += Math.hypot(pts[order[i - 1]].x - pts[order[i]].x, pts[order[i - 1]].y - pts[order[i]].y);
+  return s;
+}
+
+function shorten(pts, order) {
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const length = (o) => {
+    let s = 0;
+    for (let i = 1; i < o.length; i++) s += dist(pts[o[i - 1]], pts[o[i]]);
+    return s;
+  };
+  let best = length(order);
+  for (let pass = 0; pass < 6; pass++) {
+    let improved = false;
+    for (let i = 0; i < order.length - 2; i++) {
+      for (let j = i + 2; j < order.length; j++) {
+        const cand = [...order.slice(0, i + 1), ...order.slice(i + 1, j + 1).reverse(), ...order.slice(j + 1)];
+        const l = length(cand);
+        if (l < best - 0.5 && isSimple(cand.map((k) => pts[k]))) {
+          order = cand;
+          best = l;
+          improved = true;
+        }
+      }
+    }
+    if (!improved) break;
+  }
+  return order;
+}
+
+/* A pontokon átfutó sima görbe (Catmull-Rom → köbös Bézier), hogy a
+   megoldásvonal ívezzen, ne törjön meg minden pontnál. */
+function smoothPath(points) {
+  if (points.length < 2) return '';
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i - 1] || points[i];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] || points[i + 1];
+    const c1x = p1.x + (p2.x - p0.x) / 4;
+    const c1y = p1.y + (p2.y - p0.y) / 4;
+    const c2x = p2.x - (p3.x - p1.x) / 4;
+    const c2y = p2.y - (p3.y - p1.y) / 4;
+    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
 function cross(o, a, b) {
   return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 }
@@ -73,13 +140,24 @@ export default {
       };
     };
 
-    let nodes = null;
-    for (let attempt = 0; attempt < 40 && !nodes; attempt++) {
+    // több indulásból a legnagyobb legkisebb szögű láncot tartjuk meg
+    let nodes = null, bestApex = -1, bestLen = Infinity;
+    for (let attempt = 0; attempt < 12; attempt++) {
       const pts = scatter(rng, total, pad, minDist);
       if (!pts) continue;
-      const order = untangle(pts, rng);
-      const cand = order.map((pi, i) => ({ x: pts[pi].x, y: pts[pi].y, ...tag(i) }));
-      if (isSimple(cand)) nodes = cand;
+      for (let k = 0; k < 6; k++) {
+        const order = shorten(pts, untangle(pts, rng));
+        const cand = order.map((pi, i) => ({ x: pts[pi].x, y: pts[pi].y, ...tag(i) }));
+        if (!isSimple(cand)) continue;
+        const apex = sharpest(pts, order);
+        const len = pathLength(pts, order);
+        if (apex > bestApex + 3 || (apex >= bestApex - 3 && len < bestLen - 1)) {
+          nodes = cand;
+          bestApex = apex;
+          bestLen = len;
+        }
+      }
+      if (bestApex >= 32) break;
     }
 
     // biztonsági háló: kör mentén, szög szerint — garantáltan metszésmentes
@@ -94,8 +172,7 @@ export default {
     const body = (answers) => {
       let s = '';
       if (answers) {
-        const pts = nodes.map((n) => `${n.x.toFixed(1)},${n.y.toFixed(1)}`).join(' ');
-        s += `<polyline points="${pts}" fill="none" stroke="#c2402a" stroke-width="3.4" stroke-dasharray="9 7" opacity=".9"/>`;
+        s += `<path d="${smoothPath(nodes)}" fill="none" stroke="#c2402a" stroke-width="2.8" stroke-linecap="round" opacity=".85"/>`;
       }
       const r = 30;
       const numCol = opts.color ? '#1f4fbf' : '#14181a';

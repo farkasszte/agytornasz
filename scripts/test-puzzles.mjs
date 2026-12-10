@@ -172,17 +172,15 @@ for (const level of [1, 2, 3]) {
       if (l !== expect) fail(`vonal L${level}/${seed}: ${i}. címke ${l} != ${expect}`);
     });
 
-    // a megoldásvonal nem metszheti önmagát
-    const m = built.body(true).match(/<polyline points="([^"]+)"[^>]*stroke="#c2402a"/);
-    if (!m) fail(`vonal L${level}/${seed}: nincs megoldásvonal`);
-    else {
-      const pts = m[1].split(' ').filter(Boolean).map((p) => {
-        const [x, y] = p.split(',').map(Number);
-        return { x, y };
-      });
-      if (pts.length !== pairs * 2) fail(`vonal L${level}/${seed}: ${pts.length} pont a vonalon`);
-      if (!isSimple(pts)) fail(`vonal L${level}/${seed}: a vonal önmagát metszi`);
-    }
+    // a megoldásvonal nem metszheti önmagát (a körök sorrendje adja a láncot)
+    const body = built.body(true);
+    if (!body.includes('stroke="#c2402a"')) fail(`vonal L${level}/${seed}: nincs megoldásvonal`);
+    const pts = [...body.matchAll(/<circle cx="([-\d.]+)" cy="([-\d.]+)"/g)].map((m) => ({
+      x: Number(m[1]),
+      y: Number(m[2]),
+    }));
+    if (pts.length !== pairs * 2) fail(`vonal L${level}/${seed}: ${pts.length} pont a vonalon`);
+    if (!isSimple(pts)) fail(`vonal L${level}/${seed}: a vonal önmagát metszi`);
   }
 }
 
