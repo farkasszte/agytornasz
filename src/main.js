@@ -1,6 +1,7 @@
 import { TASK_LIST, ICONS } from './tasks/index.js';
 import { sheetHTML, LEVELS } from './sheet.js';
 import { InkLayer } from './ink.js';
+import { inject } from '@vercel/analytics';
 
 const $ = (id) => document.getElementById(id);
 
@@ -256,5 +257,8 @@ function bind() {
 renderTypes();
 syncForm();
 renderHero();
-render();   // render() is felülírja a syncForm által beállított seed-mezőt? nem: csak a preview-t
+render();
 bind();
+
+// anonim, süti nélküli látogatottság-mérés (csak élesben, a Vercel szolgálja ki)
+inject({ mode: import.meta.env.PROD ? 'production' : 'development' });

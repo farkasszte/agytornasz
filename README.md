@@ -139,8 +139,8 @@ bun scripts/test-puzzles.mjs   # a kirajzolt SVG visszaolvasása:
 - A forráskód **MIT** (`LICENSE`), a betűtípusok **SIL OFL 1.1** (`src/fonts/OFL-*.txt`),
   részletek a `LICENSES.md`-ben.
 - Az élő oldalon **impresszum** és **adatkezelési tájékoztató** van (`#impresszum`,
-  `#adatkezeles`), a láblécből linkelve. Az oldal nem gyűjt adatot: nincs süti,
-  analitika, fiók és űrlap.
+  `#adatkezeles`), a láblécből linkelve. Az oldal nem gyűjt személyes adatot: nincs
+  süti, fiók és űrlap; a látogatottságot anonim, süti nélküli Vercel Analytics méri.
 
 ## Ismert korlátok
 

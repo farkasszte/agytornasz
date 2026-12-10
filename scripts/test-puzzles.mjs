@@ -32,6 +32,21 @@ function gridFrom(html, side, gx, gy, n, onlyX) {
 let errors = 0;
 const fail = (msg) => { errors++; console.log('HIBA:', msg); };
 
+const crs = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+function segmentsCross(a, b, c, d) {
+  const d1 = crs(c, d, a), d2 = crs(c, d, b), d3 = crs(a, b, c), d4 = crs(a, b, d);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+function isSimple(points) {
+  for (let i = 0; i < points.length - 1; i++) {
+    for (let j = i + 1; j < points.length - 1; j++) {
+      if (j === i + 1) continue;
+      if (segmentsCross(points[i], points[i + 1], points[j], points[j + 1])) return false;
+    }
+  }
+  return true;
+}
+
 /* ── szókereső: minden listázott szó benne van a rácsban ── */
 for (const level of [1, 2, 3]) {
   for (let seed = 1; seed <= 25; seed++) {
@@ -144,9 +159,9 @@ for (const level of [1, 2, 3]) {
   }
 }
 
-/* ── vonal: a címkék 1,A,2,B sorrendben vannak ── */
+/* ── vonal: a címkék 1,A,2,B sorrendben vannak, a vonal nem metszi magát ── */
 for (const level of [1, 2, 3]) {
-  for (let seed = 1; seed <= 10; seed++) {
+  for (let seed = 1; seed <= 50; seed++) {
     const pairs = [6, 8, 10][level - 1];
     const built = task('trail').build(new Rng(`trail|${seed}|${level}`), level);
     const html = built.body(false);
@@ -156,6 +171,18 @@ for (const level of [1, 2, 3]) {
       const expect = i % 2 === 0 ? String(i / 2 + 1) : 'ABCDEFGHIJ'[Math.floor(i / 2)];
       if (l !== expect) fail(`vonal L${level}/${seed}: ${i}. címke ${l} != ${expect}`);
     });
+
+    // a megoldásvonal nem metszheti önmagát
+    const m = built.body(true).match(/<polyline points="([^"]+)"[^>]*stroke="#c2402a"/);
+    if (!m) fail(`vonal L${level}/${seed}: nincs megoldásvonal`);
+    else {
+      const pts = m[1].split(' ').filter(Boolean).map((p) => {
+        const [x, y] = p.split(',').map(Number);
+        return { x, y };
+      });
+      if (pts.length !== pairs * 2) fail(`vonal L${level}/${seed}: ${pts.length} pont a vonalon`);
+      if (!isSimple(pts)) fail(`vonal L${level}/${seed}: a vonal önmagát metszi`);
+    }
   }
 }
 
