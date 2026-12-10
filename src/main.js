@@ -260,5 +260,5 @@ renderHero();
 render();
 bind();
 
-// anonim, süti nélküli látogatottság-mérés (csak élesben, a Vercel szolgálja ki)
-inject({ mode: import.meta.env.PROD ? 'production' : 'development' });
+// anonim, süti nélküli látogatottság-mérés — csak a Vercel által kiszolgált buildben
+if (import.meta.env.PROD) inject();
