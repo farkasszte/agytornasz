@@ -21,9 +21,10 @@ function encodeState(s) {
 
 function decodeState() {
   try {
-    const raw = location.hash.replace(/^#s=/, '');
-    if (!raw || raw === location.hash) return null;
-    const o = JSON.parse(decodeURIComponent(raw));
+    let raw = new URLSearchParams(location.search).get('s') || '';
+    if (!raw && location.hash.startsWith('#s=')) raw = decodeURIComponent(location.hash.slice(3));
+    if (!raw) return null;
+    const o = JSON.parse(raw);
     const types = Array.isArray(o.t) ? o.t.filter((id) => TASK_LIST.some((t) => t.id === id)) : DEFAULT.types;
     return {
       types: types.length ? types : [...DEFAULT.types],
@@ -108,7 +109,7 @@ function render() {
   const pages = $('previewStage').querySelectorAll('.page').length;
   $('pageInfo').textContent = `${pages} oldal · ${state.count} feladat · ${LEVELS[state.level]}`;
 
-  history.replaceState(null, '', '#s=' + encodeState(state));
+  history.replaceState(null, '', '?s=' + encodeState(state) + (location.hash.startsWith('#s=') ? '' : location.hash));
   fitAll();
   requestAnimationFrame(fitAll);
 }
@@ -205,7 +206,7 @@ function bind() {
   $('printBtn2').addEventListener('click', doPrint);
 
   $('copyLink').addEventListener('click', async () => {
-    const url = location.origin + location.pathname + '#s=' + encodeState(state);
+    const url = location.origin + location.pathname + '?s=' + encodeState(state);
     try {
       await navigator.clipboard.writeText(url);
       const b = $('copyLink');
@@ -249,14 +250,6 @@ function bind() {
 
   window.addEventListener('beforeprint', fitAll);
 
-  // ha valaki a címsorban módosítja a linket, álljon át az új beállításra
-  window.addEventListener('hashchange', () => {
-    const next = decodeState();
-    if (!next) return;
-    Object.assign(state, next);
-    syncForm();
-    render();
-  });
 }
 
 /* ── indítás ─────────────────────────────────────────────── */
