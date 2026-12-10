@@ -8,14 +8,70 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
    megfordítjuk a köztük lévő ívet. Így a vonal egyszerű, de nem rácsos —
    a következő pontot tényleg keresni kell. */
 
-function scatter(rng, n, pad, minDist) {
-  const pts = [];
-  for (let guard = 0; pts.length < n && guard < 4000; guard++) {
-    const x = pad + rng.float() * (W - 2 * pad);
-    const y = pad + rng.float() * (H - 2 * pad);
-    if (pts.every((p) => Math.hypot(p.x - x, p.y - y) >= minDist)) pts.push({ x, y });
+/* Bridson-féle Poisson-korong mintavétel: egyenletes, de nem rácsos pontok,
+   garantált minimális távolsággal. A végén farthest-point kiválasztás adja
+   a kért számú, egyenletesen fedő pontot. */
+function bridson(rng, x0, y0, bw, bh, r) {
+  const cell = r / Math.SQRT2;
+  const gw = Math.ceil(bw / cell), gh = Math.ceil(bh / cell);
+  const grid = new Array(gw * gh).fill(null);
+  const pts = [], active = [];
+
+  const put = (p) => {
+    pts.push(p);
+    grid[Math.floor((p.y - y0) / cell) * gw + Math.floor((p.x - x0) / cell)] = p;
+    active.push(p);
+  };
+  const free = (p) => {
+    const gx = Math.floor((p.x - x0) / cell), gy = Math.floor((p.y - y0) / cell);
+    for (let y = Math.max(0, gy - 2); y <= Math.min(gh - 1, gy + 2); y++) {
+      for (let x = Math.max(0, gx - 2); x <= Math.min(gw - 1, gx + 2); x++) {
+        const q = grid[y * gw + x];
+        if (q && Math.hypot(q.x - p.x, q.y - p.y) < r) return false;
+      }
+    }
+    return true;
+  };
+
+  put({ x: x0 + rng.float() * bw, y: y0 + rng.float() * bh });
+  let guard = 0;
+  while (active.length && guard++ < 20000) {
+    const ai = rng.int(active.length);
+    const p = active[ai];
+    let found = false;
+    for (let k = 0; k < 30; k++) {
+      const a = rng.float() * Math.PI * 2, rad = r * (1 + rng.float());
+      const q = { x: p.x + Math.cos(a) * rad, y: p.y + Math.sin(a) * rad };
+      if (q.x < x0 || q.y < y0 || q.x > x0 + bw || q.y > y0 + bh) continue;
+      if (free(q)) { put(q); found = true; break; }
+    }
+    if (!found) active.splice(ai, 1);
   }
-  return pts.length === n ? pts : null;
+  return pts;
+}
+
+function farthest(rng, pts, n) {
+  const chosen = [pts[rng.int(pts.length)]];
+  const d = pts.map((p) => Math.hypot(p.x - chosen[0].x, p.y - chosen[0].y));
+  while (chosen.length < n) {
+    let bi = 0;
+    for (let i = 1; i < pts.length; i++) if (d[i] > d[bi]) bi = i;
+    const p = pts[bi];
+    chosen.push(p);
+    for (let i = 0; i < pts.length; i++) d[i] = Math.min(d[i], Math.hypot(pts[i].x - p.x, pts[i].y - p.y));
+  }
+  return chosen;
+}
+
+function scatter(rng, n, pad) {
+  const bw = W - 2 * pad, bh = H - 2 * pad;
+  let r = Math.sqrt((0.62 * bw * bh) / n);
+  for (let tries = 0; tries < 30; tries++) {
+    const pts = bridson(rng, pad, pad, bw, bh, r);
+    if (pts.length >= n) return farthest(rng, pts, n);
+    r *= 0.93;
+  }
+  return null;
 }
 
 function untangle(pts, rng) {
@@ -130,7 +186,6 @@ export default {
   build(rng, level, opts = {}) {
     const total = [12, 16, 20][level - 1];
     const pad = 70;
-    const minDist = total <= 12 ? 112 : total <= 16 ? 98 : 88;
 
     const tag = (i) => {
       const isNum = i % 2 === 0;
@@ -143,7 +198,7 @@ export default {
     // több indulásból a legnagyobb legkisebb szögű láncot tartjuk meg
     let nodes = null, bestApex = -1, bestLen = Infinity;
     for (let attempt = 0; attempt < 12; attempt++) {
-      const pts = scatter(rng, total, pad, minDist);
+      const pts = scatter(rng, total, pad);
       if (!pts) continue;
       for (let k = 0; k < 6; k++) {
         const order = shorten(pts, untangle(pts, rng));
