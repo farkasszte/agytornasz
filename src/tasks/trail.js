@@ -63,12 +63,17 @@ function farthest(rng, pts, n) {
   return chosen;
 }
 
-function scatter(rng, n, pad) {
+function scatter(rng, n, decoys, pad) {
   const bw = W - 2 * pad, bh = H - 2 * pad;
-  let r = Math.sqrt((0.62 * bw * bh) / n);
+  let r = Math.sqrt((0.62 * bw * bh) / (n + decoys));
   for (let tries = 0; tries < 30; tries++) {
     const pts = bridson(rng, pad, pad, bw, bh, r);
-    if (pts.length >= n) return farthest(rng, pts, n);
+    if (pts.length >= n + decoys) {
+      const chosen = farthest(rng, pts, n);
+      const used = new Set(chosen);
+      const rest = pts.filter((p) => !used.has(p));
+      return { chosen, decoys: rng.shuffle(rest).slice(0, decoys) };
+    }
     r *= 0.93;
   }
   return null;
@@ -185,6 +190,7 @@ export default {
   hint: '1 → A → 2 → B …',
   build(rng, level, opts = {}) {
     const total = [12, 16, 20][level - 1];
+    const decoyCount = [6, 8, 10][level - 1];
     const pad = 70;
 
     const tag = (i) => {
@@ -196,10 +202,11 @@ export default {
     };
 
     // több indulásból a legnagyobb legkisebb szögű láncot tartjuk meg
-    let nodes = null, bestApex = -1, bestLen = Infinity;
+    let nodes = null, decoys = [], bestApex = -1, bestLen = Infinity;
     for (let attempt = 0; attempt < 12; attempt++) {
-      const pts = scatter(rng, total, pad);
-      if (!pts) continue;
+      const pack = scatter(rng, total, decoyCount, pad);
+      if (!pack) continue;
+      const pts = pack.chosen;
       for (let k = 0; k < 6; k++) {
         const order = shorten(pts, untangle(pts, rng));
         const cand = order.map((pi, i) => ({ x: pts[pi].x, y: pts[pi].y, ...tag(i) }));
@@ -208,6 +215,7 @@ export default {
         const len = pathLength(pts, order);
         if (apex > bestApex + 3 || (apex >= bestApex - 3 && len < bestLen - 1)) {
           nodes = cand;
+          decoys = pack.decoys;
           bestApex = apex;
           bestLen = len;
         }
@@ -236,7 +244,7 @@ export default {
         const ring = n.filled ? letCol : '#14181a';
         const fill = n.filled ? letCol : (opts.color ? '#ffffff' : '#ffffff');
         const textFill = n.filled ? '#ffffff' : (opts.color ? numCol : '#14181a');
-        s += `<circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${r}" fill="${fill}" stroke="${ring}" stroke-width="${opts.color ? 2.6 : 2.2}"/>`;
+        s += `<circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${r}" fill="${fill}" stroke="${ring}" stroke-width="${opts.color ? 2.6 : 2.2}" class="node"/>`;
         s += text(n.x, n.y + 1, n.label, {
           size: r * 0.92,
           cls: n.filled ? 'tsk-letter' : 'tsk-num',
@@ -244,13 +252,19 @@ export default {
           weight: 600,
         });
       }
+
+      // csapdák: üres, szaggatott körök — nem állomások
+      for (const d of decoys) {
+        s += `<circle cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="21" fill="#ffffff" stroke="#9aa29e" stroke-width="1.7" stroke-dasharray="4 3"/>`;
+      }
+
       return svgWrap(W, H, s);
     };
 
     return {
       title: 'Szám–betű vonal',
       instruction:
-        'Kösd össze a pontokat sorban: 1 → A → 2 → B → 3 → C, egészen a végéig. A vonal nem keresztezi önmagát, és nem kell felemelni a ceruzát.',
+        'Kösd össze a pontokat sorban: 1 → A → 2 → B → 3 → C, egészen a végéig. Az üres, szaggatott körök csapdák — nem kell összekötni őket. A vonal nem keresztezi önmagát, és nem kell felemelni a ceruzát.',
       weight: 1,
       body,
     };
