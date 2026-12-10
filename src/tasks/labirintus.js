@@ -107,7 +107,7 @@ export default {
 
       if (answers) {
         const pts = path.map(([r, c]) => `${cx(c) + cs / 2},${cy(r) + cs / 2}`).join(' ');
-        s += `<polyline points="${pts}" fill="none" stroke="#c2402a" stroke-width="${Math.max(2, cs * 0.2)}" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
+        s += `<polyline points="${pts}" fill="none" stroke="${opts.color ? '#c2402a' : '#8a9290'}" stroke-width="${Math.max(2, cs * 0.2)}" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
       }
 
       return svgWrap(W, H, s);

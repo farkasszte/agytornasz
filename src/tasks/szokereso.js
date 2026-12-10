@@ -50,7 +50,7 @@ function draw(model, answers, n, color) {
       const col = color ? PALETTE[pi % PALETTE.length] : null;
       for (const [r, c] of p.cells) {
         s += rect(gx + c * cell + 1.6, gy + r * cell + 1.6, cell - 3.2, cell - 3.2, {
-          fill: col ? col.tint : '#ffe391',
+          fill: col ? col.tint : '#e6e8e3',
           stroke: col ? col.ink : 'none',
           width: col ? 1.1 : 0,
           rx: 3,

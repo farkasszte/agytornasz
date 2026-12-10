@@ -328,7 +328,7 @@ export default {
     const body = (answers) => {
       let s = '';
       if (answers) {
-        s += `<path d="${smoothPath(route.pts.length ? route.pts : nodes)}" fill="none" stroke="#c2402a" stroke-width="2.8" stroke-linecap="round" opacity=".85"/>`;
+        s += `<path d="${smoothPath(route.pts.length ? route.pts : nodes)}" fill="none" stroke="${opts.color ? '#c2402a' : '#8a9290'}" stroke-width="2.8" stroke-linecap="round" opacity=".85"/>`;
       }
       const r = 30;
       const numCol = opts.color ? '#1f4fbf' : '#14181a';

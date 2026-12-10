@@ -94,7 +94,7 @@ export default {
             s += text(gx + c * cell + cell / 2, gy + r * cell + cell / 2 + 1, String(v), { size: cell * 0.52, weight: 500 });
           } else if (answers) {
             s += text(gx + c * cell + cell / 2, gy + r * cell + cell / 2 + 1, String(solution[r][c]), {
-              size: cell * 0.52, weight: 500, fill: '#c2402a',
+              size: cell * 0.52, weight: 500, fill: opts.color ? '#c2402a' : '#8a9290',
             });
           }
         }

@@ -174,7 +174,8 @@ for (const level of [1, 2, 3]) {
 
     // a megoldásvonal nem metszheti önmagát (a körök sorrendje adja a láncot)
     const body = built.body(true);
-    if (!body.includes('stroke="#c2402a"')) fail(`vonal L${level}/${seed}: nincs megoldásvonal`);
+    // a megoldásvonal színe a módtól függ: színes #c2402a, mono #8a9290
+    if (!/stroke="#(?:c2402a|8a9290)"/.test(body)) fail(`vonal L${level}/${seed}: nincs megoldásvonal`);
     const pts = [...body.matchAll(/<circle ([^>]*class="node"[^>]*)\/>/g)].map((m) => ({
       x: Number(m[1].match(/cx="([-\d.]+)"/)[1]),
       y: Number(m[1].match(/cy="([-\d.]+)"/)[1]),
@@ -189,7 +190,7 @@ for (const level of [1, 2, 3]) {
   for (let seed = 1; seed <= 10; seed++) {
     const built = task('labirintus').build(new Rng(`maze|${seed}|${level}`), level);
     const html = built.body(true);
-    const m = html.match(/<polyline points="([^"]+)"[^>]*stroke="#c2402a"/);
+    const m = html.match(/<polyline points="([^"]+)"[^>]*stroke="#(?:c2402a|8a9290)"/);
     if (!m) { fail(`labirintus L${level}/${seed}: nincs megoldás`); continue; }
     const pts = m[1].split(' ').filter(Boolean);
     const need = [19, 25, 33][level - 1] + [13, 17, 23][level - 1] - 1;
