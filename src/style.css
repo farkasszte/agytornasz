@@ -408,7 +408,6 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
   font-variant-numeric:tabular-nums; cursor:ns-resize; user-select:none; touch-action:none;
   border-radius:8px; background:#f7f9f6;
 }
-.numfield__hint{ font-size:10px; color:#8c948f; margin:8px 0 9px; text-align:center; line-height:1.25 }
 .numfield__foot{ display:flex; justify-content:flex-end }
 .numfield__ok{
   border:0; background:#157a43; color:#fff; border-radius:8px; padding:8px 16px;

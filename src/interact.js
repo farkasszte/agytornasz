@@ -63,9 +63,16 @@ export class Interactions {
           onCommit: (v) => {
             span.dataset.answer = String(v);
             span.textContent = String(v);
-            const ok = Number(v) === Number(span.dataset.v);
-            span.classList.toggle('is-ok', ok);
-            span.classList.toggle('is-bad', !ok);
+            // amíg a sor nincs teljesen kitöltve, nincs helyesség-visszajelzés
+            const row = span.closest('.seq__row');
+            const blanks = row ? [...row.querySelectorAll('.seq__blank')] : [span];
+            const full = blanks.every((b) => String(b.dataset.answer || '').trim() !== '');
+            for (const b of blanks) {
+              b.classList.remove('is-ok', 'is-bad');
+              if (!full) continue;
+              const ok = Number(b.dataset.answer) === Number(b.dataset.v);
+              b.classList.add(ok ? 'is-ok' : 'is-bad');
+            }
           },
         });
       });
@@ -81,21 +88,56 @@ export class Interactions {
     if (!cs) return;
 
     const cells = [...svg.querySelectorAll('rect[data-cell]')];
-    let selected = null;
+    const editable = cells.filter((c) => c.dataset.given !== '1');
+
+    const userText = (r, c) => svg.querySelector(`text[data-user="1"][data-cell="${r},${c}"]`);
+
+    // a rács (a "blokk") képernyő-koordinátái: a számbeíró ezen kívülre kerüljön
+    const gridRect = () => {
+      const b = svg.getBoundingClientRect();
+      const scale = Math.min(b.width / 1000, b.height / 640);
+      const ox = b.left + (b.width - 1000 * scale) / 2;
+      const oy = b.top + (b.height - 640 * scale) / 2;
+      const side = cs * n;
+      return {
+        left: ox + gx * scale,
+        top: oy + gy * scale,
+        right: ox + (gx + side) * scale,
+        bottom: oy + (gy + side) * scale,
+      };
+    };
+
+    const isComplete = () =>
+      editable.every((c) => {
+        const [r, col] = c.dataset.cell.split(',').map(Number);
+        const t = userText(r, col);
+        return t && t.textContent.trim() !== '';
+      });
+
+    // amíg a rács nincs tele, nincs helyesség-visszajelzés
+    const refresh = () => {
+      const full = isComplete();
+      for (const c of editable) {
+        const [r, col] = c.dataset.cell.split(',').map(Number);
+        const t = userText(r, col);
+        if (!t) continue;
+        const ok = Number(t.textContent) === Number(c.dataset.v);
+        t.setAttribute('style', `fill:${full ? (ok ? OK : BAD) : '#1f4fbf'}`);
+      }
+    };
 
     const select = (el) => {
       for (const c of cells) {
         c.setAttribute('stroke', 'none');
         c.setAttribute('stroke-width', '0');
       }
-      selected = el;
       if (!el) return;
       el.setAttribute('stroke', '#1f4fbf');
       el.setAttribute('stroke-width', '3');
     };
 
-    const writeCell = (r, c, v, cellEl) => {
-      let t = svg.querySelector(`text[data-user="1"][data-cell="${r},${c}"]`);
+    const writeCell = (r, c, v) => {
+      let t = userText(r, c);
       if (!t) {
         t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         t.setAttribute('x', (gx + c * cs + cs / 2).toFixed(1));
@@ -110,8 +152,7 @@ export class Interactions {
         svg.appendChild(t);
       }
       t.textContent = String(v);
-      const ok = Number(v) === Number(cellEl.dataset.v);
-      t.setAttribute('style', `fill:${ok ? '#157a43' : '#bd3a2b'}`);
+      refresh();
     };
 
     for (const el of cells) {
@@ -121,13 +162,14 @@ export class Interactions {
         select(el);
         if (el.dataset.given === '1') return;
         const [r, c] = el.dataset.cell.split(',').map(Number);
-        const existing = svg.querySelector(`text[data-user="1"][data-cell="${r},${c}"]`);
+        const existing = userText(r, c);
         openNumberPad(el, {
           min: 1,
           max: n,
           value: existing ? Number(existing.textContent) : 1,
           title: `${r + 1}. sor, ${c + 1}. oszlop`,
-          onCommit: (v) => writeCell(r, c, v, el),
+          avoid: gridRect(),
+          onCommit: (v) => writeCell(r, c, v),
         });
       });
     }

@@ -15,7 +15,7 @@ export function closeNumberPad() {
 export function openNumberPad(anchor, opts = {}) {
   closeNumberPad();
 
-  const { min = 0, max = 999, value = null, title = 'Szám', onCommit = null } = opts;
+  const { min = 0, max = 999, value = null, title = 'Szám', onCommit = null, avoid = null } = opts;
   let val = Number(value);
   if (!Number.isFinite(val)) val = min;
   val = Math.min(max, Math.max(min, val));
@@ -31,7 +31,6 @@ export function openNumberPad(anchor, opts = {}) {
       <div class="numfield__val" tabindex="0" role="spinbutton">${val}</div>
       <button type="button" class="numfield__btn" data-step="1" aria-label="Növelés">+</button>
     </div>
-    <div class="numfield__hint">húzd a számot, vagy koppints a − / + gombra</div>
     <div class="numfield__foot"><button type="button" class="numfield__ok">Kész</button></div>`;
   document.body.appendChild(pad);
 
@@ -51,10 +50,23 @@ export function openNumberPad(anchor, opts = {}) {
   const r = anchor.getBoundingClientRect();
   const w = pad.offsetWidth || 190;
   const h = pad.offsetHeight || 150;
-  let left = r.left + r.width / 2 - w / 2;
-  left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
-  let top = r.bottom + 8;
-  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const fits = (x, y) => x >= 8 && y >= 8 && x + w <= window.innerWidth - 8 && y + h <= window.innerHeight - 8;
+
+  let left = null, top = null;
+  // ha meg van adva egy kerülendő terület (pl. a sudoku blokk), előbb azon
+  // kívül próbáljuk elhelyezni — jobbra, majd balra
+  const avoidRect = avoid ? (avoid.getBoundingClientRect ? avoid.getBoundingClientRect() : avoid) : null;
+  if (avoidRect) {
+    const ty = clamp(r.top + r.height / 2 - h / 2, 8, window.innerHeight - h - 8);
+    if (fits(avoidRect.right + 10, ty)) { left = avoidRect.right + 10; top = ty; }
+    else if (fits(avoidRect.left - w - 10, ty)) { left = avoidRect.left - w - 10; top = ty; }
+  }
+  if (left === null) {
+    left = clamp(r.left + r.width / 2 - w / 2, 8, window.innerWidth - w - 8);
+    top = r.bottom + 8;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+  }
   pad.style.left = `${Math.round(left)}px`;
   pad.style.top = `${Math.round(top)}px`;
 
