@@ -64,7 +64,7 @@ function renderTypes() {
       <label class="typeopt__label" for="tukorMirror">Tükörrajz változata</label>
       <select id="tukorMirror" class="typeopt__select" name="tukorMirror">
         <option value="grid">négyzetek tükrözése</option>
-        <option value="shape">fél ábra kiegészítése (ház, állat, virág…)</option>
+        <option value="shape">fél kép kiegészítése (kész ikonok: ház, állat, virág…)</option>
       </select>
       <label class="typeopt__label" for="tukorSide">A megadott fél helye</label>
       <select id="tukorSide" class="typeopt__select" name="tukorSide">

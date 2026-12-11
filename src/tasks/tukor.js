@@ -1,10 +1,14 @@
 import { svgWrap, rect } from '../svg.js';
-import { SHAPES, HALF_W, HALF_H } from '../shapes.js';
+import { ICONS, ICON_VIEWBOX } from '../icons.js';
 
 const W = 1000, H = 640, SIDE = 540;
 
-/* A fél ábrák rácsa: 2 × 12 oszlop, 16 sor — a megadott fél 12 × 16 mező. */
-const COLS = HALF_W * 2, ROWS = HALF_H, CELL = 36;
+/* Rács a fél ábrákhoz: 24 × 16 mező, 36 px — a tengely középen. */
+const COLS = 24, ROWS = 16, CELL = 36;
+
+/* Egyedi azonosítók a kivágás-maszkokhoz (egy lapon több feladat is lehet). */
+let clipSeq = 0;
+const nextId = (p) => `tk${p}${++clipSeq}`;
 
 export default {
   id: 'tukor',
@@ -17,20 +21,23 @@ export default {
       : opts.side === 'left' ? 'left'
         : (Number(opts.index) || 0) % 2 === 0 ? 'left' : 'right';
 
-    /* ── B változat: fél ábra tükrözése ─────────────────────────── */
+    /* ── B változat: fél kép kiegészítése (kész ikonokból) ──────── */
     if (opts.mirror === 'shape') {
-      const shape = opts.shape ? (SHAPES.find((s) => s.id === opts.shape) || SHAPES[0]) : rng.pick(SHAPES);
+      const icon = opts.shape ? (ICONS.find((s) => s.id === opts.shape) || ICONS[0]) : rng.pick(ICONS);
       const givenLeft = side === 'left';
       const gx = (W - COLS * CELL) / 2;
       const gy = (H - ROWS * CELL) / 2;
       const axisX = gx + (COLS / 2) * CELL;
-      const dir = givenLeft ? -1 : 1; // a megadott fél a tengelytől erre felé esik
-      const px = (u) => axisX + dir * u * CELL;
-      const py = (v) => gy + v * CELL;
-      const toPath = (pts) => 'M ' + pts.map(([u, v]) => `${px(u).toFixed(1)} ${py(v).toFixed(1)}`).join(' L ');
 
-      // 1. szinten csak a körvonal, 2–3. szinten a belső részletek is (szem, száj)
-      const marks = level > 1 ? (shape.marks || []) : [];
+      // a kép mérete szintenként nő (1. szint 10 mező, 2. 13, 3. 16)
+      const box = [10, 13, 16][level - 1] * CELL;
+      const cx = axisX;
+      const cy = gy + (ROWS * CELL) / 2;
+      const x0 = cx - box / 2;
+      const y0 = cy - box / 2;
+      const scale = box / ICON_VIEWBOX;
+
+      const iconGroup = `<g fill="none" stroke="#14181a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)}) scale(${scale.toFixed(4)})">${icon.body}</g>`;
 
       const body = (answers) => {
         let s = '';
@@ -42,20 +49,27 @@ export default {
           s += `<line x1="${gx}" y1="${gy + r * CELL}" x2="${gx + COLS * CELL}" y2="${gy + r * CELL}" stroke="#e4e8e1" stroke-width="1"/>`;
         }
 
-        // a megadott fél (körvonal + belső részletek: szem, száj, minta)
-        s += `<path d="${toPath(shape.pts)}" fill="none" stroke="#14181a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
-        for (const m of marks) {
-          s += `<path d="${toPath(m)}" fill="none" stroke="#14181a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-        }
+        const clipGiven = nextId('a');
+        const givenRect = givenLeft
+          ? { x: x0, y: y0, w: box / 2 }
+          : { x: cx, y: y0, w: box / 2 };
 
-        // a tükörkép (megoldás) — a részletekkel együtt
+        s += `<defs><clipPath id="${clipGiven}"><rect x="${givenRect.x.toFixed(2)}" y="${givenRect.y.toFixed(2)}" width="${givenRect.w.toFixed(2)}" height="${box.toFixed(2)}"/></clipPath></defs>`;
+        s += `<g clip-path="url(#${clipGiven})">${iconGroup}</g>`;
+
+        // a tükörkép: ugyanaz a kép tükrözve, a másik oldalra vágva
         if (answers) {
+          const clipAns = nextId('b');
+          const ansRect = givenLeft
+            ? { x: cx, y: y0, w: box / 2 }
+            : { x: x0, y: y0, w: box / 2 };
           const ansColor = opts.color ? '#c2402a' : '#8a9290';
-          const mirror = (pts) => pts.map(([u, v]) => [-u, v]);
-          s += `<path d="${toPath(mirror(shape.pts))}" fill="none" stroke="${ansColor}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
-          for (const m of marks) {
-            s += `<path d="${toPath(mirror(m))}" fill="none" stroke="${ansColor}" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
-          }
+          const mirrored = iconGroup
+            .replace('stroke="#14181a"', `stroke="${ansColor}"`)
+            .replace(`transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)}) scale(${scale.toFixed(4)})"`,
+              `transform="translate(${(2 * cx - x0).toFixed(2)} ${y0.toFixed(2)}) scale(${(-scale).toFixed(4)} ${scale.toFixed(4)})"`);
+          s += `<defs><clipPath id="${clipAns}"><rect x="${ansRect.x.toFixed(2)}" y="${ansRect.y.toFixed(2)}" width="${ansRect.w.toFixed(2)}" height="${box.toFixed(2)}"/></clipPath></defs>`;
+          s += `<g clip-path="url(#${clipAns})" opacity=".9">${mirrored}</g>`;
         }
 
         // tükörtengely
@@ -73,8 +87,8 @@ export default {
         kind: 'tukor-shape',
         title: 'Tükörrajz',
         instruction: givenLeft
-          ? 'A bal oldali fél ábra egy tárgy (állat, növény, épület) fele. Rajzold meg a jobb oldalon a tükörképét a rácsvonalak mentén, hogy kirajzolódjon a teljes ábra!'
-          : 'A jobb oldali fél ábra egy tárgy (állat, növény, épület) fele. Rajzold meg a bal oldalon a tükörképét a rácsvonalak mentén, hogy kirajzolódjon a teljes ábra!',
+          ? 'A bal oldali képnek csak a fele látszik. Rajzold meg a jobb oldalon a tükörképét, hogy kirajzolódjon a teljes kép! A rács segít az arányokban.'
+          : 'A jobb oldali képnek csak a fele látszik. Rajzold meg a bal oldalon a tükörképét, hogy kirajzolódjon a teljes kép! A rács segít az arányokban.',
         weight: 1,
         body,
       };

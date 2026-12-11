@@ -2,7 +2,7 @@
    ellenőrzi, hogy a rejtvény tényleg megoldható / helyes. */
 import { TASK_LIST } from '../src/tasks/index.js';
 import { Rng } from '../src/rng.js';
-import { SHAPES, HALF_W, HALF_H } from '../src/shapes.js';
+import { ICONS } from '../src/icons.js';
 
 const task = (id) => TASK_LIST.find((t) => t.id === id);
 
@@ -216,31 +216,29 @@ for (const level of [1, 2, 3]) {
   }
 }
 
-/* ── tükörrajz B: a fél ábrák a rácson belül vannak, tengelyre illeszkednek ── */
-for (const sh of SHAPES) {
-  const inside = (pts, tag) => {
-    for (const [u, v] of pts) {
-      if (u < 0 || u > HALF_W) fail(`tükör ábra ${sh.id}/${tag}: u=${u} kívül esik a fél rácson`);
-      if (v < 0 || v > HALF_H) fail(`tükör ábra ${sh.id}/${tag}: v=${v} kívül esik a fél rácson`);
-    }
-  };
-  if (sh.pts.length < 4) fail(`tükör ábra ${sh.id}: túl kevés pont`);
-  for (const [u, v] of [...sh.pts, ...(sh.marks || []).flat()]) {
-    if (!Number.isInteger(u) || !Number.isInteger(v)) fail(`tükör ábra ${sh.id}: nem rácspont (${u}, ${v})`);
-  }
-  if (sh.pts[0][0] !== 0 || sh.pts[sh.pts.length - 1][0] !== 0) fail(`tükör ábra ${sh.id}: nem a tengelyen kezdődik/végződik`);
-  inside(sh.pts, 'körvonal');
-  for (const m of sh.marks || []) inside(m, 'részlet');
+/* ── tükörrajz B: kész ikonokból készülő fél kép ── */
+for (const ic of ICONS) {
+  if (!ic.body || ic.body.length < 12) fail(`tükör ikon ${ic.id}: üres ábra`);
+  if (!/<(path|circle|rect|line|polyline|polygon|ellipse)/.test(ic.body)) fail(`tükör ikon ${ic.id}: nincs rajzolat`);
+  if (!ic.name || !ic.name.trim()) fail(`tükör ikon ${ic.id}: nincs neve`);
 }
-if (SHAPES.length < 24) fail(`tükör ábra: csak ${SHAPES.length} fél ábra van`);
+if (ICONS.length < 40) fail(`tükör ikon: csak ${ICONS.length} ábra van`);
 
-/* a B változat feladatlapja nem tartalmazza a tükörképet, a megoldókulcs igen */
+/* a feladatlap csak a fél képet tartalmazza (kivágás), a kulcs a tükörképet is */
 for (const level of [1, 2, 3]) {
-  for (const sh of SHAPES.slice(0, 6)) {
-    const built = task('tukor').build(new Rng(`shp|${sh.id}`), level, { mirror: 'shape', shape: sh.id });
-    const lapp = built.body(false);
-    const kulcs = built.body(true);
-    if (kulcs.length <= lapp.length) fail(`tükör B ${sh.id}: nincs megoldás a kulcson`);
+  for (const ic of ICONS.slice(0, 6)) {
+    for (const side of ['left', 'right']) {
+      const built = task('tukor').build(new Rng(`ic|${ic.id}|${level}`), level, { mirror: 'shape', shape: ic.id, side });
+      const lapp = built.body(false);
+      const kulcs = built.body(true);
+      const clips = (html) => (html.match(/<clipPath /g) || []).length;
+      if (clips(lapp) !== 1) fail(`tükör ikon ${ic.id} L${level} ${side}: a feladatlapon 1 kivágás kell (${clips(lapp)})`);
+      if (clips(kulcs) !== 2) fail(`tükör ikon ${ic.id} L${level} ${side}: a kulcson 2 kivágás kell (${clips(kulcs)})`);
+      if (kulcs.length <= lapp.length) fail(`tükör ikon ${ic.id} L${level} ${side}: nincs megoldás a kulcson`);
+      if (!lapp.includes('id="') || !kulcs.includes('stroke="#c2402a"') && !kulcs.includes('stroke="#8a9290"')) {
+        fail(`tükör ikon ${ic.id} L${level} ${side}: hiányzó azonosító vagy megoldás-szín`);
+      }
+    }
   }
 }
 
