@@ -68,24 +68,36 @@ for (const task of TASK_LIST) {
   }
 }
 
-// Lapösszeállítás: 1..9 típus, 2..8 feladat, minden szint
+// Lapösszeállítás: típusonkénti darabszám (0–10), összesen legfeljebb 12
 const ids = TASK_LIST.map((t) => t.id);
 for (const n of [1, 2, 4, 9]) {
-  for (const count of [2, 4, 6, 8]) {
+  for (const per of [1, 2, 3]) {
     for (const level of [1, 2, 3]) {
-      const types = ids.slice(0, n);
-      const html = sheetHTML({ types, level, count, seed: 321, answers: true, head: { name: 'N', date: 'D', group: 'C' } });
+      const picked = ids.slice(0, n);
+      const counts = {};
+      picked.forEach((id) => { counts[id] = per; });
+      const total = Math.min(12, picked.length * per);
+      const html = sheetHTML({ counts, level, seed: 321, answers: true, head: { name: 'N', date: 'D', group: 'C' } });
       const pages = (html.match(/class="page/g) || []).length;
-      if (pages < 2) { errors++; console.log(`Kevés oldal: ${n} típus, ${count} feladat`); }
+      if (pages < 2) { errors++; console.log(`Kevés oldal: ${n} típus × ${per}`); }
       for (const b of bad) {
-        if (html.includes(b)) { errors++; console.log(`SZEMÉT a lapban: ${b} (${n}/${count}/L${level})`); break; }
+        if (html.includes(b)) { errors++; console.log(`SZEMÉT a lapban: ${b} (${n}/${per}/L${level})`); break; }
       }
-      const sheet = buildSheet({ types, level, count, seed: 321, answers: true, head: {} });
+      const sheet = buildSheet({ counts, level, seed: 321, answers: true, head: {} });
       const tasksInPages = sheet.pages.flat().length;
-      if (tasksInPages !== count) { errors++; console.log(`Feladatszám eltér: ${tasksInPages} != ${count}`); }
+      if (tasksInPages !== total) { errors++; console.log(`Feladatszám eltér: ${tasksInPages} != ${total}`); }
       const no = sheet.pages.flat().map((u) => u.no).join(',');
       if (no !== sheet.pages.flat().length + '' && no.split(',').map(Number).some((v, i) => v !== i + 1)) {
         errors++; console.log(`Rossz számozás: ${no}`);
+      }
+      // típusonkénti újragenerálás: csak az adott típus változik
+      const v1 = { ...Object.fromEntries(ids.slice(0, n).map((id) => [id, 0])) };
+      const v2 = { ...v1, [ids[0]]: 1 };
+      const a = buildSheet({ counts, variants: v1, level, seed: 321, head: {} }).pages.flat();
+      const b2 = buildSheet({ counts, variants: v2, level, seed: 321, head: {} }).pages.flat();
+      const changedKinds = new Set(a.map((u, i) => (u.body(false) !== b2[i].body(false) ? u.id : null)).filter(Boolean));
+      if (changedKinds.size !== 1 || !changedKinds.has(ids[0])) {
+        errors++; console.log(`Újragenerálás nem izolált: ${[...changedKinds].join(',') || 'semmi'} (${n}/${per}/L${level})`);
       }
     }
   }

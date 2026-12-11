@@ -1,18 +1,39 @@
 import { Rng } from './rng.js';
-import { TASKS } from './tasks/index.js';
+import { TASKS, TASK_LIST } from './tasks/index.js';
 import { PALETTE } from './palette.js';
 import { esc } from './svg.js';
 
 export const LEVELS = { 1: 'könnyű', 2: 'közepes', 3: 'nehéz' };
 
+/* Típusonkénti darabszám: a lap összeállítása a `counts` térképből indul,
+   típusonként legfeljebb 10 feladattal, összesen legfeljebb 12-vel. Minden
+   típusnak saját változat-számlálója van (`variants`), így egy típus újra-
+   generálása nem nyúl a többihez. */
+export const MAX_PER_TYPE = 10;
+export const MAX_TASKS = 12;
+
+export function taskJobs(cfg) {
+  const jobs = [];
+  const counts = cfg.counts || {};
+  for (const t of TASK_LIST) {
+    const n = Math.max(0, Math.min(MAX_PER_TYPE, Number(counts[t.id] ?? 0)));
+    for (let k = 0; k < n; k++) jobs.push({ id: t.id, k });
+  }
+  if (!jobs.length) {
+    const first = TASK_LIST[0];
+    if (first) jobs.push({ id: first.id, k: 0 });
+  }
+  return jobs.slice(0, MAX_TASKS);
+}
+
 export function buildSheet(cfg) {
-  const types = cfg.types && cfg.types.length ? cfg.types : ['szamkereso'];
   const units = [];
-  for (let i = 0; i < cfg.count; i++) {
-    const id = types[i % types.length];
-    const task = TASKS[id];
-    if (!task) continue;
-    const rng = new Rng(`${cfg.seed}|${i}|${id}|${cfg.level}`);
+  const jobs = taskJobs(cfg);
+  jobs.forEach((job, i) => {
+    const task = TASKS[job.id];
+    if (!task) return;
+    const variant = Number(cfg.variants?.[job.id] ?? 0);
+    const rng = new Rng(`${cfg.seed}|${job.id}|${job.k}|${variant}|${cfg.level}`);
     units.push({
       ...task.build(rng, cfg.level, {
         color: cfg.color !== false,
@@ -22,9 +43,9 @@ export function buildSheet(cfg) {
         side: cfg.side,
         index: i,
       }),
-      id,
+      id: job.id,
     });
-  }
+  });
 
   // Nagy feladatok (labirintus) külön oldalra, a kicsik párban.
   const bigs = units.filter((u) => u.weight > 1);

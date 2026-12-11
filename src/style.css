@@ -179,6 +179,26 @@ h1 .dim{ color:#98a09c; white-space:nowrap }
 .field__tools{ display:flex; gap:14px; margin-top:9px }
 
 .types{ display:grid; gap:2px }
+
+/* típusonkénti darabszám + újragenerálás */
+.typewrap{ display:block }
+.typerow{ display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px }
+.typecount{ display:flex; align-items:center; gap:1px }
+.typecount__btn,
+.typecount__regen{
+  width:22px; height:22px; padding:0; display:grid; place-items:center;
+  border:1px solid var(--line); border-radius:3px; background:#fff;
+  color:var(--ink-2); font-size:13px; line-height:1; cursor:pointer;
+  transition:background .12s, border-color .12s, opacity .12s;
+}
+.typecount__btn:hover:not(:disabled),
+.typecount__regen:hover{ background:#f2f4f0; border-color:#b9c0ba }
+.typecount__btn:disabled{ opacity:.35; cursor:default }
+.typecount__val{
+  min-width:18px; text-align:center; font-size:13px; font-variant-numeric:tabular-nums;
+  color:var(--ink);
+}
+.typecount__regen{ margin-left:3px; font-size:12px }
 .type{
   display:grid; grid-template-columns:20px 26px 1fr; gap:0 10px; align-items:center;
   padding:5px 8px; margin:0 -8px;

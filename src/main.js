@@ -7,9 +7,9 @@ import { inject } from '@vercel/analytics';
 const $ = (id) => document.getElementById(id);
 
 const DEFAULT = {
-  types: ['szamkereso', 'labirintus', 'szokereso'],
+  counts: { szamkereso: 1, labirintus: 1, szokereso: 1 },
+  variants: {},
   level: 2,
-  count: 4,
   seed: 1842,
   answers: true,
   color: true,
@@ -21,7 +21,17 @@ const DEFAULT = {
 
 /* ── állapot ─────────────────────────────────────────────── */
 function encodeState(s) {
-  return encodeURIComponent(JSON.stringify({ t: s.types, l: s.level, c: s.count, s: s.seed, a: s.answers ? 1 : 0, k: s.color ? 1 : 0, o: s.order === 'letter' ? 'letter' : 'num', m: s.mirror === 'shape' ? 'shape' : 'grid', f: s.side === 'left' ? 'left' : s.side === 'right' ? 'right' : 'mix', h: s.head }));
+  const n = {};
+  for (const [id, v] of Object.entries(s.counts || {})) if (v > 0) n[id] = v;
+  const v = {};
+  for (const [id, n2] of Object.entries(s.variants || {})) if (n2) v[id] = n2;
+  return encodeURIComponent(JSON.stringify({
+    n, v, l: s.level, s: s.seed, a: s.answers ? 1 : 0, k: s.color ? 1 : 0,
+    o: s.order === 'letter' ? 'letter' : 'num',
+    m: s.mirror === 'shape' ? 'shape' : 'grid',
+    f: s.side === 'left' ? 'left' : s.side === 'right' ? 'right' : 'mix',
+    h: s.head,
+  }));
 }
 
 function decodeState() {
@@ -30,11 +40,33 @@ function decodeState() {
     if (!raw && location.hash.startsWith('#s=')) raw = decodeURIComponent(location.hash.slice(3));
     if (!raw) return null;
     const o = JSON.parse(raw);
-    const types = Array.isArray(o.t) ? o.t.filter((id) => TASK_LIST.some((t) => t.id === id)) : DEFAULT.types;
+    const known = (id) => TASK_LIST.some((t) => t.id === id);
+    const counts = {};
+    if (o.n && typeof o.n === 'object') {
+      for (const [id, v] of Object.entries(o.n)) {
+        const n = Math.round(Number(v));
+        if (known(id) && Number.isFinite(n) && n > 0) counts[id] = Math.min(10, n);
+      }
+    } else if (Array.isArray(o.t)) {
+      // régi link: a `c` feladatszámot osztjuk el a kiválasztott típusok között
+      const ids = o.t.filter(known);
+      const total = [2, 4, 6, 8].includes(o.c) ? o.c : 4;
+      ids.forEach((id, i) => {
+        counts[id] = Math.max(1, Math.floor(total / ids.length) + (i < total % ids.length ? 1 : 0));
+      });
+    }
+    if (!Object.keys(counts).length) Object.assign(counts, DEFAULT.counts);
+    const variants = {};
+    if (o.v && typeof o.v === 'object') {
+      for (const [id, v] of Object.entries(o.v)) {
+        const n = Math.round(Number(v));
+        if (known(id) && Number.isFinite(n) && n > 0) variants[id] = n;
+      }
+    }
     return {
-      types: types.length ? types : [...DEFAULT.types],
+      counts,
+      variants,
       level: [1, 2, 3].includes(o.l) ? o.l : 2,
-      count: [2, 4, 6, 8].includes(o.c) ? o.c : 4,
       seed: Number.isFinite(o.s) ? o.s : 1842,
       answers: o.a !== 0,
       color: o.k !== 0,
@@ -50,17 +82,28 @@ function decodeState() {
 
 const state = decodeState() || structuredClone(DEFAULT);
 
-/* ── típuslista ──────────────────────────────────────────── */
+/* ── típuslista típusonkénti darabszámmal ────────────────── */
+const MAX_PER_TYPE = 10;
+
 function renderTypes() {
   const cards = TASK_LIST.map((t) => {
-    const card = `<label class="type">
-      <input type="checkbox" name="tasktype" value="${t.id}" ${state.types.includes(t.id) ? 'checked' : ''}>
-      <span class="type__box" aria-hidden="true"></span>
-      <svg class="type__icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[t.id] || ''}</svg>
-      <span><span class="type__name">${t.name}</span><span class="type__hint">${t.hint}</span></span>
-    </label>`;
+    const n = state.counts[t.id] || 0;
+    const card = `<div class="typerow">
+      <label class="type">
+        <input type="checkbox" name="tasktype" value="${t.id}" ${n > 0 ? 'checked' : ''}>
+        <span class="type__box" aria-hidden="true"></span>
+        <svg class="type__icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[t.id] || ''}</svg>
+        <span><span class="type__name">${t.name}</span><span class="type__hint">${t.hint}</span></span>
+      </label>
+      <div class="typecount" role="group" aria-label="${t.name}: darabszám">
+        <button type="button" class="typecount__btn" data-step="-1" data-type="${t.id}" ${n <= 0 ? 'disabled' : ''} aria-label="kevesebb">−</button>
+        <span class="typecount__val" data-count="${t.id}">${n}</span>
+        <button type="button" class="typecount__btn" data-step="1" data-type="${t.id}" ${n >= MAX_PER_TYPE ? 'disabled' : ''} aria-label="több">+</button>
+        <button type="button" class="typecount__regen" data-regen="${t.id}" title="Új változat ebből a típusból" aria-label="újragenerálás">↻</button>
+      </div>
+    </div>`;
     if (t.id === 'tukor') {
-      return card + `<div class="typeopt">
+      return `<div class="typewrap">${card}<div class="typeopt">
       <label class="typeopt__label" for="tukorMirror">Tükörrajz változata</label>
       <select id="tukorMirror" class="typeopt__select" name="tukorMirror">
         <option value="grid">négyzetek tükrözése</option>
@@ -72,17 +115,16 @@ function renderTypes() {
         <option value="left">bal oldalon</option>
         <option value="right">jobb oldalon</option>
       </select>
-    </div>`;
+    </div></div>`;
     }
-    if (t.id !== 'trail') return card;
-    // a szám–betű vonal sorrendje a kártya alatt választható
-    return card + `<div class="typeopt">
+    if (t.id !== 'trail') return `<div class="typewrap">${card}</div>`;
+    return `<div class="typewrap">${card}<div class="typeopt">
       <label class="typeopt__label" for="trailOrder">Szám–betű vonal sorrendje</label>
       <select id="trailOrder" class="typeopt__select" name="trailOrder">
         <option value="num">1 → A → 2 → B</option>
         <option value="letter">A → 1 → B → 2 (nehezebb)</option>
       </select>
-    </div>`;
+    </div></div>`;
   });
   $('typeList').innerHTML = cards.join('');
   const sel = $('trailOrder');
@@ -94,16 +136,45 @@ function renderTypes() {
   updateTypeCount();
 }
 
+function totalTasks() {
+  return TASK_LIST.reduce((sum, t) => sum + (state.counts[t.id] || 0), 0);
+}
+
 function updateTypeCount() {
-  const n = document.querySelectorAll('input[name="tasktype"]:checked').length;
-  $('typeCount').textContent = n ? `${n} kiválasztva` : 'válassz legalább egyet';
+  const total = totalTasks();
+  const kinds = TASK_LIST.filter((t) => (state.counts[t.id] || 0) > 0).length;
+  $('typeCount').textContent = total
+    ? `${kinds} típus · ${total} feladat`
+    : 'válassz legalább egyet';
+}
+
+/* a darabszám állítása: 0…10, a kijelölést is szinkronban tartja */
+function setCount(id, n, { rerender = true } = {}) {
+  const v = Math.max(0, Math.min(MAX_PER_TYPE, n));
+  if (v > 0) state.counts[id] = v;
+  else delete state.counts[id];
+  const box = document.querySelector(`input[name="tasktype"][value="${id}"]`);
+  if (box) box.checked = v > 0;
+  const val = document.querySelector(`[data-count="${id}"]`);
+  if (val) val.textContent = String(v);
+  const minus = document.querySelector(`[data-step="-1"][data-type="${id}"]`);
+  const plus = document.querySelector(`[data-step="1"][data-type="${id}"]`);
+  if (minus) minus.disabled = v <= 0;
+  if (plus) plus.disabled = v >= MAX_PER_TYPE;
+  updateTypeCount();
+  if (rerender) { readForm(); render(); }
+}
+
+function regenType(id) {
+  state.variants[id] = (Number(state.variants[id]) || 0) + 1;
+  readForm();
+  render();
 }
 
 /* ── űrlap ⇄ állapot ─────────────────────────────────────── */
 function syncForm() {
-  document.querySelectorAll('input[name="tasktype"]').forEach((cb) => { cb.checked = state.types.includes(cb.value); });
+  renderTypes();
   document.querySelector(`input[name="level"][value="${state.level}"]`).checked = true;
-  $('count').value = String(state.count);
   $('variant').value = String(state.seed);
   $('answers').checked = state.answers;
   $('colorOn').checked = state.color !== false;
@@ -113,14 +184,10 @@ function syncForm() {
   if ($('trailOrder')) $('trailOrder').value = state.order === 'letter' ? 'letter' : 'num';
   if ($('tukorMirror')) $('tukorMirror').value = state.mirror === 'shape' ? 'shape' : 'grid';
   if ($('tukorSide')) $('tukorSide').value = state.side || 'mix';
-  updateTypeCount();
 }
 
 function readForm() {
-  const types = [...document.querySelectorAll('input[name="tasktype"]:checked')].map((cb) => cb.value);
-  state.types = types.length ? types : [...DEFAULT.types];
   state.level = Number(document.querySelector('input[name="level"]:checked').value);
-  state.count = Number($('count').value);
   const seed = parseInt($('variant').value, 10);
   state.seed = Number.isFinite(seed) ? Math.min(999999, Math.max(1, seed)) : 1842;
   state.answers = $('answers').checked;
@@ -154,7 +221,8 @@ function render() {
   measureBase();
 
   const pages = $('previewStage').querySelectorAll('.page').length;
-  $('pageInfo').textContent = `${pages} oldal · ${state.count} feladat · ${LEVELS[state.level]}`;
+  const total = totalTasks();
+  $('pageInfo').textContent = `${pages} oldal · ${total} feladat · ${LEVELS[state.level]}`;
 
   history.replaceState(null, '', '?s=' + encodeState(state) + (location.hash.startsWith('#s=') ? '' : location.hash));
   fitAll();
@@ -191,9 +259,9 @@ function setZoom(z) {
 function renderHero() {
   const frame = $('heroStage');
   const html = sheetHTML({
-    types: ['sudoku', 'trail'],
+    counts: { sudoku: 1, trail: 1 },
+    variants: {},
     level: 2,
-    count: 2,
     seed: 417,
     answers: false,
     head: { name: '', date: '', group: '' },
@@ -207,11 +275,28 @@ function renderHero() {
 
 /* ── események ───────────────────────────────────────────── */
 function bind() {
+  // darabszám-gombok és típusonkénti újragenerálás
+  $('controls').addEventListener('click', (e) => {
+    const step = e.target.closest('[data-step]');
+    if (step) {
+      const id = step.dataset.type;
+      const dir = Number(step.dataset.step);
+      setCount(id, (state.counts[id] || 0) + dir);
+      return;
+    }
+    const regen = e.target.closest('[data-regen]');
+    if (regen) { regenType(regen.dataset.regen); return; }
+  });
+
   $('controls').addEventListener('change', (e) => {
     if (e.target.name === 'tasktype') {
-      const checked = document.querySelectorAll('input[name="tasktype"]:checked');
-      if (!checked.length) { e.target.checked = true; return; }
-      updateTypeCount();
+      const id = e.target.value;
+      const was = Number(e.target.dataset.last) || 1;
+      setCount(id, e.target.checked ? Math.max(1, was) : 0, { rerender: false });
+      e.target.dataset.last = String(state.counts[id] || was);
+      readForm();
+      render();
+      return;
     }
     readForm();
     render();
@@ -232,9 +317,12 @@ function bind() {
         mode === 'all' ? ids :
         mode === 'random' ? [...ids].sort(() => Math.random() - 0.5).slice(0, 3) :
         [];
-      state.types = picked;
-      document.querySelectorAll('input[name="tasktype"]').forEach((cb) => { cb.checked = picked.includes(cb.value); });
-      updateTypeCount();
+      for (const id of TASK_LIST.map((x) => x.id)) {
+        if (picked.includes(id)) state.counts[id] = 1;
+        else delete state.counts[id];
+      }
+      if (!picked.length) state.counts[TASK_LIST[0].id] = 1;
+      renderTypes();
       readForm();
       render();
     });
