@@ -78,7 +78,7 @@ function isSimple(points) {
   return true;
 }
 
-/* ── szókereső: minden listázott szó benne van a rácsban ── */
+/* ── szókereső: minden listázott szó pontosan egyszer van a rácsban ── */
 for (const level of [1, 2, 3]) {
   for (let seed = 1; seed <= 25; seed++) {
     const n = [10, 12, 14][level - 1];
@@ -89,19 +89,47 @@ for (const level of [1, 2, 3]) {
     if (listed.length < 6) fail(`szókereső L${level}/${seed}: csak ${listed.length} szó`);
     const dirs = [[0, 1], [1, 0], [1, 1], [1, -1], [0, -1], [-1, 0], [-1, -1], [-1, 1]];
     for (const w of listed) {
-      let found = false;
-      for (let r = 0; r < n && !found; r++) for (let c = 0; c < n && !found; c++) {
+      let count = 0;
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
         for (const [dr, dc] of dirs) {
           let ok = true;
           for (let i = 0; i < w.length; i++) {
             const rr = r + dr * i, cc = c + dc * i;
             if (rr < 0 || cc < 0 || rr >= n || cc >= n || g[rr][cc] !== w[i]) { ok = false; break; }
           }
-          if (ok) { found = true; break; }
+          if (ok) count++;
         }
       }
-      if (!found) fail(`szókereső L${level}/${seed}: "${w}" nincs a rácsban`);
+      const expect = w === [...w].reverse().join('') ? 2 : 1;
+      if (count !== expect) fail(`szókereső L${level}/${seed}: "${w}" előfordulása ${count} != ${expect}`);
     }
+  }
+}
+
+/* ── szókereső: saját szólista (normál + palindrom) ── */
+{
+  const built = task('szokereso').build(new Rng('custom-words|1'), 1, { customWords: 'apa, körte, csillag, alma' });
+  const html = built.body(false);
+  const g = gridFrom(html, 580, 30, (640 - 580) / 2, 10, 620);
+  const listed = texts(html).filter((t) => t.x > 620 && t.s.length > 1 && !/[ :]/.test(t.s)).map((t) => t.s);
+  for (const w of ['APA', 'KÖRTE', 'CSILLAG', 'ALMA']) {
+    if (!listed.includes(w)) fail(`szókereső saját: "${w}" nincs a listában`);
+  }
+  const dirs = [[0, 1], [1, 0], [1, 1], [1, -1], [0, -1], [-1, 0], [-1, -1], [-1, 1]];
+  for (const w of listed) {
+    let count = 0;
+    for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
+      for (const [dr, dc] of dirs) {
+        let ok = true;
+        for (let i = 0; i < w.length; i++) {
+          const rr = r + dr * i, cc = c + dc * i;
+          if (rr < 0 || cc < 0 || rr >= 10 || cc >= 10 || g[rr][cc] !== w[i]) { ok = false; break; }
+        }
+        if (ok) count++;
+      }
+    }
+    const expect = w === [...w].reverse().join('') ? 2 : 1;
+    if (count !== expect) fail(`szókereső saját: "${w}" előfordulása ${count} != ${expect}`);
   }
 }
 
@@ -407,6 +435,33 @@ for (const id of ['trail', 'trail-letter']) {
     if (a.maxBack < 20) fail(`kétkezes ${fam} L1: nincs visszakanyarodás — ez csak hullám`);
     if (a.t >= b.t) fail(`kétkezes ${fam}: a szint nem emeli a kanyarok számát (${a.t} → ${b.t})`);
   }
+}
+
+/* ── kétkezes nyolcas: a szint növeli a vonalhosszt (1/2/3 füzér) ── */
+{
+  const pathLen = (level) => {
+    const html = task('ketkez').build(new Rng(`eight|${level}`), level, { family: 'eight' }).body(false);
+    const d = (html.match(/<path d="([^"]+)"/) || [])[1];
+    const pts = [...d.matchAll(/([-\d.]+) ([-\d.]+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
+    for (const p of pts) {
+      if (p.x < 40 || p.x > 960 || p.y < 40 || p.y > 600) fail(`kétkezes eight L${level}: kilóg`);
+    }
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    return len;
+  };
+  const l1 = pathLen(1), l2 = pathLen(2), l3 = pathLen(3);
+  if (!(l1 < l2 && l2 < l3)) fail(`kétkezes eight: a szint nem növeli a nyolcasok számát (${Math.round(l1)} → ${Math.round(l2)} → ${Math.round(l3)})`);
+}
+
+/* ── jelkód: saját titkos üzenet ── */
+{
+  const html = task('jelkod').build(new Rng('custom-msg|1'), 1, { customMsg: 'Boldog szülinapot!' }).body(true);
+  const key = [...html.matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1]);
+  const msg = [...html.matchAll(/<i>([^<]*)<\/i>/g)].map((m) => m[1]).filter(Boolean).join('');
+  if (msg !== 'BOLDOGSZÜLINAPOT') fail(`jelkód saját üzenet: "${msg}" != BOLDOGSZÜLINAPOT`);
+  const missing = [...new Set(msg)].filter((ch) => !key.includes(ch));
+  if (missing.length) fail(`jelkód saját üzenet: hiányzó betűk a kulcsból (${missing.join('')})`);
 }
 
 console.log(errors ? `\n${errors} hiba.` : '\nMinden belső ellenőrzés rendben.');

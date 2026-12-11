@@ -192,13 +192,23 @@ function starPoly(points, count) {
   return pts;
 }
 
-/* nyolcas (lemniszkáta) */
-function eight(steps = 200) {
+/* nyolcas (lemniszkáta): szinttől függően 1, 2 vagy 3 füzéres nyolcas */
+function eight(count = 1, stepsPer = 100) {
   const pts = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = (i / steps) * Math.PI * 2;
-    const d = 1 + Math.sin(t) ** 2;
-    pts.push({ x: 50 + (52 * Math.cos(t)) / d, y: 50 + (52 * Math.sin(t) * Math.cos(t)) / d });
+  const R = 48;
+  for (let k = 0; k < count; k++) {
+    const cy = R + k * 2 * R;
+    for (let i = k === 0 ? 0 : 1; i <= stepsPer; i++) {
+      const t = (i / stepsPer) * Math.PI;
+      pts.push({ x: 50 + R * Math.sin(2 * t), y: cy - R * Math.cos(t) });
+    }
+  }
+  for (let k = count - 1; k >= 0; k--) {
+    const cy = R + k * 2 * R;
+    for (let i = 1; i <= stepsPer; i++) {
+      const t = Math.PI + (i / stepsPer) * Math.PI;
+      pts.push({ x: 50 + R * Math.sin(2 * t), y: cy - R * Math.cos(t) });
+    }
   }
   return pts;
 }
@@ -235,7 +245,7 @@ const FAMILIES = {
   hex: (rng, level) => nested(6, 1 + level),
   quad: (rng, level) => nested(4, 2 + level),
   star: (rng, level) => starPoly(4 + level + rng.int(2), 1 + level),
-  eight: () => eight(),
+  eight: (rng, level) => eight(level),
   coilAcross: (rng, level) => coilAcross(2 + level + rng.int(3), 22 + rng.int(14)),
 };
 

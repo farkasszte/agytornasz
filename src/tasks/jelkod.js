@@ -26,31 +26,56 @@ const MESSAGES = [
   { t: 'A TÜRELEM TANULHATÓ.', max: 1 },
   { t: 'LASSAN JÁRJ, MESSZIRE LÁSS.', max: 1 },
   { t: 'KEVÉS PAPÍR, SOK ÖTLET.', max: 1 },
+  { t: 'LASSÚ VÍZ PARTOT MOS.', max: 1 },
+  { t: 'KIS KAPU, NAGY HÍR.', max: 1 },
+  { t: 'EGY FAL, EGY KERT.', max: 1 },
+  { t: 'REGGEL ARANY, ESTE SÁRGA.', max: 1 },
+  { t: 'AKI KORÁN KEL, KÉSZÜL.', max: 1 },
+  { t: 'KIS LÉPÉS IS ELŐRE VISZ.', max: 1 },
+  { t: 'JÓ KEDVVEL KÖNNYEBB A MUNKA.', max: 1 },
+  { t: 'NÉZZ KÖRÜL, OTT A NYOM.', max: 1 },
   { t: 'A JÓ MUNKA LASSÚ, DE BIZTOS.', max: 2 },
   { t: 'EGY KIS SZÜNET NAGYOT SEGÍT.', max: 2 },
   { t: 'A CSEND NÉHA A LEGJOBB VÁLASZ.', max: 2 },
   { t: 'MINDEN REJTÉLY MEGOLDHATÓ.', max: 2 },
   { t: 'KÉT KÉZ, TÍZ UJJ, EGY ÖTLET.', max: 2 },
+  { t: 'A JÓ SZÓ MEGY, A ROSSZ MARAD.', max: 2 },
+  { t: 'KÉTSZER MÉRJ, EGYSZER VÁGJ.', max: 2 },
+  { t: 'NEM A SEBESSÉG, A PONTOSSÁG SZÁMÍT.', max: 2 },
+  { t: 'A JÓ JÁTÉKHOZ CSAK CERUZA KELL.', max: 2 },
+  { t: 'HA ELAKADSZ, NÉZD MEG MÁSHONNAN.', max: 2 },
+  { t: 'MINDEN BETŰ A HELYÉRE KERÜL.', max: 2 },
+  { t: 'TÜRELEMMEL KÖNNYEBB MEGTALÁLNI.', max: 2 },
   { t: 'MA NEM SIETÜNK, MA GONDOLKODUNK.', max: 3 },
   { t: 'A FIGYELEM GYAKOROLHATÓ, HA GYAKORLOD.', max: 3 },
   { t: 'NINCS BUTA KÉRDÉS, CSAK ROSSZ VÁLASZ.', max: 3 },
-  // 1. szint: rövid, ismert betűkészletű mondatok (több változat egy lapon)
-  { t: 'LASSÚ VÍZ PARTOT MOS.', max: 1 },
-  { t: 'KIS KAPU, NAGY HÍR.', max: 1 },
-  { t: 'EGY FAL, EGY KERT.', max: 1 },
-  { t: 'A JÓ SZÓ MEGY, A ROSSZ MARAD.', max: 2 },
-  { t: 'KÉTSZER MÉRJ, EGYSZER VÁGJ.', max: 2 },
-  { t: 'REGGEL ARANY, ESTE SÁRGA.', max: 1 },
-  { t: 'AKI KORÁN KEL, KÉSZÜL.', max: 1 },
+  { t: 'A KÍVÁNCSISÁG TÖBBET ÉR A SIETSÉGNÉL.', max: 3 },
+  { t: 'EGY TISZTA LAP MINDIG ÚJ KEZDET.', max: 3 },
+  { t: 'A REJTVÉNY NEM VERSENY, HANEM SZÜNET.', max: 3 },
+  { t: 'NEM KELL MINDENT ELSŐRE LÁTNI.', max: 3 },
+  { t: 'A JÓ KÉRDÉS FÉL MEGOLDÁS.', max: 3 },
+  { t: 'CERUZÁVAL GONDOLKODNI KÖNNYEBB.', max: 3 },
+  { t: 'MINDEN MINTÁBAN VAN EGY SZABÁLY.', max: 3 },
+  { t: 'KÉT SZEM TÖBBET LÁT, DE EGY IS ELÉG.', max: 3 },
+  { t: 'PRÓBÁLD ÚJRA, HA ELSŐRE NEM SIKERÜL.', max: 3 },
 ];
 
 export default {
   id: 'jelkod',
   name: 'Jelkód',
   hint: 'titkos üzenet',
-  build(rng, level) {
-    const pool = MESSAGES.filter((m) => m.max <= level);
-    const msg = rng.pick(pool.length ? pool : MESSAGES).t.replace(/[,.!?;:]/g, '');
+  build(rng, level, opts = {}) {
+    const cleaned = String(opts.customMsg || '')
+      .toLocaleUpperCase('hu-HU')
+      .replace(/[^A-ZÁÉÍÓÖŐÚÜŰ ]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 96);
+    const customLetters = [...new Set(cleaned.replace(/ /g, '').split(''))];
+    const pool = MESSAGES.filter((m) => m.max === level);
+    const msg = customLetters.length >= 2
+      ? cleaned
+      : rng.pick(pool.length ? pool : MESSAGES).t.replace(/[,.!?;:]/g, '');
     const letters = [...new Set(msg.replace(/[^A-ZÁÉÍÓÖŐÚÜŰ]/g, '').split(''))];
     const symbols = new Map(rng.shuffle(letters).map((ch, i) => [ch, i]));
 

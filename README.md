@@ -69,8 +69,8 @@ harmadik paraméterében kapják meg (`opts.color`).
   lap az előnézetben görgethető. Mobilon ez a gyakorlati mód.
 - A vászon csak az előnézetben létezik: a nyomtatott lapra nem kerül rá, és a
   `#printRoot` másolatban nem is jelenik meg.
-- Rajz módban a feladat ellenőrzi magát (sorozat, sudoku, keresők, labirintus:
-  zöld/piros jelzés); a szabadkézi rajzot természetesen nem tudja megítélni.
+- Rajz módban a feladat ellenőrzi magát (sorozat, sudoku, keresők, tükörrajz,
+  labirintus: zöld/piros jelzés); a szabadkézi rajzot természetesen nem tudja megítélni.
 
 ## Szerkezet
 

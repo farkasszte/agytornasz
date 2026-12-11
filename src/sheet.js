@@ -28,6 +28,8 @@ function cachedUnit(task, job, cfg, key) {
     color: cfg.color !== false,
     palette: PALETTE,
     side: cfg.side,
+    customWords: cfg.customWords || '',
+    customMsg: cfg.customMsg || '',
     index: job.k,
     uid: `${job.id}-${job.k}-${Number(cfg.variants?.[job.id] ?? 0)}`,
   });
@@ -64,7 +66,10 @@ export function buildSheet(cfg) {
     // a generálást meghatározó beállítások: a szín és az oldal is számít,
     // mert a feladat a build során beégeti őket a saját HTML-jébe.
     // Az `answers` NEM: az csak a body(answers) híváskor számít.
-    const key = [cfg.seed, job.id, job.k, variant, cfg.level, cfg.color !== false ? 1 : 0, cfg.side || 'mix'].join('|');
+    const extra = job.id === 'szokereso' ? (cfg.customWords || '')
+      : job.id === 'jelkod' ? (cfg.customMsg || '')
+      : '';
+    const key = [cfg.seed, job.id, job.k, variant, cfg.level, cfg.color !== false ? 1 : 0, cfg.side || 'mix', extra].join('|');
     units.push({ ...cachedUnit(task, job, cfg, key), id: job.id });
   });
 

@@ -15,19 +15,38 @@ const DEFAULT = {
   color: true,
   side: 'mix',
   head: { name: '', date: '', group: '' },
+  customWords: '',
+  customMsg: '',
 };
 
 /* ── állapot ─────────────────────────────────────────────── */
 function encodeState(s) {
   const n = {};
   for (const [id, v] of Object.entries(s.counts || {})) if (v > 0) n[id] = v;
+  const obj = { n };
+
   const v = {};
   for (const [id, n2] of Object.entries(s.variants || {})) if (n2) v[id] = n2;
-  return encodeURIComponent(JSON.stringify({
-    n, v, l: s.level, s: s.seed, a: s.answers ? 1 : 0, k: s.color ? 1 : 0,
-    f: s.side === 'left' ? 'left' : s.side === 'right' ? 'right' : 'mix',
-    h: s.head,
-  }));
+  if (Object.keys(v).length) obj.v = v;
+
+  if (s.level !== DEFAULT.level) obj.l = s.level;
+  if (s.seed !== DEFAULT.seed) obj.s = s.seed;
+  if (!s.answers) obj.a = 0;
+  if (s.color === false) obj.k = 0;
+  if (s.side === 'left' || s.side === 'right') obj.f = s.side;
+
+  const h = {};
+  if (s.head?.name) h.name = s.head.name;
+  if (s.head?.date) h.date = s.head.date;
+  if (s.head?.group) h.group = s.head.group;
+  if (Object.keys(h).length) obj.h = h;
+
+  const cw = (s.customWords || '').trim();
+  if (cw) obj.cw = cw;
+  const cm = (s.customMsg || '').trim();
+  if (cm) obj.cm = cm;
+
+  return encodeURIComponent(JSON.stringify(obj));
 }
 
 function decodeState() {
@@ -77,6 +96,8 @@ function decodeState() {
       color: o.k !== 0,
       side: o.f === 'left' ? 'left' : o.f === 'right' ? 'right' : 'mix',
       head: { name: o.h?.name || '', date: o.h?.date || '', group: o.h?.group || '' },
+      customWords: typeof o.cw === 'string' ? o.cw.slice(0, 300) : '',
+      customMsg: typeof o.cm === 'string' ? o.cm.slice(0, 140) : '',
     };
   } catch {
     return null;
@@ -108,6 +129,20 @@ function renderTypes() {
         <button type="button" class="typecount__regen" data-regen="${t.id}" title="Új változat ebből a típusból" aria-label="újragenerálás" ${n <= 0 ? 'disabled' : ''}>↻</button>
       </div>
     </div>`;
+    // saját szólista a szókeresőhöz
+    if (t.id === 'szokereso') {
+      return `<div class="typewrap">${card}<div class="typeopt typeopt--stack" data-opt-for="szokereso" ${n <= 0 ? 'hidden' : ''}>
+      <label class="typeopt__label" for="customWords">Saját szavak <span class="field__hint">elhagyható, vesszővel elválasztva</span></label>
+      <input type="text" id="customWords" class="typeopt__input" placeholder="pl. alma, körte, szilva…" maxlength="300">
+    </div></div>`;
+    }
+    // saját titkos üzenet a jelkódhoz
+    if (t.id === 'jelkod') {
+      return `<div class="typewrap">${card}<div class="typeopt typeopt--stack" data-opt-for="jelkod" ${n <= 0 ? 'hidden' : ''}>
+      <label class="typeopt__label" for="customMsg">Saját titkos üzenet <span class="field__hint">elhagyható</span></label>
+      <input type="text" id="customMsg" class="typeopt__input" placeholder="pl. BOLDOG SZÜLINAPOT!" maxlength="140">
+    </div></div>`;
+    }
     // a két tükörrajz-típus közös beállítása: hol legyen a megadott fél.
     // A legördülő csak egyszer jelenik meg, az első tükör-típus alatt.
     if ((t.id === 'tukor' || t.id === 'tukor-kep') && !sideShown) {
@@ -125,6 +160,8 @@ function renderTypes() {
   });
   $('typeList').innerHTML = cards.join('');
   document.querySelectorAll('[data-opt="side"]').forEach((s) => { s.value = state.side || 'mix'; });
+  if ($('customWords')) $('customWords').value = state.customWords || '';
+  if ($('customMsg')) $('customMsg').value = state.customMsg || '';
   updateTypeCount();
 }
 
@@ -154,9 +191,11 @@ function setCount(id, n, { rerender = true } = {}) {
   const minus = document.querySelector(`[data-step="-1"][data-type="${id}"]`);
   const plus = document.querySelector(`[data-step="1"][data-type="${id}"]`);
   const regen = document.querySelector(`[data-regen="${id}"]`);
+  const opt = document.querySelector(`[data-opt-for="${id}"]`);
   if (minus) minus.disabled = v <= 0;
   if (plus) plus.disabled = v >= MAX_PER_TYPE;
   if (regen) regen.disabled = v <= 0;
+  if (opt) opt.hidden = v <= 0;
   updateTypeCount();
   if (rerender) { readForm(); render(); }
 }
@@ -189,6 +228,8 @@ function readForm() {
   const sideSel = document.querySelector('[data-opt="side"]');
   state.side = ['left', 'right', 'mix'].includes(sideSel?.value) ? sideSel.value : 'mix';
   state.head = { name: $('fName').value.trim(), date: $('fDate').value.trim(), group: $('fGroup').value.trim() };
+  state.customWords = ($('customWords')?.value || '').trim();
+  state.customMsg = ($('customMsg')?.value || '').trim();
 }
 
 /* ── rajzolás ────────────────────────────────────────────── */
@@ -404,3 +445,10 @@ bind();
 
 // anonim, süti nélküli látogatottság-mérés — csak a Vercel által kiszolgált buildben
 if (import.meta.env.PROD) inject();
+
+// offline működés (PWA): csak éles buildben, hogy fejlesztés közben ne zavarja a HMR-t
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}

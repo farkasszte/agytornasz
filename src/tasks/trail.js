@@ -457,7 +457,7 @@ export default {
       const free = routeSequence(seq, { nodes, decoys: [], width: W, height: H });
       if (!free) return;
       // csak metszésmentes csere: különben metsző vonalat rajzolnánk
-      if (bestPath(free).cross === 0 && bestPath(free).cross < crossWith) {
+      if (bestPath(free).cross === 0) {
         routedPts = free;
         decoys = decoys.filter((d) => !nearPath(d, free));
       }
@@ -473,7 +473,7 @@ export default {
       if (cross === 0) return;
       // a routeSequence csomópont-objektumokat vár, nem indexeket
       const free = routeSequence(nodes, { nodes, decoys: [], width: W, height: H });
-      if (free && bestPath(free).cross === 0 && bestPath(free).cross < cross) numPts = free;
+      if (free && bestPath(free).cross === 0) numPts = free;
     };
     planNum();
 

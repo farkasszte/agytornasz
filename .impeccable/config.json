@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-11T16:50:20.386Z",
+        "reason": "Agent: .seg is an edge-to-edge segmented control whose inner span has 9px 8px padding; .ledger__col aligns flush to the page --pad margin with 26px top and 40px center-divider padding"
+      }
+    ]
+  }
+}

@@ -52,8 +52,8 @@ export class Interactions {
       c.dataset.mark = '0';
       c.setAttribute('fill', '#ffffff');
     });
-    // a cellák kijelölő kerete (sudoku, tükör, kereső) is megy
-    root.querySelectorAll('rect[data-cell][stroke]').forEach((c) => {
+    // csak a sudoku cella kijelölő keretét szedjük le (a tükörrajz celláin a rácsvonal a stroke)
+    root.querySelectorAll('.task[data-kind="sudoku"] rect[data-cell][stroke]').forEach((c) => {
       c.setAttribute('stroke', 'none');
       c.setAttribute('stroke-width', '0');
     });
@@ -101,19 +101,37 @@ export class Interactions {
     if (!this.active) closeNumberPad(); // ne maradjon lebegő számbeíró
   }
 
-  /* ── tükör: kattintás = fest / radíroz ── */
+  /* ── tükör: kattintás = fest / radíroz; ha megvan a szükséges darab, zöld/piros ── */
   _tukor(task) {
-    task.querySelectorAll('rect[data-cell]').forEach((cell) => {
+    const cells = [...task.querySelectorAll('rect[data-cell]')];
+    const targetCount = cells.filter((c) => c.dataset.v === '1').length;
+
+    const refresh = () => {
+      const markedCount = cells.filter((c) => c.dataset.mark === '1').length;
+      const check = targetCount > 0 && markedCount >= targetCount;
+      for (const c of cells) {
+        if (c.dataset.mark !== '1') {
+          c.setAttribute('fill', '#ffffff');
+        } else if (!check) {
+          c.setAttribute('fill', '#14181a');
+        } else {
+          c.setAttribute('fill', c.dataset.v === '1' ? OK : BAD);
+        }
+      }
+    };
+
+    const paint = (cell, on) => {
+      cell.dataset.mark = on ? '1' : '0';
+      refresh();
+    };
+
+    cells.forEach((cell) => {
       cell.style.cursor = 'pointer';
-      const paint = (on) => {
-        cell.dataset.mark = on ? '1' : '0';
-        cell.setAttribute('fill', on ? '#14181a' : '#ffffff');
-      };
       cell.addEventListener('click', () => {
         if (!this.active) return;
         const was = cell.dataset.mark === '1';
-        paint(!was);
-        this._pushUndo(() => paint(was));
+        paint(cell, !was);
+        this._pushUndo(() => paint(cell, was));
       });
     });
   }
