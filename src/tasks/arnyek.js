@@ -20,6 +20,8 @@ export default {
     let right = rng.shuffle(icons.map((ic) => ic.id));
     if (right.join() === icons.map((i) => i.id).join()) right = [...right.slice(1), right[0]];
     const rightIcons = right.map((id) => icons.find((i) => i.id === id));
+    // a véletlen a body-n KÍVÜL dől el, hogy a lap determinisztikus legyen
+    const rots = rightIcons.map(() => (level === 3 && rng.chance(0.25) ? 90 : 0));
 
     // a méret a rendelkezésre álló magasságból jön, hogy az utolsó ikon
     // se lógjon ki a lap alján
@@ -40,8 +42,7 @@ export default {
       });
       rightIcons.forEach((ic, i) => {
         const y = top + i * step;
-        const rot = level === 3 && rng.chance(0.25) ? 90 : 0;
-        s += silhouette(ic, { x: rx, y, size, rotate: rot });
+        s += silhouette(ic, { x: rx, y, size, rotate: rots[i] });
         s += text(rx + size + 24, y + size / 2, String(i + 1), { size: 16, fill: '#59625f' });
       });
 

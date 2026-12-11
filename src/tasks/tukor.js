@@ -14,11 +14,18 @@ function diagTask(rng, level, opts = {}) {
   const gx = (W - SIDE) / 2;
   const gy = (H - SIDE) / 2;
   const density = [0.34, 0.38, 0.42][level - 1];
-  const upperGiven = (opts.index ?? 0) % 2 === 0;
+  // a panel „megadott fél" beállítása: bal = felső háromszög, jobb = alsó
+  const upperGiven = opts.side === 'left' ? true : opts.side === 'right' ? false : (opts.index ?? 0) % 2 === 0;
 
   // a minta: csak a felső háromszög (c > r) értékeit sorsoljuk
   const src = Array.from({ length: n }, (_, r) =>
     Array.from({ length: n }, (_, c) => (c > r ? rng.chance(density) : false)));
+  // legyen mit tükrözni: legalább 2 kitöltött cella
+  let filledCount = src.flat().filter(Boolean).length;
+  while (filledCount < 2) {
+    const r = rng.int(n - 1), c = r + 1 + rng.int(n - r - 1);
+    if (!src[r][c]) { src[r][c] = true; filledCount++; }
+  }
   const valAt = (r, c) => (c > r ? src[r][c] : c < r ? src[c][r] : src[r][c]);
 
   const body = (answers) => {
@@ -36,15 +43,15 @@ function diagTask(rng, level, opts = {}) {
         });
       }
     }
-    // átló
+    /* Az átló a cellák FÖLÖTT, halvány szaggatott vonallal: nem takarja el
+       a mintát, de látszik, hol a tengely. */
     const axis = opts.color ? '#1f4fbf' : '#14181a';
-    s += `<line x1="${gx}" y1="${gy}" x2="${gx + SIDE}" y2="${gy + SIDE}" stroke="${axis}" stroke-width="2.6"/>`;
-    s += `<path d="M${gx + 40} ${gy - 24} L${gx + SIDE + 24} ${gy + SIDE - 40}" stroke="${axis}" stroke-width="1.4" stroke-dasharray="6 5"/>`;
-    s += `<text x="${gx + SIDE - 26}" y="${gy + 30}" font-size="18" fill="${axis}">⇅</text>`;
+    s += `<line x1="${gx}" y1="${gy}" x2="${gx + SIDE}" y2="${gy + SIDE}" stroke="${axis}" stroke-width="2" opacity="0.55" stroke-dasharray="7 6"/>`;
     return svgWrap(W, H, s);
   };
 
   return {
+    kind: 'tukor',
     title: 'Átlós tükörrajz',
     instruction: upperGiven
       ? 'A vonal fölötti minta tükörképe a vonal alatti rész. Színezd ki a vonal alatt azokat a négyzeteket, amelyek az átlóra tükrözve oda kerülnek!'

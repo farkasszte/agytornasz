@@ -9,7 +9,7 @@ const ABC = 'AÁBCDEÉFGHIÍJKLMNOÓÖŐPQRSTUÚÜŰVZ'.split('');
 const MESSAGES = [
   ['A NAP SÜT', 'A VÍZ HIDEG', 'MA JÓ NAP VAN', 'A KERT SZÉP'],
   ['OLVASS EGY KÖNYVET', 'A MACSKA ALSZIK', 'ÜLJ LE EGY KICSIT', 'SZÉP A TÁJ'],
-  ['SÉTÁLJUNK A PARKBAN', 'A VONAT KÉSİK', 'MINDEN NAP TANULUNK', 'A MADÁR ÉNEKEL'],
+  ['SÉTÁLJUNK A PARKBAN', 'A VONAT KÉSIK', 'MINDEN NAP TANULUNK', 'A MADÁR ÉNEKEL'],
 ];
 
 export default {
@@ -25,7 +25,7 @@ export default {
     const code = (ch) => ABC.indexOf(ch) + 1 + shift;
 
     const tokens = msg.split(' ');
-    const cellW = 44, cellH = 34, gapY = 74;
+    const cellW = 44, cellH = 34, gapY = 70;
     const perRow = 16;
 
     // tördelés számokká, szavanként
@@ -41,17 +41,20 @@ export default {
 
     const body = (answers) => {
       let s = '';
-      // szabály + mini kulcs
-      s += text(40, 30, `A betű száma = az ábécében elfoglalt helye + ${shift}.`, { size: 17, anchor: 'start', fill: '#3b4344' });
-      ABC.slice(0, 6).forEach((ch, i) => {
-        const x = 40 + i * 76;
-        s += rect(x, 48, 64, 30, { stroke: '#c9cfc6', width: 1.2, rx: 4, fill: '#f6f7f4' });
-        s += text(x + 32, 63, `${ch} = ${i + 1 + shift}`, { size: 15, fill: '#59625f' });
+      // szabály + a TELJES használt ábécé kulcsa (két sorban)
+      s += text(40, 24, `A betű száma = az ábécében elfoglalt helye + ${shift}. A kulcs:`, { size: 16, anchor: 'start', fill: '#3b4344' });
+      const perLine = 18, cellW = 50, cellH = 44;
+      ABC.forEach((ch, i) => {
+        const line = Math.floor(i / perLine), col = i % perLine;
+        const x = 50 + col * cellW, y = 34 + line * (cellH + 6);
+        s += rect(x, y, cellW - 4, cellH, { stroke: '#d6dbd3', width: 1, rx: 3, fill: '#f7f8f5' });
+        s += text(x + (cellW - 4) / 2, y + 14, ch, { size: 15, weight: 600 });
+        s += text(x + (cellW - 4) / 2, y + 32, String(i + 1 + shift), { size: 14, fill: '#59625f' });
       });
-      s += line(40, 96, W - 40, 96, '#dde1d9', 1.2);
+      s += line(40, 140, W - 40, 140, '#dde1d9', 1.2);
 
       rows.forEach((row, ri) => {
-        const y = 120 + ri * gapY;
+        const y = 168 + ri * gapY;
         const startX = (W - row.length * cellW) / 2;
         row.forEach((ch, ci) => {
           const x = startX + ci * cellW;
@@ -67,6 +70,7 @@ export default {
     };
 
     return {
+      model: { message: msg, shift, code },
       title: 'Kódolt üzenet',
       instruction: `Minden szám egy betűt jelöl. A szabály: a betű ábécé-sorszáma + ${shift}. Fejtsd meg az üzenetet!`,
       weight: 1,

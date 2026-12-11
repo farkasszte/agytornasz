@@ -29,33 +29,16 @@ export default {
     const n = [5, 6, 7][level - 1];
     const holes = [2, 3, 3][level - 1];
 
-    // önönmagát nem metsző út balról jobbra (oszloponként egy mező)
-    let path = null;
-    for (let attempt = 0; attempt < 40 && !path; attempt++) {
-      const cols = [];
-      let r = rng.int(n);
-      for (let c = 0; c < n; c++) {
-        cols.push(r);
-        const dr = rng.pick([-1, 0, 1]);
-        const nr = Math.max(0, Math.min(n - 1, r + dr));
-        r = nr;
-      }
-      // a lépések közti oszlopok kitöltése (függőleges szakasz)
-      const cells = [];
-      let ok = true;
-      for (let c = 0; c < n; c++) {
-        const target = cols[c];
-        const from = cells.length ? cells[cells.length - 1] : { r: target, c };
-        if (c === 0) { cells.push({ r: target, c }); continue; }
-        const prev = cells[cells.length - 1];
-        const step = target > prev.r ? 1 : target < prev.r ? -1 : 0;
-        if (step === 0) { cells.push({ r: prev.r, c }); continue; }
-        let rr = prev.r;
-        while (rr !== target) { rr += step; cells.push({ r: rr, c }); }
-      }
-      if (ok && cells.length >= n) path = cells;
+    /* Tisztán ortogonális, önmagát nem metsző út: oszloponként jobbra lép,
+       majd az adott oszlopban függőlegesen. Így egy cella sem ismétlődik. */
+    let r = rng.int(n);
+    const path = [{ r, c: 0 }];
+    for (let c = 0; c < n; c++) {
+      if (c > 0) path.push({ r, c });
+      const target = Math.max(0, Math.min(n - 1, r + rng.pick([-1, 0, 1])));
+      const step = Math.sign(target - r);
+      while (r !== target) { r += step; path.push({ r, c }); }
     }
-    if (!path) path = Array.from({ length: n }, (_, c) => ({ r: Math.floor(n / 2), c }));
 
     const onPath = new Set(path.map((p) => `${p.r},${p.c}`));
     const exitOf = (r, c) => {
@@ -72,14 +55,14 @@ export default {
     const holeCells = rng.shuffle(inner).slice(0, holes);
     const holeKeys = holeCells.map((p) => keyOf(exitOf(p.r, p.c)));
 
-    // darabbank: a helyes darabok + zavarók, betűzve
-    const bank = [...holeKeys];
+    // darabbank: a helyes darabok egyszer + zavarók, betűzve
+    const bank = [...new Set(holeKeys)];
     const distract = ['NES', 'NESW', 'NE', 'SW'].filter((k) => !bank.includes(k));
     while (bank.length < holes + 2 && distract.length) bank.push(distract.shift());
-    const letters = 'ABCDE'.split('');
+    // a darabok SORSZÁMMAL vannak jelölve (a számbeíró ezt kezeli)
     const bankOrder = rng.shuffle(bank.map((k, i) => ({ key: k, i })));
-    const letterOf = new Map();
-    bankOrder.forEach((b, idx) => letterOf.set(b.key, letters[idx]));
+    const numberByKey = new Map();
+    bankOrder.forEach((b, idx) => numberByKey.set(b.key, idx + 1));
 
     // a darabbank is férjen el a lap alján
     const cell = Math.min(74, 520 / n, (H - 40 - 150) / n);
@@ -103,16 +86,20 @@ export default {
         if (hole) {
           s += rect(x + 4, y + 4, cell - 8, cell - 8, { stroke: '#c9a227', width: 2.2, rx: 6, fill: '#fffdf3' });
           const hk = keyOf(ex);
+          const pieceNo = numberByKey.get(hk);
           if (answers) {
-            s += text(x + cell / 2, y + cell / 2, letterOf.get(hk) || '?', { size: cell * 0.5, weight: 600, fill: opts.color ? '#c2402a' : '#14181a' });
+            s += text(x + cell / 2, y + cell / 2, String(pieceNo ?? '?'), { size: cell * 0.5, weight: 600, fill: opts.color ? '#c2402a' : '#14181a' });
           } else {
-            s += text(x + cell / 2, y + cell / 2 - 6, '?', { size: cell * 0.42, fill: '#c9a227' });
-            s += rect(x + cell * 0.28, y + cell * 0.66, cell * 0.44, cell * 0.24, { stroke: '#c9a227', width: 1.4, rx: 3, fill: '#ffffff' });
+            s += text(x + cell / 2, y + cell * 0.3, '?', { size: cell * 0.38, fill: '#c9a227' });
+            s += rect(x + cell * 0.24, y + cell * 0.56, cell * 0.52, cell * 0.32, {
+              stroke: '#c9a227', width: 1.4, rx: 3, fill: '#ffffff',
+              extra: ` data-blank="1" data-v="${pieceNo ?? ''}"`,
+            });
           }
         } else {
           const px = x + 4, py = y + 4, ps = cell - 8;
           s += `<rect x="${px}" y="${py}" width="${ps}" height="${ps}" rx="${ps * 0.14}" fill="#ffffff" stroke="#14181a" stroke-width="3"/>`;
-          const mid = ps / 2, stub = cell * 0.4;
+          const mid = ps / 2, stub = cell * 0.26; // ugyanaz az arány, mint a bankban
           const st = 'stroke="#14181a" stroke-width="3" stroke-linecap="round"';
           if (ex.includes('N')) s += `<line x1="${px + mid}" y1="${py}" x2="${px + mid}" y2="${py - stub}" ${st}/>`;
           if (ex.includes('S')) s += `<line x1="${px + mid}" y1="${py + ps}" x2="${px + mid}" y2="${py + ps + stub}" ${st}/>`;
@@ -133,16 +120,16 @@ export default {
       bankOrder.forEach((b, i) => {
         const x = 210 + i * 96;
         s += piece(x, by - 20, ps, b.key);
-        s += text(x + ps / 2, by + 56, letters[i], { size: 18, weight: 600 });
+        s += text(x + ps / 2, by + 56, String(i + 1), { size: 18, weight: 600 });
       });
-      s += text(60, H - 24, 'Írd a kérdőjeles mezők négyzetébe a hozzá illő darab betűjelét!', { size: 15, anchor: 'start', fill: '#59625f' });
+      s += text(60, H - 22, 'Írd a kérdőjeles mező négyzetébe a hozzá illő darab sorszámát!', { size: 15, anchor: 'start', fill: '#59625f' });
       return svgWrap(W, H, s);
     };
 
     return {
-      model: { holeKeys, bank: bankOrder.map((b, i) => ({ key: b.key, letter: letters[i] })) },
+      model: { holeKeys, path, bank: bankOrder.map((b, i) => ({ key: b.key, number: i + 1 })) },
       title: 'Útvonal-építés',
-      instruction: 'Az ösvény balról indul és a csillaghoz vezet, de néhány darabja hiányzik. Keresd meg a darabbankban a hozzá illőt, és írd a betűjelét a mezőbe!',
+      instruction: 'Az ösvény balról indul és a csillaghoz vezet, de néhány darabja hiányzik. Keresd meg a darabbankban a hozzá illőt, és írd a sorszámát a mezőbe!',
       weight: 1,
       body,
     };

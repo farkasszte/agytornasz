@@ -118,3 +118,23 @@ export const ICONS = [
   i('vault', 'pénzszekrény', "<rect width='18' height='18' x='3' y='3' rx='2' /> <circle cx='7.5' cy='7.5' r='.5' fill='currentColor' /> <path d='m7.9 7.9 2.7 2.7' /> <circle cx='16.5' cy='7.5' r='.5' fill='currentColor' /> <path d='m13.4 10.6 2.7-2.7' /> <circle cx='7.5' cy='16.5' r='.5' fill='currentColor' /> <path d='m7.9 16.1 2.7-2.7' /> <circle cx='16.5' cy='16.5' r='.5' fill='currentColor' /> <path d='m13.4 13.4 2.7 2.7' /> <circle cx='12' cy='12' r='2' />", 3.0),
   i('mouse', 'egér', "<rect x='5' y='2' width='14' height='20' rx='7' /> <path d='M12 6v4' />", 2.0),
 ];
+
+/* Fürgén aszimmetrikus ábrák (90°-os és 180°-os forgatásra is mérve,
+   64×64 raszter, IoU-alapú különbség > 0,15): ezek forgathatók láthatóan,
+   ezért a forgatás-rács feladat csak ezekből választ. */
+export const ROT_ASYMMETRIC = new Set([
+'alarm-clock', 'anchor', 'apple', 'archive', 'armchair', 'award',
+'backpack', 'bell', 'book-open', 'bookmark', 'brain', 'briefcase',
+'bug', 'building', 'calendar', 'camera', 'castle', 'cat',
+'church', 'clipboard', 'crown', 'cupcake', 'droplet', 'drum',
+'egg', 'flashlight', 'flask-conical', 'flask-round', 'flower-2', 'gem',
+'ghost', 'gift', 'glasses', 'headphones', 'house', 'ice-cream-bowl',
+'ice-cream-cone', 'keyboard', 'lamp', 'lamp-ceiling', 'landmark', 'laptop',
+'laugh', 'lightbulb', 'lock', 'mail', 'map-pin', 'medal',
+'milk', 'monitor', 'mouse', 'plug', 'power', 'printer',
+'rainbow', 'scale', 'school', 'shield', 'shirt', 'signpost',
+'smile', 'sofa', 'speaker', 'stamp', 'store', 'sunrise',
+'sunset', 'tent', 'test-tube', 'thermometer', 'tower-control', 'traffic-cone',
+'train-front', 'tram-front', 'trash', 'tree-deciduous', 'tree-pine', 'trophy',
+'tv', 'warehouse', 'wifi',
+]);

@@ -442,6 +442,12 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="labirintus"] canvas.ink-task,
 .preview.ink-on .task[data-kind="sudoku"] canvas.ink-task{ pointer-events:none }
 .preview.ink-on .task[data-kind="tukor"] rect[data-cell]{ cursor:pointer }
+.preview.ink-on .task[data-kind="nonogram"] rect[data-cell],
+.preview.ink-on .task[data-kind="nonogram"] .task__body > svg rect[data-cell]{ cursor:pointer; touch-action:none }
+.preview.ink-on .task[data-kind="szamolj"] [data-blank],
+.preview.ink-on .task[data-kind="merleg"] [data-blank],
+.preview.ink-on .task[data-kind="kereszt"] [data-blank],
+.preview.ink-on .task[data-kind="utvonal"] [data-blank]{ cursor:pointer }
 .preview.ink-on .task[data-kind="sorozat"] .seq__blank{ cursor:pointer }
 .preview.ink-on .task[data-kind="szamkereso"] rect[data-cell]{ cursor:crosshair }
 /* az átlátszó cellarács is kapjon mutatót (a fill:transparent nem mindig festett) */

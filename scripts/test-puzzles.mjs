@@ -614,5 +614,88 @@ for (const id of ['trail', 'trail-letter']) {
   }
 }
 
+/* ── az új típusok determinizmusa és szerkezeti ellenőrzései ── */
+{
+  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt'];
+
+  // 1) determinizmus: ugyanaz a seed kétszer ugyanazt a lapot adja
+  for (const id of NEW) {
+    for (const level of [1, 2, 3]) {
+      for (let seed = 1; seed <= 3; seed++) {
+        const a = task(id).build(new Rng(`det|${id}|${seed}|${level}`), level).body(false);
+        const b = task(id).build(new Rng(`det|${id}|${seed}|${level}`), level).body(false);
+        if (a !== b) fail(`${id} L${level}/${seed}: nem determinisztikus`);
+      }
+    }
+  }
+
+  // 2) útvonal: a pontlánc ortogonális, szomszédos és nem ismétlődik
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 8; seed++) {
+      const m = task('utvonal').build(new Rng(`uv2|${seed}|${level}`), level).model;
+      const seen = new Set();
+      for (let i = 0; i < m.path.length; i++) {
+        const p = m.path[i];
+        const key = `${p.r},${p.c}`;
+        if (seen.has(key)) fail(`útvonal L${level}/${seed}: ismétlődő cella (${key})`);
+        seen.add(key);
+        if (i) {
+          const q = m.path[i - 1];
+          if (Math.abs(p.r - q.r) + Math.abs(p.c - q.c) !== 1) fail(`útvonal L${level}/${seed}: nem szomszédos lépés`);
+        }
+      }
+      if (m.path[0].c !== 0) fail(`útvonal L${level}/${seed}: nem bal szélen indul`);
+      if (m.path[m.path.length - 1].c !== level + 3) fail(`útvonal L${level}/${seed}: nem a jobb szélen ér véget`);
+    }
+  }
+
+  // 3) számkereszt: a kereszteződés a feladatlapon ÜRES
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const built = task('kereszt').build(new Rng(`kx2|${seed}|${level}`), level);
+      const m = built.model;
+      const html = built.body(false);
+      const cell = 76;
+      const gx = 500 - (m.hLen * cell) / 2;
+      const crossX = gx + m.hi * cell + cell / 2;
+      const crossY = 200 + m.vi * cell + cell / 2;
+      // a metszéspont cellájában nem lehet szám a feladatlapon
+      const re = new RegExp(`<text x="${crossX}" y="${crossY}"`);
+      if (re.test(html)) fail(`kereszt L${level}/${seed}: a metszéspontban szám van`);
+    }
+  }
+
+  // 4) nonogram: a jelzések a viewBox-on belül vannak
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 4; seed++) {
+      const html = task('nonogram').build(new Rng(`ng2|${seed}|${level}`), level).body(false);
+      for (const m of html.matchAll(/<text x="([\d.]+)" y="([\d.]+)"/g)) {
+        const x = +m[1], y = +m[2];
+        if (x < 0 || x > 1000 || y < 0 || y > 640) fail(`nonogram L${level}/${seed}: jelzés a lapon kívül (${x},${y})`);
+      }
+    }
+  }
+
+  // 5) forgatás: pontosan annyi lyuk, amennyi kell
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const m = task('forgatas').build(new Rng(`fg|${seed}|${level}`), level).model;
+      if (m.holes !== m.expected) fail(`forgatás L${level}/${seed}: ${m.holes} lyuk, ${m.expected} kell`);
+    }
+  }
+
+  // 6) kódolt üzenet: minden betű benne van az ábécében
+  const ABC = 'AÁBCDEÉFGHIÍJKLMNOÓÖŐPQRSTUÚÜŰVZ';
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const m = task('kodolt').build(new Rng(`ko|${seed}|${level}`), level).model;
+      for (const ch of m.message.replace(/ /g, '')) {
+        if (!ABC.includes(ch)) fail(`kódolt L${level}/${seed}: ismeretlen betű (${ch})`);
+      }
+      if (m.message.length < 6) fail(`kódolt L${level}/${seed}: túl rövid üzenet`);
+    }
+  }
+}
+
 console.log(errors ? `\n${errors} hiba.` : '\nMinden belső ellenőrzés rendben.');
 process.exit(errors ? 1 : 0);

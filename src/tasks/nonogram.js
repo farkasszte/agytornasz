@@ -7,6 +7,8 @@ const W = 1000, H = 640;
 
 /* egy sor összes mintája, amely megfelel a nyomoknak */
 function rowPatterns(size, runs) {
+  // üres sor: pontosan egy minta (csupa 0), nem duplikált sorok
+  if (runs.length === 1 && runs[0] === 0) return [Array(size).fill(0)];
   const out = [];
   const place = (idx, runIdx, acc) => {
     if (runIdx === runs.length) { out.push([...acc]); return; }
@@ -33,21 +35,20 @@ function runsOf(line) {
 
 function solve(rowClues, colClues, size, limit = 2) {
   const rowOpts = rowClues.map((c) => rowPatterns(size, c));
-  const colOpts = colClues.map((c) => rowPatterns(size, c));
   let count = 0;
   const grid = Array.from({ length: size }, () => Array(size).fill(0));
+  /* Oszlop-ellenőrzés részleges rácson: a lezárt nyomok egyezzenek, a futó
+     ne lépje túl a célt, és az utolsó sornál a teljes sor egyezzen. */
   const colOk = (c, upto) => {
     const col = grid.slice(0, upto + 1).map((r) => r[c]);
     const target = colClues[c];
-    const full = runsOf(col);
-    // részleges egyezés: a futó nyomok előtagja
     const partial = runsOf(col);
-    for (let i = 0; i < partial.length; i++) {
-      if (i >= target.length) return false;
-      if (i < partial.length - 1 && partial[i] !== target[i]) return false;
-      if (i === partial.length - 1 && partial[i] > target[i]) return false;
+    const closed = upto === size - 1 ? partial.length : partial.length - 1;
+    for (let i = 0; i < closed; i++) {
+      if (i >= target.length || partial[i] !== target[i]) return false;
     }
-    if (upto === size - 1) return full.join() === target.join();
+    if (closed < partial.length && partial[closed] > (target[closed] ?? 0)) return false;
+    if (upto === size - 1) return partial.join() === target.join();
     return true;
   };
   const rec = (r) => {
@@ -94,9 +95,12 @@ export default {
 
     const body = (answers) => {
       let s = '';
-      const left = 60 + Math.max(...colClues.flat(), 1) * 0 + 120;
-      const topPad = 40 + 26;
-      const cell = Math.min(64, (W - left - 60) / size, (H - topPad - 70) / size);
+      // a margók a leghosszabb jelzéssorból jönnek, hogy semmi ne lógjon ki
+      const maxRow = Math.max(...rowClues.map((r) => r.length));
+      const maxCol = Math.max(...colClues.map((c) => c.length));
+      const left = 30 + maxRow * 24;
+      const topPad = 24 + maxCol * 22;
+      const cell = Math.min(64, (W - left - 40) / size, (H - topPad - 60) / size);
       const gx = left, gy = topPad;
 
       // oszlopfők
@@ -114,7 +118,10 @@ export default {
 
       for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
         const x = gx + c * cell, y = gy + r * cell;
-        s += rect(x, y, cell, cell, { stroke: '#c9cfc6', width: 1 });
+        s += rect(x, y, cell, cell, {
+          stroke: '#c9cfc6', width: 1,
+          extra: answers ? '' : ` data-cell="${r},${c}" data-v="${grid[r][c]}"`,
+        });
         if (answers && grid[r][c]) s += rect(x + 2, y + 2, cell - 4, cell - 4, { fill: opts.color ? '#c2402a' : '#14181a' });
       }
       s += rect(gx, gy, size * cell, size * cell, { stroke: '#14181a', width: 2.4 });

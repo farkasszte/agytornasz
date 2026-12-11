@@ -53,10 +53,13 @@ export class Interactions {
       c.setAttribute('fill', '#ffffff');
     });
     // csak a sudoku cella kijelölő keretét szedjük le (a tükörrajz celláin a rácsvonal a stroke)
-    root.querySelectorAll('.task[data-kind="sudoku"] rect[data-cell][stroke]').forEach((c) => {
+    root.querySelectorAll('rect[data-cell][stroke]').forEach((c) => {
       c.setAttribute('stroke', 'none');
       c.setAttribute('stroke-width', '0');
     });
+    // nonogram: a jelölések és a cellaállapotok is törlődnek
+    root.querySelectorAll('[data-nmark]').forEach((el) => el.remove());
+    root.querySelectorAll('rect[data-cell][data-state]').forEach((c) => { delete c.dataset.state; });
     // az áthúzás előbb visszaadja a halványított számjegyeket, aztán tűnik el
     root.querySelectorAll('[data-mark-strike]').forEach((el) => {
       for (const n of el._faded || []) n.removeAttribute('opacity');
@@ -93,6 +96,8 @@ export class Interactions {
       else if (kind === 'szamkereso' || kind === 'szokereso') this._szamkereso(task);
       else if (kind === 'labirintus') this._labirintus(task);
       else if (kind === 'sudoku') this._sudoku(task);
+      else if (kind === 'nonogram') this._nonogram(task);
+      this._blanks(task); // a számbeírós mezők (számlálás, mérleg, számkereszt, útvonal)
     });
   }
 
@@ -508,6 +513,124 @@ export class Interactions {
     line.ok = targets.includes(word);
     this._mark(svg, cells, line);
     return { ok: line.ok, word, line };
+  }
+
+  /* ── nonogram: koppintásra üres → kitöltött → X → üres ── */
+  _nonogram(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const cells = [...svg.querySelectorAll('rect[data-cell]')];
+    if (!cells.length) return;
+
+    const markOf = (el, state) => {
+      const key = el.dataset.cell;
+      svg.querySelectorAll(`[data-nmark="${key}"]`).forEach((n) => n.remove());
+      const x = Number(el.getAttribute('x')), y = Number(el.getAttribute('y'));
+      const w = Number(el.getAttribute('width')), h = Number(el.getAttribute('height'));
+      if (state === 'fill') {
+        const r = document.createElementNS(NS, 'rect');
+        r.setAttribute('x', x + 2); r.setAttribute('y', y + 2);
+        r.setAttribute('width', w - 4); r.setAttribute('height', h - 4);
+        r.setAttribute('fill', INK);
+        r.setAttribute('data-nmark', key);
+        r.setAttribute('pointer-events', 'none');
+        svg.appendChild(r);
+      } else if (state === 'x') {
+        const g = document.createElementNS(NS, 'g');
+        g.setAttribute('data-nmark', key);
+        g.setAttribute('pointer-events', 'none');
+        const inset = Math.max(8, w * 0.26);
+        g.innerHTML = `<line x1="${x + inset}" y1="${y + inset}" x2="${x + w - inset}" y2="${y + h - inset}" stroke="#8a9290" stroke-width="2.4" stroke-linecap="round"/>`
+          + `<line x1="${x + w - inset}" y1="${y + inset}" x2="${x + inset}" y2="${y + h - inset}" stroke="#8a9290" stroke-width="2.4" stroke-linecap="round"/>`;
+        svg.appendChild(g);
+      }
+    };
+
+    const check = () => {
+      const all = cells.every((c) => c.dataset.state);
+      for (const c of cells) {
+        const want = c.dataset.v === '1';
+        const got = c.dataset.state === 'fill';
+        if (all) c.setAttribute('stroke', want === got ? OK : BAD);
+        else c.setAttribute('stroke', '#c9cfc6');
+        if (all) c.setAttribute('stroke-width', '2');
+        else c.setAttribute('stroke-width', '1');
+      }
+    };
+
+    for (const el of cells) {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', () => {
+        if (!this.active) return;
+        const prev = el.dataset.state || '';
+        const next = prev === '' ? 'fill' : prev === 'fill' ? 'x' : '';
+        el.dataset.state = next;
+        markOf(el, next);
+        this._pushUndo(() => { el.dataset.state = prev; markOf(el, prev); check(); });
+        check();
+      });
+    }
+  }
+
+  /* ── számbeírós mezők: számlálás, mérleg, számkereszt, útvonal ── */
+  _blanks(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const blanks = [...task.querySelectorAll('[data-blank]')];
+    if (!blanks.length) return;
+    // minden mező kap stabil azonosítót, hogy a beírt számot vissza tudjuk keresni
+    blanks.forEach((el, i) => { el.dataset.blankId = String(i); });
+
+    const paint = (el, v) => {
+      const id = el.dataset.blankId;
+      const t = svg.querySelector(`text[data-blank-for="${id}"]`);
+      if (v == null) { t?.remove(); return; }
+      const x = Number(el.getAttribute('x')), y = Number(el.getAttribute('y'));
+      const w = Number(el.getAttribute('width')), h = Number(el.getAttribute('height'));
+      const node = t || document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      node.setAttribute('x', x + w / 2);
+      node.setAttribute('y', y + h / 2 + 1);
+      node.setAttribute('text-anchor', 'middle');
+      node.setAttribute('dominant-baseline', 'central');
+      node.setAttribute('font-size', String(Math.min(h * 0.6, 30)));
+      node.setAttribute('font-weight', '600');
+      node.setAttribute('pointer-events', 'none');
+      node.setAttribute('data-user', '1');
+      node.setAttribute('data-blank-for', id);
+      node.textContent = String(v);
+      if (!t) svg.appendChild(node);
+    };
+
+    const check = () => {
+      const all = blanks.every((b) => (svg.querySelector(`text[data-blank-for="${b.dataset.blankId}"]`) || {}).textContent);
+      for (const b of blanks) {
+        const t = svg.querySelector(`text[data-blank-for="${b.dataset.blankId}"]`);
+        if (!t) continue;
+        if (all) t.setAttribute('style', `fill:${Number(t.textContent) === Number(b.dataset.v) ? OK : BAD}`);
+        else t.removeAttribute('style');
+      }
+    };
+
+    for (const el of blanks) {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', () => {
+        if (!this.active) return;
+        const t = svg.querySelector(`text[data-blank-for="${el.dataset.blankId}"]`);
+        openNumberPad(el, {
+          min: 0,
+          max: 99,
+          value: t ? Number(t.textContent) : 0,
+          title: 'Válasz',
+          onCommit: (v) => {
+            const prev = t ? Number(t.textContent) : null;
+            paint(el, v);
+            check();
+            this._pushUndo(() => { paint(el, prev); check(); });
+          },
+        });
+      });
+    }
   }
 
   /* ── labirintus: húzás a járatban, falérzékenységgel ── */

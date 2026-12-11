@@ -16,7 +16,12 @@ export function iconSVG(icon, {
   return `<g transform="${t}" fill="${fill}"${w}>${icon.body}</g>`;
 }
 
-/* tömör sziluett (árnyék): kitöltött, körvonal nélkül */
+/* Tömör sziluett (árnyék). A Lucide ikonok NYITOTT vonalak: a puszta
+   kitöltés lyukas, felismerhetetlen foltokat adna, ezért az alakot vastag,
+   lekerekített körvonallal „húzzuk tele” — így a sziluett zárt és
+   felismerhető marad. */
 export function silhouette(icon, opts = {}) {
-  return iconSVG(icon, { ...opts, fill: '#14181a', stroke: 'none' });
+  const size = opts.size ?? 60;
+  const width = Math.max(4.5, size * 0.16);
+  return iconSVG(icon, { ...opts, fill: '#14181a', stroke: '#14181a', width });
 }

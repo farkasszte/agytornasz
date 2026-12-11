@@ -2,7 +2,7 @@
    hiányzó cellákat a gyerek rajzolja be. */
 
 import { svgWrap, text, rect } from '../svg.js';
-import { ICONS } from '../icons.js';
+import { ICONS, ROT_ASYMMETRIC } from '../icons.js';
 import { iconSVG } from '../icon-render.js';
 
 const W = 1000, H = 640;
@@ -13,7 +13,8 @@ export default {
   hint: 'merre fordul tovább?',
   build(rng, level, opts = {}) {
     const [cols, rows, holes] = level === 1 ? [2, 2, 1] : level === 2 ? [3, 3, 2] : [3, 3, 3];
-    const icon = rng.pick(ICONS);
+    // csak olyan ábra, amin a 90°/180°-os forgatás látszik (mérve)
+    const icon = rng.pick(ICONS.filter((i) => ROT_ASYMMETRIC.has(i.id)));
     // soronként a forgás iránya is változhat (a nehéz szinten)
     const dirs = Array.from({ length: rows }, () => (level === 3 && rng.chance(0.5) ? -1 : 1));
     const cell = 150;
@@ -27,9 +28,17 @@ export default {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       cells.push({ r, c, rot: ((dirs[r] * c) % 4 + 4) % 4 * 90 });
     }
-    const holeIdx = new Set(rng.shuffle(cells.map((_, i) => i)).slice(0, holes));
-    // az első cella mindig látszik (ez a kiinduló minta)
-    holeIdx.delete(0);
+    /* A lyukak külön sorba kerülnek, hogy minden sorban maradjon minta,
+       amiből a forgásirány kiolvasható; az első cella mindig látszik. */
+    const perRow = Array.from({ length: rows }, (_, r) => cells.map((c, i) => (c.r === r ? i : -1)).filter((i) => i >= 0));
+    const holeIdx = new Set();
+    const rowOrder = rng.shuffle([...Array(rows).keys()]);
+    for (let k = 0; holeIdx.size < holes && k < 50; k++) {
+      const r = rowOrder[k % rows];
+      const free = perRow[r].filter((i) => i !== 0 && !holeIdx.has(i));
+      if (!free.length) continue;
+      holeIdx.add(rng.pick(free));
+    }
 
     const body = (answers) => {
       let s = '';
@@ -50,6 +59,7 @@ export default {
     };
 
     return {
+      model: { holes: holeIdx.size, expected: holes, icon: icon.id },
       title: 'Forgatás-rács',
       instruction: 'Figyeld meg, merre fordul az ábra, és rajzold be a hiányzó cellákba a folytatást!',
       weight: 1,

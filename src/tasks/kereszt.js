@@ -61,8 +61,9 @@ export default {
       const vs = dv.reduce((a, b) => a + b, 0);
       const hs = dh.reduce((a, b) => a + b, 0);
       const vf = [], hf = [];
-      const vCand = [...Array(vLen).keys()].filter((i) => i !== vi);
-      const hCand = [...Array(hLen).keys()].filter((i) => i !== hi);
+      // a jelölteket megkeverjük, hogy ne mindig a bal szélső cellák legyenek megadva
+      const vCand = rng.shuffle([...Array(vLen).keys()].filter((i) => i !== vi));
+      const hCand = rng.shuffle([...Array(hLen).keys()].filter((i) => i !== hi));
       let guard = 0;
       while (solutions(vs, hs, vLen, hLen, vf, hf, vi, hi) > 1 && guard++ < 10) {
         if (guard % 2 === 1 && vCand.length) { const i = vCand.shift(); vf.push({ idx: i, val: dv[i] }); }
@@ -85,6 +86,15 @@ export default {
       hSum = h.reduce((a, b) => a + b, 0);
       fixedV = [{ idx: 0, val: v[0] }];
       fixedH = [{ idx: 0, val: h[0] }];
+      // a háló is egyedi legyen: cellánként adjunk meg, amíg az nem lesz
+      let guard = 0;
+      while (solutions(vSum, hSum, vLen, hLen, fixedV, fixedH, vi, hi) > 1 && guard++ < 10) {
+        const vi2 = [0, 1, 2, 3].find((i) => i < vLen && i !== vi && !fixedV.some((f) => f.idx === i));
+        const hi2 = [0, 1, 2, 3].find((i) => i < hLen && i !== hi && !fixedH.some((f) => f.idx === i));
+        if (guard % 2 === 1 && vi2 != null) fixedV.push({ idx: vi2, val: v[vi2] });
+        else if (hi2 != null) fixedH.push({ idx: hi2, val: h[hi2] });
+        else break;
+      }
     }
 
     const cell = 76;
@@ -101,9 +111,13 @@ export default {
       // cellák
       const isGivenV = new Set(fixedV.map((f) => f.idx));
       const isGivenH = new Set(fixedH.map((f) => f.idx));
+      const blank = (x, y, val) => rect(x, y, cell, cell, {
+        stroke: '#14181a', width: 2, fill: '#ffffff',
+        extra: answers ? '' : ` data-blank="1" data-v="${val}"`,
+      });
       for (let i = 0; i < vLen; i++) {
         const x = crossCol, y = vTop + i * cell;
-        s += rect(x, y, cell, cell, { stroke: '#14181a', width: 2, fill: '#ffffff' });
+        s += isGivenV.has(i) ? rect(x, y, cell, cell, { stroke: '#14181a', width: 2, fill: '#ffffff' }) : blank(x, y, v[i]);
         if (isGivenV.has(i) || answers) {
           s += text(x + cell / 2, y + cell / 2, String(v[i]), {
             size: 34, weight: 600,
@@ -114,7 +128,7 @@ export default {
       for (let i = 0; i < hLen; i++) {
         if (i === hi) continue; // a kereszteződést már kirajzoltuk
         const x = gx + i * cell, y = crossRow;
-        s += rect(x, y, cell, cell, { stroke: '#14181a', width: 2, fill: '#ffffff' });
+        s += isGivenH.has(i) ? rect(x, y, cell, cell, { stroke: '#14181a', width: 2, fill: '#ffffff' }) : blank(x, y, h[i]);
         if (isGivenH.has(i) || answers) {
           s += text(x + cell / 2, y + cell / 2, String(h[i]), {
             size: 34, weight: 600,
@@ -122,10 +136,14 @@ export default {
           });
         }
       }
-      // a kereszteződés cellája fehér alapon, hogy a vízszintes vonal látszódjon
-      s += rect(crossCol, crossRow, cell, cell, { stroke: '#14181a', width: 2, fill: '#ffffff' });
-      const crossVal = answers ? (opts.color ? '#c2402a' : '#14181a') : '#14181a';
-      s += text(crossCol + cell / 2, crossRow + cell / 2, String(v[vi]), { size: 34, weight: 600, fill: crossVal });
+      /* A kereszteződés soha nem előre kitöltött cella: a feladatlapon üres
+         marad, csak a megoldókulcson jelenik meg a számjegy. */
+      s += blank(crossCol, crossRow, v[vi]);
+      if (answers) {
+        s += text(crossCol + cell / 2, crossRow + cell / 2, String(v[vi]), {
+          size: 34, weight: 600, fill: opts.color ? '#c2402a' : '#14181a',
+        });
+      }
 
       // összegek
       s += text(crossCol + cell / 2, vTop - 26, `= ${vSum}`, { size: 22, weight: 600, fill: '#3b4344' });

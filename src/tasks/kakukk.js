@@ -12,14 +12,18 @@ function glyph(x, y, s, { rot = 0, dots = 1, tick = true } = {}) {
   const pad = s * 0.18;
   inner.push(`<rect x="${(-s / 2 + pad).toFixed(1)}" y="${(-s / 2 + pad).toFixed(1)}" width="${(s - 2 * pad).toFixed(1)}" height="${(s - 2 * pad).toFixed(1)}" rx="${(s * 0.08).toFixed(1)}" fill="none" stroke="#14181a" stroke-width="${(s * 0.045).toFixed(1)}"/>`);
 
+  /* A pontok szándékosan aszimmetrikusak: 180°-os forgatásra sem esnek
+     egymásra, különben a „más" jelvény megkülönböztethetetlen lenne. */
   const dotR = s * 0.075;
   const at = (dx, dy) => inner.push(`<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="${dotR.toFixed(1)}" fill="#14181a"/>`);
   at(-s * 0.22, -s * 0.2);
-  if (dots >= 2) at(s * 0.22, s * 0.2);
-  if (dots >= 3) at(s * 0.22, -s * 0.2);
+  if (dots >= 2) at(s * 0.2, s * 0.26);
+  if (dots >= 3) at(s * 0.26, -s * 0.1);
 
   if (tick) {
-    inner.push(`<line x1="${(-s * 0.12).toFixed(1)}" y1="${(-s / 2 + pad).toFixed(1)}" x2="${(s * 0.12).toFixed(1)}" y2="${(-s / 2 + pad).toFixed(1)}" stroke="#14181a" stroke-width="${(s * 0.05).toFixed(1)}" stroke-linecap="round"/>`);
+    // a rovátka a kereten KÍVÜL áll ki, így a 180°-os forgatás egyértelmű
+    const yTop = -s / 2 + pad;
+    inner.push(`<line x1="0" y1="${yTop.toFixed(1)}" x2="0" y2="${(yTop - s * 0.11).toFixed(1)}" stroke="#14181a" stroke-width="${(s * 0.06).toFixed(1)}" stroke-linecap="round"/>`);
   }
   return `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${rot})">${inner.join('')}</g>`;
 }
