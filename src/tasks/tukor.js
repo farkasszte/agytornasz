@@ -11,10 +11,16 @@ export default {
   name: 'Tükörrajz',
   hint: 'másold át a mintát',
   build(rng, level, opts = {}) {
+    // melyik oldalon van a megadott fél: bal, jobb vagy felváltva (a lapon
+    // feladatonként váltunk, hogy a gyerek mindkét irányban gyakoroljon)
+    const side = opts.side === 'right' ? 'right'
+      : opts.side === 'left' ? 'left'
+        : (Number(opts.index) || 0) % 2 === 0 ? 'left' : 'right';
+
     /* ── B változat: fél ábra tükrözése ─────────────────────────── */
     if (opts.mirror === 'shape') {
       const shape = opts.shape ? (SHAPES.find((s) => s.id === opts.shape) || SHAPES[0]) : rng.pick(SHAPES);
-      const givenLeft = rng.chance(0.5);
+      const givenLeft = side === 'left';
       const gx = (W - COLS * CELL) / 2;
       const gy = (H - ROWS * CELL) / 2;
       const axisX = gx + (COLS / 2) * CELL;
@@ -91,14 +97,16 @@ export default {
       let s = '';
       for (let r = 0; r < n; r++) {
         for (let c = 0; c < n; c++) {
-          const mirrored = c >= half;
-          const srcC = mirrored ? n - 1 - c : c;
-          const filled = left[r][srcC] && (!mirrored || answers);
+          const isLeftHalf = c < half;
+          const srcC = isLeftHalf ? c : n - 1 - c;
+          const val = left[r][srcC];
+          const given = side === 'left' ? isLeftHalf : !isLeftHalf;
+          const filled = given ? val : (answers && val);
           s += rect(gx + c * cell, gy + r * cell, cell, cell, {
             fill: filled ? '#14181a' : '#ffffff',
             stroke: '#cfd5cd',
             width: 1.1,
-            extra: mirrored ? ` data-cell="${r},${c}" data-v="${left[r][srcC] ? 1 : 0}"` : '',
+            extra: given ? '' : ` data-cell="${r},${c}" data-v="${val ? 1 : 0}"`,
           });
         }
       }
@@ -115,8 +123,9 @@ export default {
 
     return {
       title: 'Tükörrajz',
-      instruction:
-        'A bal oldali minta tükörképe a jobb oldal. Színezd ki a jobb oldalon azokat a négyzeteket, amelyek a tengelyre tükrözve oda kerülnek!',
+      instruction: side === 'left'
+        ? 'A bal oldali minta tükörképe a jobb oldal. Színezd ki a jobb oldalon azokat a négyzeteket, amelyek a tengelyre tükrözve oda kerülnek!'
+        : 'A jobb oldali minta tükörképe a bal oldal. Színezd ki a bal oldalon azokat a négyzeteket, amelyek a tengelyre tükrözve oda kerülnek!',
       weight: 1,
       body,
     };

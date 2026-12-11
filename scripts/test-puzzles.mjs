@@ -199,6 +199,23 @@ for (const level of [1, 2, 3]) {
   }
 }
 
+/* ── tükörrajz: a megadott fél oldala és a rácspontok ── */
+for (const level of [1, 2, 3]) {
+  for (const side of ['left', 'right']) {
+    // hálós változat: a kitöltendő (data-cell) cellák a másik oldalon vannak
+    const g = task('tukor').build(new Rng(`side|${side}|${level}`), level, { side, index: 0 });
+    const html = g.body(false);
+    const half = [8, 10, 12][level - 1] / 2;
+    const cols = [...html.matchAll(/data-cell="(\d+),(\d+)"/g)].map((m) => Number(m[2]));
+    if (cols.length) {
+      const allLeft = cols.every((c) => c < half);
+      const allRight = cols.every((c) => c >= half);
+      if (side === 'left' && !allRight) fail(`tükör háló L${level} bal: a kitöltendő cella nem a jobb oldalon van`);
+      if (side === 'right' && !allLeft) fail(`tükör háló L${level} jobb: a kitöltendő cella nem a bal oldalon van`);
+    }
+  }
+}
+
 /* ── tükörrajz B: a fél ábrák a rácson belül vannak, tengelyre illeszkednek ── */
 for (const sh of SHAPES) {
   const inside = (pts, tag) => {
@@ -208,6 +225,9 @@ for (const sh of SHAPES) {
     }
   };
   if (sh.pts.length < 4) fail(`tükör ábra ${sh.id}: túl kevés pont`);
+  for (const [u, v] of [...sh.pts, ...(sh.marks || []).flat()]) {
+    if (!Number.isInteger(u) || !Number.isInteger(v)) fail(`tükör ábra ${sh.id}: nem rácspont (${u}, ${v})`);
+  }
   if (sh.pts[0][0] !== 0 || sh.pts[sh.pts.length - 1][0] !== 0) fail(`tükör ábra ${sh.id}: nem a tengelyen kezdődik/végződik`);
   inside(sh.pts, 'körvonal');
   for (const m of sh.marks || []) inside(m, 'részlet');

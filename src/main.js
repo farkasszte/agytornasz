@@ -15,12 +15,13 @@ const DEFAULT = {
   color: true,
   order: 'num',
   mirror: 'grid',
+  side: 'mix',
   head: { name: '', date: '', group: '' },
 };
 
 /* ── állapot ─────────────────────────────────────────────── */
 function encodeState(s) {
-  return encodeURIComponent(JSON.stringify({ t: s.types, l: s.level, c: s.count, s: s.seed, a: s.answers ? 1 : 0, k: s.color ? 1 : 0, o: s.order === 'letter' ? 'letter' : 'num', m: s.mirror === 'shape' ? 'shape' : 'grid', h: s.head }));
+  return encodeURIComponent(JSON.stringify({ t: s.types, l: s.level, c: s.count, s: s.seed, a: s.answers ? 1 : 0, k: s.color ? 1 : 0, o: s.order === 'letter' ? 'letter' : 'num', m: s.mirror === 'shape' ? 'shape' : 'grid', f: s.side === 'left' ? 'left' : s.side === 'right' ? 'right' : 'mix', h: s.head }));
 }
 
 function decodeState() {
@@ -39,6 +40,7 @@ function decodeState() {
       color: o.k !== 0,
       order: o.o === 'letter' ? 'letter' : 'num',
       mirror: o.m === 'shape' ? 'shape' : 'grid',
+      side: o.f === 'left' ? 'left' : o.f === 'right' ? 'right' : 'mix',
       head: { name: o.h?.name || '', date: o.h?.date || '', group: o.h?.group || '' },
     };
   } catch {
@@ -64,6 +66,12 @@ function renderTypes() {
         <option value="grid">négyzetek tükrözése</option>
         <option value="shape">fél ábra kiegészítése (ház, állat, virág…)</option>
       </select>
+      <label class="typeopt__label" for="tukorSide">A megadott fél helye</label>
+      <select id="tukorSide" class="typeopt__select" name="tukorSide">
+        <option value="mix">felváltva (bal, jobb, bal…)</option>
+        <option value="left">bal oldalon</option>
+        <option value="right">jobb oldalon</option>
+      </select>
     </div>`;
     }
     if (t.id !== 'trail') return card;
@@ -81,6 +89,8 @@ function renderTypes() {
   if (sel) sel.value = state.order === 'letter' ? 'letter' : 'num';
   const msel = $('tukorMirror');
   if (msel) msel.value = state.mirror === 'shape' ? 'shape' : 'grid';
+  const ssel = $('tukorSide');
+  if (ssel) ssel.value = state.side || 'mix';
   updateTypeCount();
 }
 
@@ -102,6 +112,7 @@ function syncForm() {
   $('fGroup').value = state.head.group;
   if ($('trailOrder')) $('trailOrder').value = state.order === 'letter' ? 'letter' : 'num';
   if ($('tukorMirror')) $('tukorMirror').value = state.mirror === 'shape' ? 'shape' : 'grid';
+  if ($('tukorSide')) $('tukorSide').value = state.side || 'mix';
   updateTypeCount();
 }
 
@@ -116,6 +127,7 @@ function readForm() {
   state.color = $('colorOn').checked;
   state.order = $('trailOrder')?.value === 'letter' ? 'letter' : 'num';
   state.mirror = $('tukorMirror')?.value === 'shape' ? 'shape' : 'grid';
+  state.side = ['left', 'right', 'mix'].includes($('tukorSide')?.value) ? $('tukorSide').value : 'mix';
   state.head = { name: $('fName').value.trim(), date: $('fDate').value.trim(), group: $('fGroup').value.trim() };
 }
 
