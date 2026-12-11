@@ -77,7 +77,9 @@ export class Interactions {
     const svg = task.querySelector('svg');
     if (!svg) return;
     const cells = [...svg.querySelectorAll('rect[data-cell]')];
-    const targets = [...svg.querySelectorAll('[data-target]')].map((r) => r.dataset.target);
+    const targetEls = [...svg.querySelectorAll('[data-target]')];
+    const targets = targetEls.map((r) => r.dataset.target);
+    const found = new Set();
     let start = null;
 
     const pick = (e) =>
@@ -100,8 +102,48 @@ export class Interactions {
       const from = start;
       start = null;
       if (!cell) return;
-      this._markLine(svg, cells, from, cell, targets);
+      const res = this._markLine(svg, cells, from, cell, targets);
+      if (!res || !res.ok || found.has(res.word)) return;
+
+      // a helyes találat megmarad a táblában, és az oldalsávon áthúzzuk
+      found.add(res.word);
+      const keep = this._outline(res.line, OK);
+      keep.setAttribute('data-mark-found', '1');
+      keep.setAttribute('stroke-width', '2.4');
+      svg.appendChild(keep);
+      this._strike(svg, res.word);
     });
+  }
+
+  /* Az oldalsávon a megtalált szám/szó áthúzása. */
+  _strike(svg, word) {
+    const el = [...svg.querySelectorAll('[data-target]')].find((n) => n.dataset.target === word);
+    if (!el || el.dataset.struck === '1') return;
+    el.dataset.struck = '1';
+    const isRect = el.tagName.toLowerCase() === 'rect';
+    if (isRect) {
+      // a számkeresőnél a cél egy fehér téglalap: a számjegyeket halványítjuk
+      let node = el.nextElementSibling;
+      while (node && node.tagName.toLowerCase() === 'text') {
+        node.setAttribute('opacity', '0.5');
+        node = node.nextElementSibling;
+      }
+    } else {
+      el.setAttribute('opacity', '0.5');
+    }
+    const b = el.getBBox();
+    const y = b.y + b.height * 0.62;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', (b.x - 2).toFixed(1));
+    line.setAttribute('x2', (b.x + b.width + 2).toFixed(1));
+    line.setAttribute('y1', y.toFixed(1));
+    line.setAttribute('y2', y.toFixed(1));
+    line.setAttribute('stroke', isRect ? '#14181a' : (getComputedStyle(el).fill || OK));
+    line.setAttribute('stroke-width', '2');
+    line.setAttribute('stroke-linecap', 'round');
+    line.setAttribute('pointer-events', 'none');
+    line.setAttribute('data-mark-strike', '1');
+    el.parentNode.appendChild(line);
   }
 
   /* A kijelölés a cellacsoport körvonala — nem befoglaló téglalap, tehát
@@ -114,7 +156,12 @@ export class Interactions {
     }
     svg.querySelector('[data-mark-box]')?.remove();
     if (!line) return;
+    const p = this._outline(line, line.ok ? OK : BAD);
+    p.setAttribute('data-mark-box', '1');
+    svg.appendChild(p);
+  }
 
+  _outline(line, color) {
     const set = new Set(line.map((x) => `${x.r},${x.c}`));
     const geo = line.map(({ r, c, cell }) => {
       const b = cell.getBBox();
@@ -176,12 +223,11 @@ export class Interactions {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', d.join(' '));
     path.setAttribute('fill', 'none');
-    path.setAttribute('stroke', line.ok ? OK : BAD);
+    path.setAttribute('stroke', color);
     path.setAttribute('stroke-width', '3');
     path.setAttribute('stroke-linejoin', 'round');
     path.setAttribute('pointer-events', 'none');
-    path.setAttribute('data-mark-box', '1');
-    svg.appendChild(path);
+    return path;
   }
 
   _markLine(svg, cells, a, b, targets) {
@@ -201,6 +247,7 @@ export class Interactions {
     const word = line.map((x) => x.ch).join('');
     line.ok = targets.includes(word);
     this._mark(svg, cells, line);
+    return { ok: line.ok, word, line };
   }
 
   /* ── labirintus: húzás a járatban, falérzékenységgel ── */
