@@ -2,6 +2,7 @@
    ellenőrzi, hogy a rejtvény tényleg megoldható / helyes. */
 import { TASK_LIST } from '../src/tasks/index.js';
 import { Rng } from '../src/rng.js';
+import { SHAPES, HALF_W, HALF_H } from '../src/shapes.js';
 
 const task = (id) => TASK_LIST.find((t) => t.id === id);
 
@@ -195,6 +196,31 @@ for (const level of [1, 2, 3]) {
     const pts = m[1].split(' ').filter(Boolean);
     const need = [19, 25, 33][level - 1] + [13, 17, 23][level - 1] - 1;
     if (pts.length < need) fail(`labirintus L${level}/${seed}: rövid út (${pts.length})`);
+  }
+}
+
+/* ── tükörrajz B: a fél ábrák a rácson belül vannak, tengelyre illeszkednek ── */
+for (const sh of SHAPES) {
+  const inside = (pts, tag) => {
+    for (const [u, v] of pts) {
+      if (u < 0 || u > HALF_W) fail(`tükör ábra ${sh.id}/${tag}: u=${u} kívül esik a fél rácson`);
+      if (v < 0 || v > HALF_H) fail(`tükör ábra ${sh.id}/${tag}: v=${v} kívül esik a fél rácson`);
+    }
+  };
+  if (sh.pts.length < 4) fail(`tükör ábra ${sh.id}: túl kevés pont`);
+  if (sh.pts[0][0] !== 0 || sh.pts[sh.pts.length - 1][0] !== 0) fail(`tükör ábra ${sh.id}: nem a tengelyen kezdődik/végződik`);
+  inside(sh.pts, 'körvonal');
+  for (const m of sh.marks || []) inside(m, 'részlet');
+}
+if (SHAPES.length < 24) fail(`tükör ábra: csak ${SHAPES.length} fél ábra van`);
+
+/* a B változat feladatlapja nem tartalmazza a tükörképet, a megoldókulcs igen */
+for (const level of [1, 2, 3]) {
+  for (const sh of SHAPES.slice(0, 6)) {
+    const built = task('tukor').build(new Rng(`shp|${sh.id}`), level, { mirror: 'shape', shape: sh.id });
+    const lapp = built.body(false);
+    const kulcs = built.body(true);
+    if (kulcs.length <= lapp.length) fail(`tükör B ${sh.id}: nincs megoldás a kulcson`);
   }
 }
 

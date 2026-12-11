@@ -14,12 +14,13 @@ const DEFAULT = {
   answers: true,
   color: true,
   order: 'num',
+  mirror: 'grid',
   head: { name: '', date: '', group: '' },
 };
 
 /* ── állapot ─────────────────────────────────────────────── */
 function encodeState(s) {
-  return encodeURIComponent(JSON.stringify({ t: s.types, l: s.level, c: s.count, s: s.seed, a: s.answers ? 1 : 0, k: s.color ? 1 : 0, o: s.order === 'letter' ? 'letter' : 'num', h: s.head }));
+  return encodeURIComponent(JSON.stringify({ t: s.types, l: s.level, c: s.count, s: s.seed, a: s.answers ? 1 : 0, k: s.color ? 1 : 0, o: s.order === 'letter' ? 'letter' : 'num', m: s.mirror === 'shape' ? 'shape' : 'grid', h: s.head }));
 }
 
 function decodeState() {
@@ -37,6 +38,7 @@ function decodeState() {
       answers: o.a !== 0,
       color: o.k !== 0,
       order: o.o === 'letter' ? 'letter' : 'num',
+      mirror: o.m === 'shape' ? 'shape' : 'grid',
       head: { name: o.h?.name || '', date: o.h?.date || '', group: o.h?.group || '' },
     };
   } catch {
@@ -55,6 +57,15 @@ function renderTypes() {
       <svg class="type__icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[t.id] || ''}</svg>
       <span><span class="type__name">${t.name}</span><span class="type__hint">${t.hint}</span></span>
     </label>`;
+    if (t.id === 'tukor') {
+      return card + `<div class="typeopt">
+      <label class="typeopt__label" for="tukorMirror">Tükörrajz változata</label>
+      <select id="tukorMirror" class="typeopt__select" name="tukorMirror">
+        <option value="grid">négyzetek tükrözése</option>
+        <option value="shape">fél ábra kiegészítése (ház, állat, virág…)</option>
+      </select>
+    </div>`;
+    }
     if (t.id !== 'trail') return card;
     // a szám–betű vonal sorrendje a kártya alatt választható
     return card + `<div class="typeopt">
@@ -68,6 +79,8 @@ function renderTypes() {
   $('typeList').innerHTML = cards.join('');
   const sel = $('trailOrder');
   if (sel) sel.value = state.order === 'letter' ? 'letter' : 'num';
+  const msel = $('tukorMirror');
+  if (msel) msel.value = state.mirror === 'shape' ? 'shape' : 'grid';
   updateTypeCount();
 }
 
@@ -88,6 +101,7 @@ function syncForm() {
   $('fDate').value = state.head.date;
   $('fGroup').value = state.head.group;
   if ($('trailOrder')) $('trailOrder').value = state.order === 'letter' ? 'letter' : 'num';
+  if ($('tukorMirror')) $('tukorMirror').value = state.mirror === 'shape' ? 'shape' : 'grid';
   updateTypeCount();
 }
 
@@ -101,6 +115,7 @@ function readForm() {
   state.answers = $('answers').checked;
   state.color = $('colorOn').checked;
   state.order = $('trailOrder')?.value === 'letter' ? 'letter' : 'num';
+  state.mirror = $('tukorMirror')?.value === 'shape' ? 'shape' : 'grid';
   state.head = { name: $('fName').value.trim(), date: $('fDate').value.trim(), group: $('fGroup').value.trim() };
 }
 
