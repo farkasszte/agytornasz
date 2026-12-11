@@ -17,7 +17,7 @@ export class Interactions {
       const kind = task.dataset.kind;
       if (kind === 'tukor') this._tukor(task);
       else if (kind === 'sorozat') this._sorozat(task);
-      else if (kind === 'szamkereso') this._szamkereso(task);
+      else if (kind === 'szamkereso' || kind === 'szokereso') this._szamkereso(task);
       else if (kind === 'labirintus') this._labirintus(task);
     });
   }
@@ -104,8 +104,9 @@ export class Interactions {
     });
   }
 
-  /* A kijelölés külső keret a cellacsoport körül — a cellákat nem tölti ki,
-     így a számok olvashatók maradnak. */
+  /* A kijelölés a cellacsoport körvonala — nem befoglaló téglalap, tehát
+     átlós találatnál is az átló látszik, nem a körülötte lévő tartomány.
+     A cellákat nem tölti ki, így a betűk/számok olvashatók maradnak. */
   _mark(svg, cells, line) {
     for (const cell of cells) {
       cell.setAttribute('fill', 'transparent');
@@ -114,26 +115,73 @@ export class Interactions {
     svg.querySelector('[data-mark-box]')?.remove();
     if (!line) return;
 
-    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
-    for (const { cell } of line) {
+    const set = new Set(line.map((x) => `${x.r},${x.c}`));
+    const geo = line.map(({ r, c, cell }) => {
       const b = cell.getBBox();
-      x1 = Math.min(x1, b.x);
-      y1 = Math.min(y1, b.y);
-      x2 = Math.max(x2, b.x + b.width);
-      y2 = Math.max(y2, b.y + b.height);
+      return { r, c, x1: b.x, y1: b.y, x2: b.x + b.width, y2: b.y + b.height };
+    });
+    const byRC = new Map(geo.map((g) => [`${g.r},${g.c}`, g]));
+
+    // A cellák kis réssel vannak rajzolva, ezért a szomszédos élek nem
+    // találkoznak: a rést megmérjük és felezzük, hogy a körvonal összeérjen.
+    let gap = 0;
+    for (const g of geo) {
+      const right = byRC.get(`${g.r},${g.c + 1}`);
+      const down = byRC.get(`${g.r + 1},${g.c}`);
+      if (right) gap = Math.max(gap, right.x1 - g.x2);
+      if (down) gap = Math.max(gap, down.y1 - g.y2);
     }
-    const box = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    box.setAttribute('x', (x1 - 1.5).toFixed(1));
-    box.setAttribute('y', (y1 - 1.5).toFixed(1));
-    box.setAttribute('width', (x2 - x1 + 3).toFixed(1));
-    box.setAttribute('height', (y2 - y1 + 3).toFixed(1));
-    box.setAttribute('rx', '3');
-    box.setAttribute('fill', 'none');
-    box.setAttribute('stroke', line.ok ? OK : BAD);
-    box.setAttribute('stroke-width', '3');
-    box.setAttribute('pointer-events', 'none');
-    box.setAttribute('data-mark-box', '1');
-    svg.appendChild(box);
+    const pad = gap / 2;
+    for (const g of geo) {
+      g.x1 -= pad; g.y1 -= pad; g.x2 += pad; g.y2 += pad;
+    }
+
+    const q = (v) => Math.round(v * 10) / 10;
+    const segs = [];
+    for (const { r, c, x1, y1, x2, y2 } of geo) {
+      if (!set.has(`${r - 1},${c}`)) segs.push([[q(x1), q(y1)], [q(x2), q(y1)]]);
+      if (!set.has(`${r + 1},${c}`)) segs.push([[q(x2), q(y2)], [q(x1), q(y2)]]);
+      if (!set.has(`${r},${c - 1}`)) segs.push([[q(x1), q(y2)], [q(x1), q(y1)]]);
+      if (!set.has(`${r},${c + 1}`)) segs.push([[q(x2), q(y1)], [q(x2), q(y2)]]);
+    }
+
+    const byStart = new Map();
+    for (const [a, b] of segs) {
+      const k = `${a[0]},${a[1]}`;
+      if (!byStart.has(k)) byStart.set(k, []);
+      byStart.get(k).push(b);
+    }
+
+    let cur = segs[0][0];
+    const d = [`M ${cur[0].toFixed(1)} ${cur[1].toFixed(1)}`];
+    while (byStart.size) {
+      const k = `${cur[0]},${cur[1]}`;
+      const list = byStart.get(k);
+      if (!list || !list.length) {
+        // a kör lezárult (pl. átlós cellák, amelyek csak sarokponton érnek össze)
+        byStart.delete(k);
+        const nk = byStart.keys().next().value;
+        if (!nk) break;
+        const [x, y] = nk.split(',').map(Number);
+        cur = [x, y];
+        d.push(`M ${x.toFixed(1)} ${y.toFixed(1)}`);
+        continue;
+      }
+      const next = list.pop();
+      if (!list.length) byStart.delete(k);
+      cur = next;
+      d.push(`L ${cur[0].toFixed(1)} ${cur[1].toFixed(1)}`);
+    }
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d.join(' '));
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', line.ok ? OK : BAD);
+    path.setAttribute('stroke-width', '3');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('pointer-events', 'none');
+    path.setAttribute('data-mark-box', '1');
+    svg.appendChild(path);
   }
 
   _markLine(svg, cells, a, b, targets) {

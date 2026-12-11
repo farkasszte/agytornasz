@@ -63,9 +63,17 @@ function draw(model, answers, n, color) {
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
       s += text(gx + c * cell + cell / 2, gy + r * cell + cell / 2 + 1, model.grid[r][c], {
-        size: cell * 0.52, weight: 500,
+        size: cell * 0.52, weight: 500, extra: ` data-cell="${r},${c}"`,
       });
     }
+  }
+
+  // kattintható cellarács (a kijelöléshez) — a betűk fölött, átlátszóan
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    s += rect(gx + c * cell + 1.2, gy + r * cell + 1.2, cell - 2.4, cell - 2.4, {
+      fill: 'transparent',
+      extra: ` data-cell="${r},${c}"`,
+    });
   }
 
   const lx = gx + cell * n + 46;
@@ -76,7 +84,7 @@ function draw(model, answers, n, color) {
     const y = top + i * rowH;
     const col = color ? PALETTE[i % PALETTE.length] : null;
     s += rect(lx, y + rowH / 2 - 7, 14, 14, { stroke: col ? col.ink : '#9aa29e', width: 1.4, fill: col ? col.ink : 'none', rx: 2 });
-    s += text(lx + 26, y + rowH / 2, p.word, { size: 19, anchor: 'start', weight: 500 });
+    s += text(lx + 26, y + rowH / 2, p.word, { size: 19, anchor: 'start', weight: 500, extra: ` data-target="${p.word}"` });
   });
 
   return svgWrap(1000, 640, s);
