@@ -39,11 +39,10 @@ export default {
 
       // A vonalvastagságot a 24-es viewBoxra kell visszaszámolni: a csoport
       // `scale()`-je felnagyítja, a `vector-effect` nem öröklődik a <g>-ről,
-      // ezért képernyő-pixelben megadott értéket osztunk a nagyítással.
-      // A vonal legyen vékony: a gyerek filctollal (≈2 mm) fog mellé rajzolni.
-      // px-ben a vászon 1000 egységes koordinátáira értve; A4-en 1 egység
-      // 0,794 px, tehát 1,8 → ~0,38 mm, 3,2 → ~0,68 mm (filctoll ~2 mm)
-      const pxWant = icon.bold ? 3.2 : 1.8;
+      // ezért a kívánt értéket osztjuk a nagyítással. A felhasználó a vastagabb
+      // vonalat választotta (a vékony nyomtatásban halványnak bizonyult):
+      // 3,2 egység ≈ 0,68 mm, a filctoll (~2 mm) alatt marad.
+      const pxWant = 3.2;
       const lineW = (pxWant * ICON_VIEWBOX) / box;
       const iconGroup = `<g fill="none" stroke="#14181a" stroke-width="${lineW.toFixed(4)}" stroke-linecap="round" stroke-linejoin="round" transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)}) scale(${scale.toFixed(4)})">${icon.body}</g>`;
 
@@ -79,6 +78,9 @@ export default {
           s += `<defs><clipPath id="${clipAns}"><rect x="${ansRect.x.toFixed(2)}" y="${ansRect.y.toFixed(2)}" width="${ansRect.w.toFixed(2)}" height="${box.toFixed(2)}"/></clipPath></defs>`;
           s += `<g clip-path="url(#${clipAns})" opacity=".9">${mirrored}</g>`;
         }
+
+        // a kép neve a rács alatt
+        s += `<text x="${cx}" y="${(gy + ROWS * CELL + 24).toFixed(1)}" font-family="'IBM Plex Sans', sans-serif" font-size="16" fill="#14181a" text-anchor="middle">${icon.name}</text>`;
 
         // tükörtengely
         const axis = opts.color ? '#1f4fbf' : '#14181a';

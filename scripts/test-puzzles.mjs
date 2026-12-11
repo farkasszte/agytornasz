@@ -223,10 +223,8 @@ for (const ic of ICONS) {
   if (!ic.name || !ic.name.trim()) fail(`tükör ikon ${ic.id}: nincs neve`);
 }
 if (ICONS.length < 100) fail(`tükör ikon: csak ${ICONS.length} ábra van, legalább 100 kell`);
-const boldCount = ICONS.filter((i) => i.bold).length;
-if (boldCount < ICONS.length * 0.4 || boldCount > ICONS.length * 0.6) {
-  fail(`tükör ikon: a vastag vonalas ábrák aránya ${boldCount}/${ICONS.length}`);
-}
+/* minden ábra a vastagabb vonallal készül (a felhasználó így kérte) */
+if (!ICONS.every((i) => typeof i.name === 'string' && i.name.length)) fail('tükör ikon: hiányzó név');
 
 /* a feladatlap csak a fél képet tartalmazza (kivágás), a kulcs a tükörképet is */
 for (const level of [1, 2, 3]) {
@@ -239,6 +237,7 @@ for (const level of [1, 2, 3]) {
       if (clips(lapp) !== 1) fail(`tükör ikon ${ic.id} L${level} ${side}: a feladatlapon 1 kivágás kell (${clips(lapp)})`);
       if (clips(kulcs) !== 2) fail(`tükör ikon ${ic.id} L${level} ${side}: a kulcson 2 kivágás kell (${clips(kulcs)})`);
       if (kulcs.length <= lapp.length) fail(`tükör ikon ${ic.id} L${level} ${side}: nincs megoldás a kulcson`);
+      if (!lapp.includes(`>${ic.name}</text>`)) fail(`tükör ikon ${ic.id} L${level} ${side}: hiányzik a név a lapról`);
       if (!lapp.includes('id="') || !kulcs.includes('stroke="#c2402a"') && !kulcs.includes('stroke="#8a9290"')) {
         fail(`tükör ikon ${ic.id} L${level} ${side}: hiányzó azonosító vagy megoldás-szín`);
       }
