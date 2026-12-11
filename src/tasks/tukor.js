@@ -37,7 +37,9 @@ export default {
       const y0 = cy - box / 2;
       const scale = box / ICON_VIEWBOX;
 
-      const iconGroup = `<g fill="none" stroke="#14181a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)}) scale(${scale.toFixed(4)})">${icon.body}</g>`;
+      // a készlet fele vastagabb vonallal készül (kisgyerekeknek könnyebb)
+      const lineW = icon.bold ? 3.4 : 2.2;
+      const iconGroup = `<g fill="none" stroke="#14181a" stroke-width="${lineW}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)}) scale(${scale.toFixed(4)})">${icon.body}</g>`;
 
       const body = (answers) => {
         let s = '';

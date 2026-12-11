@@ -222,7 +222,11 @@ for (const ic of ICONS) {
   if (!/<(path|circle|rect|line|polyline|polygon|ellipse)/.test(ic.body)) fail(`tükör ikon ${ic.id}: nincs rajzolat`);
   if (!ic.name || !ic.name.trim()) fail(`tükör ikon ${ic.id}: nincs neve`);
 }
-if (ICONS.length < 40) fail(`tükör ikon: csak ${ICONS.length} ábra van`);
+if (ICONS.length < 100) fail(`tükör ikon: csak ${ICONS.length} ábra van, legalább 100 kell`);
+const boldCount = ICONS.filter((i) => i.bold).length;
+if (boldCount < ICONS.length * 0.4 || boldCount > ICONS.length * 0.6) {
+  fail(`tükör ikon: a vastag vonalas ábrák aránya ${boldCount}/${ICONS.length}`);
+}
 
 /* a feladatlap csak a fél képet tartalmazza (kivágás), a kulcs a tükörképet is */
 for (const level of [1, 2, 3]) {
