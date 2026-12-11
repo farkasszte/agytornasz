@@ -89,12 +89,12 @@ export default {
 
       for (let r = 0; r <= rows; r++) {
         for (let c = 0; c < cols; c++) {
-          if (maze.h[r][c]) s += line(cx(c) - sw / 2, cy(r), cx(c + 1) + sw / 2, cy(r), '#14181a', sw);
+          if (maze.h[r][c]) s += line(cx(c) - sw / 2, cy(r), cx(c + 1) + sw / 2, cy(r), '#14181a', sw, ` data-wall="h,${r},${c}"`);
         }
       }
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c <= cols; c++) {
-          if (maze.v[r][c]) s += line(cx(c), cy(r) - sw / 2, cx(c), cy(r + 1) + sw / 2, '#14181a', sw);
+          if (maze.v[r][c]) s += line(cx(c), cy(r) - sw / 2, cx(c), cy(r + 1) + sw / 2, '#14181a', sw, ` data-wall="v,${r},${c}"`);
         }
       }
 
@@ -110,7 +110,7 @@ export default {
         s += `<polyline points="${pts}" fill="none" stroke="${opts.color ? '#c2402a' : '#8a9290'}" stroke-width="${Math.max(2, cs * 0.2)}" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
       }
 
-      return svgWrap(W, H, s);
+      return svgWrap(W, H, s, ` data-cs="${cs}" data-ox="${ox}" data-oy="${oy}" data-cols="${cols}" data-rows="${rows}"`);
     };
 
     return {

@@ -30,6 +30,7 @@ export default {
             fill: filled ? '#14181a' : '#ffffff',
             stroke: '#cfd5cd',
             width: 1.1,
+            extra: mirrored ? ` data-cell="${r},${c}" data-v="${left[r][srcC] ? 1 : 0}"` : '',
           });
         }
       }

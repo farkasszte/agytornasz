@@ -272,13 +272,28 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview__hint[hidden]{ display:none }
 .check__hint{ font-style:normal; color:var(--muted); font-size:12px; margin-left:6px }
 
-/* érintőképernyős toll a lap fölött */
-.page > canvas.ink{
+/* feladatonkénti érintőképernyős réteg */
+.task__body{ position:relative }
+.task__body > canvas.ink-task{
   position:absolute; inset:0; width:100%; height:100%;
   z-index:6; pointer-events:none; touch-action:none;
 }
-.preview.ink-on .page > canvas.ink{ pointer-events:auto; cursor:crosshair }
+.preview.ink-on .task__body > canvas.ink-task{ pointer-events:auto; cursor:crosshair }
 .preview.ink-on .page{ box-shadow:0 0 0 2px #1f4fbf }
+/* a saját interakciójú feladatokon nem a vászon, hanem a feladat elemei kapják a mutatót */
+.preview.ink-on .task[data-kind="tukor"] canvas.ink-task,
+.preview.ink-on .task[data-kind="sorozat"] canvas.ink-task,
+.preview.ink-on .task[data-kind="szamkereso"] canvas.ink-task,
+.preview.ink-on .task[data-kind="labirintus"] canvas.ink-task{ pointer-events:none }
+.preview.ink-on .task[data-kind="tukor"] rect[data-cell]{ cursor:pointer }
+.preview.ink-on .task[data-kind="sorozat"] .seq__blank{ cursor:pointer }
+.preview.ink-on .task[data-kind="szamkereso"] rect[data-cell]{ cursor:crosshair }
+/* az átlátszó cellarács is kapjon mutatót (a fill:transparent nem mindig festett) */
+.task[data-kind="szamkereso"] rect[data-cell]{ pointer-events:all }
+.preview.ink-on .task[data-kind="labirintus"] .task__body > svg{ cursor:crosshair; touch-action:none }
+.seq__input{ width:100%; border:0; background:#eef4ff; font:inherit; text-align:center; color:#1f4fbf; outline:1px solid #1f4fbf; border-radius:1px }
+.seq__blank.is-ok{ background:#d7f0dd; color:#157a43 }
+.seq__blank.is-bad{ background:#f6d7d2; color:#bd3a2b }
 .page-stack{ overscroll-behavior:contain }
 
 /* ── A4 oldal (képernyőn és nyomtatásban is) ──────────────── */
@@ -520,7 +535,7 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
   #printRoot .page{ position:static; transform:none; box-shadow:none; margin:0 }
   *{ -webkit-print-color-adjust:exact; print-color-adjust:exact }
   a{ text-decoration:none; color:inherit }
-  canvas.ink{ display:none !important }
+  canvas.ink-task{ display:none !important }
 }
 
 @media (prefers-reduced-motion: reduce){

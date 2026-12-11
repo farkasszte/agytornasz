@@ -103,7 +103,15 @@ function draw(model, answers, n, color) {
 
   const fs = cell * 0.55;
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-    s += text(gx + c * cell + cell / 2, gy + r * cell + cell / 2 + 1, model.grid[r][c], { size: fs, weight: 500 });
+    s += text(gx + c * cell + cell / 2, gy + r * cell + cell / 2 + 1, model.grid[r][c], { size: fs, weight: 500, extra: ` data-cell="${r},${c}"` });
+  }
+
+  // kattintható cellarács (a kijelöléshez) — a számok fölött, átlátszóan
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    s += rect(gx + c * cell + 1.2, gy + r * cell + 1.2, cell - 2.4, cell - 2.4, {
+      fill: 'transparent',
+      extra: ` data-cell="${r},${c}"`,
+    });
   }
 
   // jobb oldali lista
@@ -115,7 +123,7 @@ function draw(model, answers, n, color) {
   targets.forEach((t, i) => {
     const y = top + i * rowH;
     const col = color ? PALETTE[i % PALETTE.length] : null;
-    s += rect(x, y, w, rowH - 12, { stroke: col ? col.ink : '#c9cfc6', width: col ? 1.8 : 1.4, rx: 4, fill: '#ffffff' });
+    s += rect(x, y, w, rowH - 12, { stroke: col ? col.ink : '#c9cfc6', width: col ? 1.8 : 1.4, rx: 4, fill: '#ffffff', extra: ` data-target="${t}"` });
     if (col) s += `<rect x="${x}" y="${y + 2}" width="7" height="${rowH - 16}" rx="3" fill="${col.ink}"/>`;
     const step = 54;
     const startX = x + 14 + (w - 14 - (t.length - 1) * step) / 2;

@@ -1,10 +1,11 @@
-/* Érintőképernyős "toll": a lapokra rákerülő vászon, amin ujjal vagy tollal
-   lehet dolgozni. A vonalakat oldalanként tárolja, és a lap méretéhez igazítja. */
+/* Érintőképernyős „toll": feladatonkénti vászon, amin ujjal vagy tollal
+   lehet dolgozni. A vonalakat feladatonként tárolja, és a feladat
+   méretéhez igazítja — így a szabadkézi mód csak azokon a feladatokon
+   jelenik meg, amelyeknek nincs saját interakciójuk. */
 
-const CANVAS_W = 1588;
-const CANVAS_H = 2245;
 const PEN = '#1f4fbf';
-const WIDTH = 5;
+const WIDTH = 6; // canvas px (2× méret)
+const SCALE = 2;
 
 export class InkLayer {
   constructor(root) {
@@ -16,16 +17,16 @@ export class InkLayer {
   }
 
   attach() {
-    const pages = [...this.root.querySelectorAll('.page')];
-    pages.forEach((page, i) => {
-      if (page.querySelector('canvas.ink')) return;
+    const bodies = [...this.root.querySelectorAll('.task__body')];
+    bodies.forEach((body, i) => {
+      if (body.querySelector('canvas.ink-task')) return;
       const c = document.createElement('canvas');
-      c.className = 'ink';
-      c.width = CANVAS_W;
-      c.height = CANVAS_H;
-      c.dataset.page = String(i);
+      c.className = 'ink-task';
+      c.width = Math.max(2, Math.round(body.clientWidth * SCALE));
+      c.height = Math.max(2, Math.round(body.clientHeight * SCALE));
+      c.dataset.task = String(i);
       c.setAttribute('aria-hidden', 'true');
-      page.appendChild(c);
+      body.appendChild(c);
       this._bind(c, i);
     });
     this.redraw();
@@ -60,8 +61,8 @@ export class InkLayer {
   }
 
   redraw() {
-    const pages = [...this.root.querySelectorAll('.page')];
-    pages.forEach((_, i) => this._paint(i));
+    const bodies = [...this.root.querySelectorAll('.task__body')];
+    bodies.forEach((_, i) => this._paint(i));
     this._changed();
   }
 
@@ -70,9 +71,9 @@ export class InkLayer {
   }
 
   _paint(idx) {
-    const page = this.root.querySelectorAll('.page')[idx];
-    if (!page) return;
-    const c = page.querySelector('canvas.ink');
+    const body = this.root.querySelectorAll('.task__body')[idx];
+    if (!body) return;
+    const c = body.querySelector('canvas.ink-task');
     if (!c) return;
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, c.width, c.height);

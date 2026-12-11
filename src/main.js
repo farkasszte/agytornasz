@@ -1,6 +1,7 @@
 import { TASK_LIST, ICONS } from './tasks/index.js';
 import { sheetHTML, LEVELS } from './sheet.js';
 import { InkLayer } from './ink.js';
+import { Interactions } from './interact.js';
 import { inject } from '@vercel/analytics';
 
 const $ = (id) => document.getElementById(id);
@@ -90,6 +91,7 @@ function readForm() {
 /* ── rajzolás ────────────────────────────────────────────── */
 let zoom = 1;
 const ink = new InkLayer($('previewStage'));
+const interactions = new Interactions($('previewStage'));
 
 function measureBase() {
   document.querySelectorAll('#previewStage .page-stage').forEach((s) => {
@@ -105,6 +107,7 @@ function render() {
 
   ink.clear();
   ink.attach();
+  interactions.attach();
   measureBase();
 
   const pages = $('previewStage').querySelectorAll('.page').length;
@@ -227,6 +230,7 @@ function bind() {
   // érintőképernyős rajz mód
   $('inkBtn').addEventListener('click', () => {
     const on = ink.setActive(!ink.active);
+    interactions.setActive(on);
     $('inkBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
     $('inkBtn').classList.toggle('is-on', on);
     document.querySelector('.preview').classList.toggle('ink-on', on);

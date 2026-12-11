@@ -37,7 +37,7 @@ function pageHTML(page, { cfg, index, total, answer }) {
   const tasks = page
     .map((u) => {
       const solo = page.length === 1 && u.weight === 1;
-      return `<section class="task${solo ? ' task--solo' : ''}">
+      return `<section class="task${solo ? ' task--solo' : ''}" data-kind="${u.id}">
         <div class="task__head">
           <span class="task__no">${u.no}.</span>
           <div>

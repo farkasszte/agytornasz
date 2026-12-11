@@ -57,7 +57,7 @@ export default {
           const hidden = vals.slice(vals.length - blanks);
           const parts = [];
           shown.forEach((v) => parts.push(`<span class="seq__val">${v}</span>`));
-          hidden.forEach((v, i) => parts.push(`<span class="seq__blank">${answers ? v : ''}</span>`));
+          hidden.forEach((v, i) => parts.push(`<span class="seq__blank" data-row="${idx}" data-i="${i}" data-v="${v}">${answers ? v : ''}</span>`));
           return `<div class="seq__row"><span class="seq__idx">${idx + 1}.</span>${parts.join('<span class="seq__sep">,</span>')}</div>`;
         })
         .join('');
