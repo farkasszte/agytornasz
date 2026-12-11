@@ -13,8 +13,6 @@ const DEFAULT = {
   seed: 1842,
   answers: true,
   color: true,
-  order: 'num',
-  mirror: 'grid',
   side: 'mix',
   head: { name: '', date: '', group: '' },
 };
@@ -27,8 +25,6 @@ function encodeState(s) {
   for (const [id, n2] of Object.entries(s.variants || {})) if (n2) v[id] = n2;
   return encodeURIComponent(JSON.stringify({
     n, v, l: s.level, s: s.seed, a: s.answers ? 1 : 0, k: s.color ? 1 : 0,
-    o: s.order === 'letter' ? 'letter' : 'num',
-    m: s.mirror === 'shape' ? 'shape' : 'grid',
     f: s.side === 'left' ? 'left' : s.side === 'right' ? 'right' : 'mix',
     h: s.head,
   }));
@@ -55,6 +51,15 @@ function decodeState() {
         counts[id] = Math.max(1, Math.floor(total / ids.length) + (i < total % ids.length ? 1 : 0));
       });
     }
+    // régi link: a sorrend/tükrözés beállítás külön típus lett
+    if (o.o === 'letter' && counts.trail) {
+      counts['trail-letter'] = (counts['trail-letter'] || 0) + counts.trail;
+      delete counts.trail;
+    }
+    if (o.m === 'shape' && counts.tukor) {
+      counts['tukor-kep'] = (counts['tukor-kep'] || 0) + counts.tukor;
+      delete counts.tukor;
+    }
     if (!Object.keys(counts).length) Object.assign(counts, DEFAULT.counts);
     const variants = {};
     if (o.v && typeof o.v === 'object') {
@@ -70,8 +75,6 @@ function decodeState() {
       seed: Number.isFinite(o.s) ? o.s : 1842,
       answers: o.a !== 0,
       color: o.k !== 0,
-      order: o.o === 'letter' ? 'letter' : 'num',
-      mirror: o.m === 'shape' ? 'shape' : 'grid',
       side: o.f === 'left' ? 'left' : o.f === 'right' ? 'right' : 'mix',
       head: { name: o.h?.name || '', date: o.h?.date || '', group: o.h?.group || '' },
     };
@@ -102,37 +105,21 @@ function renderTypes() {
         <button type="button" class="typecount__regen" data-regen="${t.id}" title="Új változat ebből a típusból" aria-label="újragenerálás">↻</button>
       </div>
     </div>`;
-    if (t.id === 'tukor') {
+    // a két tükörrajz-típus közös beállítása: hol legyen a megadott fél
+    if (t.id === 'tukor' || t.id === 'tukor-kep') {
       return `<div class="typewrap">${card}<div class="typeopt">
-      <label class="typeopt__label" for="tukorMirror">Tükörrajz változata</label>
-      <select id="tukorMirror" class="typeopt__select" name="tukorMirror">
-        <option value="grid">négyzetek tükrözése</option>
-        <option value="shape">fél kép kiegészítése (kész ikonok: ház, állat, virág…)</option>
-      </select>
-      <label class="typeopt__label" for="tukorSide">A megadott fél helye</label>
-      <select id="tukorSide" class="typeopt__select" name="tukorSide">
+      <label class="typeopt__label" for="tukorSide-${t.id}">A megadott fél helye</label>
+      <select id="tukorSide-${t.id}" class="typeopt__select" data-opt="side" name="tukorSide">
         <option value="mix">felváltva (bal, jobb, bal…)</option>
         <option value="left">bal oldalon</option>
         <option value="right">jobb oldalon</option>
       </select>
     </div></div>`;
     }
-    if (t.id !== 'trail') return `<div class="typewrap">${card}</div>`;
-    return `<div class="typewrap">${card}<div class="typeopt">
-      <label class="typeopt__label" for="trailOrder">Szám–betű vonal sorrendje</label>
-      <select id="trailOrder" class="typeopt__select" name="trailOrder">
-        <option value="num">1 → A → 2 → B</option>
-        <option value="letter">A → 1 → B → 2 (nehezebb)</option>
-      </select>
-    </div></div>`;
+    return `<div class="typewrap">${card}</div>`;
   });
   $('typeList').innerHTML = cards.join('');
-  const sel = $('trailOrder');
-  if (sel) sel.value = state.order === 'letter' ? 'letter' : 'num';
-  const msel = $('tukorMirror');
-  if (msel) msel.value = state.mirror === 'shape' ? 'shape' : 'grid';
-  const ssel = $('tukorSide');
-  if (ssel) ssel.value = state.side || 'mix';
+  document.querySelectorAll('[data-opt="side"]').forEach((s) => { s.value = state.side || 'mix'; });
   updateTypeCount();
 }
 
@@ -181,9 +168,7 @@ function syncForm() {
   $('fName').value = state.head.name;
   $('fDate').value = state.head.date;
   $('fGroup').value = state.head.group;
-  if ($('trailOrder')) $('trailOrder').value = state.order === 'letter' ? 'letter' : 'num';
-  if ($('tukorMirror')) $('tukorMirror').value = state.mirror === 'shape' ? 'shape' : 'grid';
-  if ($('tukorSide')) $('tukorSide').value = state.side || 'mix';
+  document.querySelectorAll('[data-opt="side"]').forEach((s) => { s.value = state.side || 'mix'; });
 }
 
 function readForm() {
@@ -192,9 +177,8 @@ function readForm() {
   state.seed = Number.isFinite(seed) ? Math.min(999999, Math.max(1, seed)) : 1842;
   state.answers = $('answers').checked;
   state.color = $('colorOn').checked;
-  state.order = $('trailOrder')?.value === 'letter' ? 'letter' : 'num';
-  state.mirror = $('tukorMirror')?.value === 'shape' ? 'shape' : 'grid';
-  state.side = ['left', 'right', 'mix'].includes($('tukorSide')?.value) ? $('tukorSide').value : 'mix';
+  const sideSel = document.querySelector('[data-opt="side"]');
+  state.side = ['left', 'right', 'mix'].includes(sideSel?.value) ? sideSel.value : 'mix';
   state.head = { name: $('fName').value.trim(), date: $('fDate').value.trim(), group: $('fGroup').value.trim() };
 }
 
@@ -297,6 +281,10 @@ function bind() {
       readForm();
       render();
       return;
+    }
+    if (e.target.dataset && e.target.dataset.opt === 'side') {
+      const v = e.target.value;
+      document.querySelectorAll('[data-opt="side"]').forEach((s) => { s.value = v; });
     }
     readForm();
     render();

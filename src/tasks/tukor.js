@@ -24,6 +24,7 @@ export default {
     /* ── B változat: fél kép kiegészítése (kész ikonokból) ──────── */
     if (opts.mirror === 'shape') {
       const icon = opts.shape ? (ICONS.find((s) => s.id === opts.shape) || ICONS[0]) : rng.pick(ICONS);
+      const uid = opts.uid ? String(opts.uid).replace(/[^\w-]/g, '') : '';
       const givenLeft = side === 'left';
       const gx = (W - COLS * CELL) / 2;
       const gy = (H - ROWS * CELL) / 2;
@@ -65,7 +66,9 @@ export default {
           s += `<line x1="${gx}" y1="${gy + r * CELL}" x2="${gx + COLS * CELL}" y2="${gy + r * CELL}" stroke="#e4e8e1" stroke-width="1"/>`;
         }
 
-        const clipGiven = nextId('a');
+        // determinisztikus azonosító, hogy ugyanaz a feladat mindig ugyanazt
+        // a maszk-nevet kapja (a nyomtatás és az összehasonlítás miatt)
+        const clipGiven = uid ? `tk${uid}a` : nextId('a');
         const givenRect = givenLeft
           ? { x: x0, y: y0, w: box / 2 }
           : { x: cx, y: y0, w: box / 2 };
@@ -75,7 +78,7 @@ export default {
 
         // a tükörkép: ugyanaz a kép tükrözve, a másik oldalra vágva
         if (answers) {
-          const clipAns = nextId('b');
+          const clipAns = uid ? `tk${uid}b` : nextId('b');
           const ansRect = givenLeft
             ? { x: cx, y: y0, w: box / 2 }
             : { x: x0, y: y0, w: box / 2 };

@@ -5,17 +5,63 @@ import labirintus from './labirintus.js';
 import trail from './trail.js';
 import sorozat from './sorozat.js';
 import tukor from './tukor.js';
-import sudoku from './sudoku.js';
+import { sudokuMikro, sudokuMini, sudokuNormal } from './sudoku.js';
+
+/* A szám–betű vonal két külön típus (a sorrend nem beállítás, hanem a
+   feladat természete), és a tükörrajz is kettévált: négyzetek tükrözése
+   vagy fél kép kiegészítése. Így mindegyikhez külön darabszám és külön
+   újragenerálás tartozik. */
+const trailNum = {
+  ...trail,
+  id: 'trail',
+  name: 'Szám–betű vonal',
+  hint: '1 → A → 2 → B …',
+  build: (rng, level, opts = {}) => trail.build(rng, level, { order: 'num', ...opts }),
+};
+
+const trailLetter = {
+  ...trail,
+  id: 'trail-letter',
+  name: 'Betű–szám vonal',
+  hint: 'A → 1 → B → 2 …',
+  build: (rng, level, opts = {}) => {
+    const t = trail.build(rng, level, { order: 'letter', ...opts });
+    return { ...t, title: 'Betű–szám vonal' };
+  },
+};
+
+const tukorGrid = {
+  ...tukor,
+  id: 'tukor',
+  name: 'Tükörrajz',
+  hint: 'négyzetek tükrözése',
+  build: (rng, level, opts = {}) => tukor.build(rng, level, { mirror: 'grid', ...opts }),
+};
+
+const tukorKep = {
+  ...tukor,
+  id: 'tukor-kep',
+  name: 'Tükörkép',
+  hint: 'fél kép kiegészítése',
+  build: (rng, level, opts = {}) => {
+    const t = tukor.build(rng, level, { mirror: 'shape', ...opts });
+    return { ...t, title: t.title.replace('Tükörrajz', 'Tükörkép') };
+  },
+};
 
 export const TASK_LIST = [
   szamkereso,
   szokereso,
   jelkod,
   labirintus,
-  trail,
+  trailNum,
+  trailLetter,
   sorozat,
-  tukor,
-  sudoku,
+  tukorGrid,
+  tukorKep,
+  sudokuMikro,
+  sudokuMini,
+  sudokuNormal,
 ];
 
 export const TASKS = Object.fromEntries(TASK_LIST.map((t) => [t.id, t]));
@@ -31,10 +77,18 @@ export const ICONS = {
     '<path d="M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4v6h6v5H8v5" fill="none" stroke="currentColor" stroke-width="1.6"/>',
   trail:
     '<circle cx="6" cy="6" r="2.2" fill="currentColor"/><circle cx="18" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6.5l8 1M17 10l-6 5" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/>',
+  'trail-letter':
+    '<circle cx="6" cy="6" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="8" r="2.4" fill="currentColor"/><circle cx="9" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6.5l8 1M17 10l-6 5" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/>',
   sorozat:
     '<path d="M3 17l5-5 4 3 6-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="3" cy="17" r="1.6" fill="currentColor"/><circle cx="8" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/><circle cx="18" cy="7" r="1.6" fill="currentColor"/>',
   tukor:
     '<path d="M11 3v18" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M8 8h8v8H8z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 12H3M21 12h-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  'tukor-kep':
+    '<path d="M12 2v20" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M10 20v-7l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 9.5L7 4 4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+  'sudoku-4':
+    '<path d="M5 5h14v14H5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.6"/><rect x="6.5" y="6.5" width="4" height="4" fill="currentColor"/>',
   sudoku:
     '<path d="M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="1.6"/><rect x="5.5" y="5.5" width="4" height="4" fill="currentColor"/><rect x="13.5" y="13.5" width="4" height="4" fill="currentColor"/>',
+  'sudoku-9':
+    '<path d="M3 3h18v18H3z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke="currentColor" stroke-width="1.2"/><rect x="4" y="4" width="4" height="4" fill="currentColor"/><rect x="10" y="16" width="4" height="4" fill="currentColor"/>',
 };

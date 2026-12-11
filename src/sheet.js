@@ -38,10 +38,12 @@ export function buildSheet(cfg) {
       ...task.build(rng, cfg.level, {
         color: cfg.color !== false,
         palette: PALETTE,
-        order: cfg.order,
-        mirror: cfg.mirror,
         side: cfg.side,
-        index: i,
+        // a típuson belüli sorszám: így az egyik típus újragenerálása nem
+        // tolja el a másik típus feladatainak váltakozó beállításait
+        index: job.k,
+        // determinisztikus egyedi azonosító (a kivágás-maszkokhoz)
+        uid: `${job.id}-${job.k}-${variant}`,
       }),
       id: job.id,
     });

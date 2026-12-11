@@ -108,30 +108,38 @@ for (const level of [1, 2, 3]) {
   }
 }
 
-/* ── sudoku: a megoldás érvényes, a feladvány része, egy megoldás van ── */
+/* ── sudoku (mikro 4×4, mini 6×6, normál 9×9): érvényes megoldás ── */
+const SUDOKUS = [
+  { id: 'sudoku-4', n: 4, side: 460, bw: 2, bh: 2 },
+  { id: 'sudoku', n: 6, side: 540, bw: 3, bh: 2 },
+  { id: 'sudoku-9', n: 9, side: 576, bw: 3, bh: 3 },
+];
+for (const cfgS of SUDOKUS) {
 for (const level of [1, 2, 3]) {
-  for (let seed = 1; seed <= 20; seed++) {
-    const n = level === 1 ? 4 : 6;
-    const SIDE = n === 4 ? 480 : 540;
+  for (let seed = 1; seed <= 12; seed++) {
+    const n = cfgS.n;
+    const SIDE = cfgS.side;
     const gx = (1000 - SIDE) / 2, gy = (640 - SIDE) / 2;
-    const built = task('sudoku').build(new Rng(`sud|${seed}|${level}`), level);
+    const built = task(cfgS.id).build(new Rng(`sud|${seed}|${level}`), level);
     const sol = gridFrom(built.body(true), SIDE, gx, gy, n);
     const puz = gridFrom(built.body(false), SIDE, gx, gy, n);
-    const bw = n === 4 ? 2 : 3, bh = 2;
+    const bw = cfgS.bw, bh = cfgS.bh;
+    const tag = `${cfgS.id} L${level}/${seed}`;
     const okSet = (arr) => new Set(arr.map(Number)).size === n && arr.every((v) => Number(v) >= 1 && Number(v) <= n);
-    for (let r = 0; r < n; r++) if (!okSet(sol[r])) fail(`sudoku L${level}/${seed}: rossz sor ${r}`);
-    for (let c = 0; c < n; c++) if (!okSet(sol.map((row) => row[c]))) fail(`sudoku L${level}/${seed}: rossz oszlop ${c}`);
+    for (let r = 0; r < n; r++) if (!okSet(sol[r])) fail(`${tag}: rossz sor ${r}`);
+    for (let c = 0; c < n; c++) if (!okSet(sol.map((row) => row[c]))) fail(`${tag}: rossz oszlop ${c}`);
     for (let br = 0; br < n / bh; br++) for (let bc = 0; bc < n / bw; bc++) {
       const box = [];
       for (let i = 0; i < bh; i++) for (let j = 0; j < bw; j++) box.push(sol[br * bh + i][bc * bw + j]);
-      if (!okSet(box)) fail(`sudoku L${level}/${seed}: rossz doboz`);
+      if (!okSet(box)) fail(`${tag}: rossz doboz`);
     }
     let clues = 0;
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-      if (puz[r][c]) { clues++; if (puz[r][c] !== sol[r][c]) fail(`sudoku L${level}/${seed}: eltérő nyom`); }
+      if (puz[r][c]) { clues++; if (puz[r][c] !== sol[r][c]) fail(`${tag}: eltérő nyom`); }
     }
-    if (clues > n * n - 4) fail(`sudoku L${level}/${seed}: túl sok nyom (${clues})`);
+    if (clues > n * n - 4) fail(`${tag}: túl sok nyom (${clues})`);
   }
+}
 }
 
 /* ── tükör: a jobb oldal a bal tükörképe ── */

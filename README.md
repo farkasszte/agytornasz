@@ -37,10 +37,14 @@ Nincs backend, nincs fiók, nincs analitika: minden a böngészőben készül.
 | `szokereso` | Szókereső | magyar szavak 8 irányban, témánként | 1 |
 | `jelkod` | Jelkód | szimbólumkulcs + kódolt üzenet (48 jelvariáns) | 1 |
 | `labirintus` | Labirintus | DFS-labirintus, megoldásútvonallal | 2 |
-| `trail` | Szám–betű vonal | 1 → A → 2 → B pontok (vagy A → 1 → B → 2 sorrend), jitterelt elrendezés | 1 |
+| `trail` | Szám–betű vonal | 1 → A → 2 → B pontok, jitterelt elrendezés | 1 |
+| `trail-letter` | Betű–szám vonal | ugyanaz a lap, de a megoldás A → 1 → B → 2 sorrendben | 1 |
 | `sorozat` | Számsorozatok | 8 szabálytípus (+, −, ×, váltakozó, lépcső, négyzet, Fibonacci) | 1 |
-| `tukor` | Tükörrajz | fél minta, tengelyre tükrözve | 1 |
-| `sudoku` | Minisudoku | 4×4 / 6×6, egyedi megoldás ellenőrzéssel | 1 |
+| `tukor` | Tükörrajz | négyzetrács fele, tengelyre tükrözve | 1 |
+| `tukor-kep` | Tükörkép | fél kép (Lucide ikon) kiegészítése tükörképként | 1 |
+| `sudoku-4` | Mikro sudoku | 4×4, egyedi megoldás ellenőrzéssel | 1 |
+| `sudoku` | Minisudoku | 6×6, egyedi megoldás ellenőrzéssel | 1 |
+| `sudoku-9` | Sudoku | 9×9, egyedi megoldás ellenőrzéssel | 2 |
 
 ## Színes mód
 
