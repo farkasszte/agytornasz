@@ -198,15 +198,5 @@ for (const level of [1, 2, 3]) {
   }
 }
 
-/* ── szín-szó: a tinta színe mindig más, mint a szó ── */
-for (let seed = 1; seed <= 10; seed++) {
-  const built = task('stroop').build(new Rng(`stroop|${seed}|2`), 2);
-  for (const m of built.body(false).matchAll(/color:(#[0-9a-f]+)">([A-ZÁÉÍÓÖŐÚÜŰ]+)</g)) {
-    const word = m[2];
-    const map = { '#c0392b': 'PIROS', '#1f4fbf': 'KÉK', '#1b7a45': 'ZÖLD', '#c08a12': 'SÁRGA', '#6e3c9e': 'LILA', '#c4520f': 'NARANCS' };
-    if (map[m[1]] === word) fail(`stroop ${seed}: azonos szó és tinta (${word})`);
-  }
-}
-
 console.log(errors ? `\n${errors} hiba.` : '\nMinden belső ellenőrzés rendben.');
 process.exit(errors ? 1 : 0);

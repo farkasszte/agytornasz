@@ -439,14 +439,6 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .codemsg__cell i{ display:block; width:4.4mm; height:4mm; border-bottom:.5pt solid #b6bdb6 }
 .codemsg__space{ width:3mm }
 
-.stroop{ width:100%; display:grid; gap:1.5mm 3mm; align-content:center; justify-content:center }
-.stroop__blank{ width:14mm }
-.stroop__ans{ width:14mm; justify-content:center }
-.stroop__cell{ display:flex; flex-direction:column; align-items:center; gap:.6mm }
-.stroop__word{ font-size:10pt; font-weight:600; letter-spacing:.06em; line-height:1.1 }
-.stroop__blank{ display:block; width:16mm; border-bottom:.5pt solid #b6bdb6; height:3.4mm }
-.stroop__ans{ font-size:6.6pt; color:#59625f; height:3.4mm; display:flex; align-items:flex-end }
-
 /* ── kutatás ──────────────────────────────────────────────── */
 .science{ padding:84px 0 80px; border-bottom:1px solid var(--line) }
 .findings{

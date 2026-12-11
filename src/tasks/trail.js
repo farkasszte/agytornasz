@@ -284,10 +284,11 @@ export default {
     const decoyCount = [8, 10, 12][level - 1];
     const pad = 70;
 
-    // kétféle sorrend: 1 → A → 2 → B (alap) vagy A → 1 → B → 2 (nehezebb)
+    // A körök címkéje a helyükhöz kötött (1, A, 2, B, …) — a sorrendváltás
+    // nem rendezi át a lapot, csak a megoldásvonal járja be más sorrendben.
     const letterFirst = opts.order === 'letter';
     const tag = (i) => {
-      const isNum = letterFirst ? i % 2 === 1 : i % 2 === 0;
+      const isNum = i % 2 === 0;
       const k = Math.floor(i / 2);
       return {
         label: isNum ? String(k + 1) : LETTERS[k],
@@ -331,7 +332,20 @@ export default {
     const body = (answers) => {
       let s = '';
       if (answers) {
-        s += `<path d="${smoothPath(route.pts.length ? route.pts : nodes)}" fill="none" stroke="${opts.color ? '#c2402a' : '#8a9290'}" stroke-width="2.8" stroke-linecap="round" opacity=".85"/>`;
+        // A → 1 → B → 2 sorrendnél ugyanazokon a körökön megy át a vonal,
+        // csak más sorrendben: a szám mindig a párja után következik.
+        const pts = letterFirst
+          ? nodes.map((n, i) => ({ n, rank: i % 2 === 0 ? i + 1 : i - 1 }))
+                 .sort((a, b) => a.rank - b.rank)
+                 .map((x) => x.n)
+          : (route.pts.length ? route.pts : nodes);
+        const d = smoothPath(pts);
+        // A1B2-nél a vonal keresztezheti a csapdákat: fehér alávetés, hogy
+        // átlátszódjon, melyik kör tartozik a lánchoz és melyik nem.
+        if (letterFirst) {
+          s += `<path d="${d}" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>`;
+        }
+        s += `<path d="${d}" fill="none" stroke="${opts.color ? '#c2402a' : '#8a9290'}" stroke-width="2.8" stroke-linecap="round" opacity=".85"/>`;
       }
       const r = 30;
       const numCol = opts.color ? '#1f4fbf' : '#14181a';
@@ -360,7 +374,7 @@ export default {
     return {
       title: 'Szám–betű vonal',
       instruction: letterFirst
-        ? 'Kösd össze a pontokat sorban: A → 1 → B → 2 → C → 3, egészen a végéig. Az üres, szaggatott körök csapdák: a vonal nem mehet át rajtuk, ki kell kerülni őket. A vonal nem keresztezi önmagát, és nem kell felemelni a ceruzát.'
+        ? 'Kösd össze a pontokat sorban: A → 1 → B → 2 → C → 3, egészen a végéig. Az üres, szaggatott körök nem állomások — nem kell összekötni őket. A ceruzát nem kell felemelni; ebben a változatban a vonal keresztezheti önmagát.'
         : 'Kösd össze a pontokat sorban: 1 → A → 2 → B → 3 → C, egészen a végéig. Az üres, szaggatott körök csapdák: a vonal nem mehet át rajtuk, ki kell kerülni őket. A vonal nem keresztezi önmagát, és nem kell felemelni a ceruzát.',
       weight: 1,
       body,

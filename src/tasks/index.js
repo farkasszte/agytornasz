@@ -6,7 +6,6 @@ import trail from './trail.js';
 import sorozat from './sorozat.js';
 import tukor from './tukor.js';
 import sudoku from './sudoku.js';
-import stroop from './stroop.js';
 
 export const TASK_LIST = [
   szamkereso,
@@ -17,7 +16,6 @@ export const TASK_LIST = [
   sorozat,
   tukor,
   sudoku,
-  stroop,
 ];
 
 export const TASKS = Object.fromEntries(TASK_LIST.map((t) => [t.id, t]));
@@ -39,6 +37,4 @@ export const ICONS = {
     '<path d="M11 3v18" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M8 8h8v8H8z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 12H3M21 12h-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   sudoku:
     '<path d="M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="1.6"/><rect x="5.5" y="5.5" width="4" height="4" fill="currentColor"/><rect x="13.5" y="13.5" width="4" height="4" fill="currentColor"/>',
-  stroop:
-    '<circle cx="9" cy="10" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="15" cy="14" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 5l0 3M5 16h3" stroke="currentColor" stroke-width="1.4"/>',
 };
