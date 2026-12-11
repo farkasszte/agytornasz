@@ -1,18 +1,19 @@
 # agytornász — feladatlap-műhely
 
-Nyomtatható, generált agytornász-feladatlapok böngészőben. Kilenc feladattípus,
-A4-es nyomtatás (és PDF a nyomtatási párbeszédből), megoldókulcs, kérhető.
+Nyomtatható, generált agytornász-feladatlapok böngészőben. Tizenkét
+feladattípus, A4-es nyomtatás (és PDF a nyomtatási párbeszédből), megoldókulcs,
+kérhető. Típusonként 0–10 darab keverhető egy lapra.
 
 Az oldal szándékosan nem állítja, hogy fejleszti a figyelmet vagy az iskolai
-teljesítményt: a Brain Gym és a „brain training” irodalmában ilyen hatást nem
-sikerült igazolni. A feladatlap jó szünet, jó játék és jó gyakorlás — ennyi.
+teljesítményt: ez nem program, hanem feladatlap, és a „brain training”
+irodalmában ilyen átvitelt nem sikerült igazolni. A lap jó szünet, jó játék és
+jó gyakorlás — ennyi.
 A részletes indoklás és a források az oldal „Mit mond a kutatás” szakaszában
 vannak, a lényeg itt is:
 
 | Állítás | Amit a vizsgálatok mutatnak | Forrás |
 |---|---|---|
-| A Brain Gym mozgásai fejlesztik a tanulást | 5 lektorált vizsgálat, mind „súlyos módszertani hibákkal”; a hivatkozott írások 64%-a a szervezet saját, lektorálás nélküli lapjában jelent meg | Hyatt 2007; Spaulding, Mostert & Beam 2010 |
-| A gyakorlatok tudományos alapja az agyfélteke-integráció | A Brain Gym International maga írja: „empirikus tapasztalat, nem neurológiai kutatás”; a bizonyíték anekdota | Wellcome Trust 2014 |
+| A feladatlap fejleszti a figyelmet | Ez nem program, hanem papír és ceruza; a gyakorolt feladatot fejleszti, azon túl nincs átvitel | Owen és mtsai 2010; Simons és mtsai 2016 |
 | A számítógépes agytorna fejleszti az elmét | 11 430 fő, 6 hét: minden gyakorolt feladatban javulás, a nem gyakoroltakban semmi átvitel | Owen és mtsai 2010 (Nature) |
 | A „brain training” ipar bizonyítékai erősek | 132 hivatkozott cikk: kevés bizonyíték távoli átvitelre, egyik sem felelt meg minden minőségi elvárásnak | Simons és mtsai 2016 |
 | A munkamemória-tréning átjár a tanulásba | Rövid távú, feladatspecifikus javulás; intelligencia- és tanulási átvitel nincs | Melby-Lervåg, Redick & Hulme 2016; Cortese és mtsai 2015 |
@@ -42,6 +43,8 @@ Nincs backend, nincs fiók, nincs analitika: minden a böngészőben készül.
 | `sorozat` | Számsorozatok | 8 szabálytípus (+, −, ×, váltakozó, lépcső, négyzet, Fibonacci) | 1 |
 | `tukor` | Tükörrajz | négyzetrács fele, tengelyre tükrözve | 1 |
 | `tukor-kep` | Tükörkép | fél kép (Lucide ikon) kiegészítése tükörképként | 1 |
+| `ketkez` | Kétkezes vonal | két tükrözött vonal, egyszerre végighúzva (spirál, cikk-cakk, hullám, hurkok, ívek, sokszögek, nyolcas) | 1 |
+| `ketkez-par` | Kétkezes vonal | ugyanaz, de a két oldalon két különböző (hasonló hosszú) vonal | 1 |
 | `sudoku-4` | Mikro sudoku | 4×4, egyedi megoldás ellenőrzéssel | 1 |
 | `sudoku` | Minisudoku | 6×6, egyedi megoldás ellenőrzéssel | 1 |
 | `sudoku-9` | Sudoku | 9×9, egyedi megoldás ellenőrzéssel | 2 |

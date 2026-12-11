@@ -6,6 +6,7 @@ import trail from './trail.js';
 import sorozat from './sorozat.js';
 import tukor from './tukor.js';
 import { sudokuMikro, sudokuMini, sudokuNormal } from './sudoku.js';
+import { ketkezMirror, ketkezDifferent } from './ketkez.js';
 
 /* A szám–betű vonal két külön típus (a sorrend nem beállítás, hanem a
    feladat természete), és a tükörrajz is kettévált: négyzetek tükrözése
@@ -59,6 +60,8 @@ export const TASK_LIST = [
   sorozat,
   tukorGrid,
   tukorKep,
+  ketkezMirror,
+  ketkezDifferent,
   sudokuMikro,
   sudokuMini,
   sudokuNormal,
@@ -85,6 +88,10 @@ export const ICONS = {
     '<path d="M11 3v18" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M8 8h8v8H8z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 12H3M21 12h-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   'tukor-kep':
     '<path d="M12 2v20" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M10 20v-7l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 9.5L7 4 4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+  ketkez:
+    '<path d="M9 4c-2 3-2 6 0 9s2 6 0 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M15 4c2 3 2 6 0 9s-2 6 0 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="4" r="1.8" fill="currentColor"/><circle cx="15" cy="4" r="1.8" fill="currentColor"/>',
+  'ketkez-par':
+    '<path d="M4 5c2 2 3 5 1.5 8S4 19 4 19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M13 6l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4" cy="5" r="1.8" fill="currentColor"/><circle cx="13" cy="6" r="1.8" fill="currentColor"/>',
   'sudoku-4':
     '<path d="M5 5h14v14H5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.6"/><rect x="6.5" y="6.5" width="4" height="4" fill="currentColor"/>',
   sudoku:

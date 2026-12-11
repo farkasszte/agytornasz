@@ -224,6 +224,38 @@ for (const level of [1, 2, 3]) {
   }
 }
 
+/* ── kétkezes vonal: két görbe, tükörkép vagy különböző ── */
+{
+  const pts = (d) => [...d.matchAll(/([-\d.]+) ([-\d.]+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
+  for (const id of ['ketkez', 'ketkez-par']) {
+    for (const level of [1, 2, 3]) {
+      for (let seed = 1; seed <= 8; seed++) {
+        const built = task(id).build(new Rng(`kk|${seed}|${level}`), level);
+        const html = built.body(true);
+        const paths = [...html.matchAll(/<path d="([^"]+)"/g)].map((m) => pts(m[1]));
+        if (paths.length !== 2) { fail(`${id} L${level}/${seed}: két vonal kell (${paths.length})`); continue; }
+        const [a, b] = paths;
+        if (a.length < 5 || b.length < 5) fail(`${id} L${level}/${seed}: túl kevés pont`);
+        // a két vonal ne lógjon ki a lapról
+        for (const p of [...a, ...b]) {
+          if (p.x < 40 || p.x > 960 || p.y < 40 || p.y > 600) fail(`${id} L${level}/${seed}: kilóg (${Math.round(p.x)},${Math.round(p.y)})`);
+        }
+        const mirror = (arr) => arr.map((p) => ({ x: 1000 - p.x, y: p.y }));
+        const dist = (p, arr) => Math.min(...arr.map((q) => Math.hypot(q.x - p.x, q.y - p.y)));
+        const mirrored = mirror(a);
+        const err = Math.max(...mirrored.map((p) => dist(p, b)));
+        if (id === 'ketkez') {
+          if (err > 1.5) fail(`${id} L${level}/${seed}: a jobb oldal nem tükörkép (${err.toFixed(1)} px)`);
+        } else if (err < 3) {
+          fail(`${id} L${level}/${seed}: a két vonal túl hasonló`);
+        }
+        const dots = (html.match(/<circle/g) || []).length;
+        if (dots !== 4) fail(`${id} L${level}/${seed}: 4 végpont kell (${dots})`);
+      }
+    }
+  }
+}
+
 /* ── tükörrajz B: kész ikonokból készülő fél kép ── */
 for (const ic of ICONS) {
   if (!ic.body || ic.body.length < 12) fail(`tükör ikon ${ic.id}: üres ábra`);
