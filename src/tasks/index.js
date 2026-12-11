@@ -7,6 +7,15 @@ import sorozat from './sorozat.js';
 import tukor from './tukor.js';
 import { sudokuMikro, sudokuMini, sudokuNormal } from './sudoku.js';
 import { ketkezMirror, ketkezDifferent } from './ketkez.js';
+import szamolj from './szamolj.js';
+import kakukk from './kakukk.js';
+import arnyek from './arnyek.js';
+import forgatas from './forgatas.js';
+import utvonal from './utvonal.js';
+import kodolt from './kodolt.js';
+import nonogram from './nonogram.js';
+import merleg from './merleg.js';
+import kereszt from './kereszt.js';
 
 /* A szám–betű vonal két külön típus (a sorrend nem beállítás, hanem a
    feladat természete), és a tükörrajz is kettévált: négyzetek tükrözése
@@ -39,6 +48,17 @@ const tukorGrid = {
   build: (rng, level, opts = {}) => tukor.build(rng, level, { mirror: 'grid', ...opts }),
 };
 
+const tukorDiag = {
+  ...tukor,
+  id: 'tukor-atlo',
+  name: 'Átlós tükörrajz',
+  hint: 'átlóra tükrözés',
+  build: (rng, level, opts = {}) => {
+    const t = tukor.build(rng, level, { mirror: 'grid', axis: 'diag', ...opts });
+    return { ...t, title: 'Átlós tükörrajz' };
+  },
+};
+
 const tukorKep = {
   ...tukor,
   id: 'tukor-kep',
@@ -56,6 +76,7 @@ export const CATEGORIES = [
   { id: 'logika', name: 'Szám & Logika' },
   { id: 'ter', name: 'Tér & Tükör' },
   { id: 'mozgas', name: 'Kétkezes' },
+  { id: 'eszleles', name: 'Észlelés' },
 ];
 
 export const TASK_LIST = [
@@ -68,11 +89,21 @@ export const TASK_LIST = [
   { ...sorozat, cat: 'logika', weight: 1 },
   { ...tukorGrid, cat: 'ter', weight: 1 },
   { ...tukorKep, cat: 'ter', weight: 1 },
+  { ...tukorDiag, cat: 'ter', weight: 1 },
   { ...ketkezMirror, cat: 'mozgas', weight: 1 },
   { ...ketkezDifferent, cat: 'mozgas', weight: 1 },
   { ...sudokuMikro, cat: 'logika', weight: 1 },
   { ...sudokuMini, cat: 'logika', weight: 1 },
   { ...sudokuNormal, cat: 'logika', weight: 2 },
+  { ...szamolj, cat: 'eszleles', weight: 1 },
+  { ...kakukk, cat: 'eszleles', weight: 1 },
+  { ...arnyek, cat: 'eszleles', weight: 1 },
+  { ...forgatas, cat: 'eszleles', weight: 1 },
+  { ...utvonal, cat: 'ter', weight: 1 },
+  { ...kodolt, cat: 'kereso', weight: 1 },
+  { ...nonogram, cat: 'logika', weight: 1 },
+  { ...merleg, cat: 'logika', weight: 1 },
+  { ...kereszt, cat: 'logika', weight: 1 },
 ];
 
 export const TASKS = Object.fromEntries(TASK_LIST.map((t) => [t.id, t]));
@@ -104,6 +135,26 @@ export const ICONS = {
     '<path d="M5 5h14v14H5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.6"/><rect x="6.5" y="6.5" width="4" height="4" fill="currentColor"/>',
   sudoku:
     '<path d="M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="1.6"/><rect x="5.5" y="5.5" width="4" height="4" fill="currentColor"/><rect x="13.5" y="13.5" width="4" height="4" fill="currentColor"/>',
+  szamolj:
+    '<path d="M4 5h16v10H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8.5" r="1.4" fill="currentColor"/><circle cx="13" cy="11" r="1.4" fill="currentColor"/><circle cx="16.5" cy="7.5" r="1.4" fill="currentColor"/><path d="M8 18h2M14 18h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  kakukk:
+    '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/>',
+  arnyek:
+    '<path d="M4 18v-6a4 4 0 0 1 8 0v6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 18v-6a4 4 0 0 1 8 0v6" fill="currentColor"/>',
+  forgatas:
+    '<path d="M12 4v5M12 4l-3 3M12 4l3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/><rect x="6" y="12" width="12" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  utvonal:
+    '<path d="M3 12h5v5h5v-5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="3" cy="12" r="2" fill="currentColor"/><circle cx="21" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  kodolt:
+    '<rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 11h2M10.5 11h2M14.5 11h2M6.5 14h2M14.5 14h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  nonogram:
+    '<path d="M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="6" y="6" width="5" height="5" fill="currentColor"/><rect x="13" y="13" width="5" height="5" fill="currentColor"/><rect x="6" y="13" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+  merleg:
+    '<path d="M12 4v12M6 20h12M12 20v-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4 8h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4 8l-2 5h4z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M20 8l-2 5h4z" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+  kereszt:
+    '<path d="M9 3v18M3 12h18" stroke="currentColor" stroke-width="1.6"/><rect x="6" y="9" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="6" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+  'tukor-atlo':
+    '<path d="M3 21L21 3" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M4 4h7v7H4z" fill="currentColor"/><path d="M13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1.6"/>',
   'sudoku-9':
     '<path d="M3 3h18v18H3z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke="currentColor" stroke-width="1.2"/><rect x="4" y="4" width="4" height="4" fill="currentColor"/><rect x="10" y="16" width="4" height="4" fill="currentColor"/>',
 };

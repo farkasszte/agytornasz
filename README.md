@@ -1,6 +1,6 @@
 # agytornász — feladatlap-műhely
 
-Nyomtatható, generált agytornász-feladatlapok böngészőben. Tizennégy
+Nyomtatható, generált agytornász-feladatlapok böngészőben. Huszonnégy
 feladattípus, A4-es nyomtatás (és PDF a nyomtatási párbeszédből), megoldókulcs,
 kérhető. Típusonként 0–10 darab keverhető egy lapra.
 
@@ -49,6 +49,16 @@ anonim, süti nélküli Vercel Analytics méri, személyes adat nélkül.
 | `sudoku-4` | Mikro sudoku | 4×4, egyedi megoldás ellenőrzéssel | 1 |
 | `sudoku` | Minisudoku | 6×6, egyedi megoldás ellenőrzéssel | 1 |
 | `sudoku-9` | Sudoku | 9×9, egyedi megoldás ellenőrzéssel | 2 |
+| `szamolj` | Számláld meg | zsúfolt mező többféle ikonnal, a darabszámokat kell beírni | 1 |
+| `kakukk` | Kakukktojás | soronként egy jelvény kilóg (forgatás, pontszám, rovátka) | 1 |
+| `arnyek` | Árnyékpárosítás | körvonalas ábrák és tömör árnyékok összekötése | 1 |
+| `forgatas` | Forgatás-rács | az ábra celláról cellára fordul, a hiányzókat kell rajzolni | 1 |
+| `utvonal` | Útvonal-építés | hiányzó útdarabok a darabbankból (betűjel beírása) | 1 |
+| `kodolt` | Kódolt üzenet | betűk számokkal, eltolásos kulccsal | 1 |
+| `nonogram` | Nonogram | 5×5–7×7 kép-logika, egyedi megoldással | 1 |
+| `merleg` | Mérleg | láncolt helyettesítés képekkel, egy ismeretlen | 1 |
+| `kereszt` | Számkereszt | keresztező számsorok összegekkel, egyedi megoldással | 1 |
+| `tukor-atlo` | Átlós tükörrajz | tükrözés a főátlóra (a cella (r,c) párja a (c,r)) | 1 |
 
 ## Színes mód
 

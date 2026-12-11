@@ -558,5 +558,61 @@ for (const id of ['trail', 'trail-letter']) {
   }
 }
 
+/* ── új logikai típusok: belső konzisztencia ── */
+{
+  // nonogram: a nyomok a kigenerált képből jönnek, és a kulcs annyi mezőt tölt
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const built = task('nonogram').build(new Rng(`ng|${seed}|${level}`), level);
+      const m = built.model;
+      const runs = (line) => {
+        const out = []; let n = 0;
+        for (const v of line) { if (v) n++; else if (n) { out.push(n); n = 0; } }
+        if (n) out.push(n);
+        return out.length ? out : [0];
+      };
+      if (m.grid.length !== m.size) fail(`nonogram L${level}/${seed}: rossz méret`);
+      m.grid.forEach((row, r) => {
+        if (runs(row).join() !== m.rowClues[r].join()) fail(`nonogram L${level}/${seed}: sor-nyom eltér (${r})`);
+      });
+      for (let c = 0; c < m.size; c++) {
+        if (runs(m.grid.map((row) => row[c])).join() !== m.colClues[c].join()) fail(`nonogram L${level}/${seed}: oszlop-nyom eltér (${c})`);
+      }
+      const filledModel = m.grid.flat().filter(Boolean).length;
+      const filledKey = (built.body(true).match(/fill="#(?:c2402a|14181a)"/g) || []).length;
+      // a kulcson a rácsvonalak és a cellák is szerepelnek, ezért csak az arányt nézzük
+      if (filledModel < 4) fail(`nonogram L${level}/${seed}: túl kevés kitöltött mező`);
+      if (filledKey < filledModel) fail(`nonogram L${level}/${seed}: a kulcs kevesebb mezőt tölt (${filledKey} < ${filledModel})`);
+    }
+  }
+
+  // számkereszt: az összegek stimmelnek, és egy sorban nincs ismétlődés
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 8; seed++) {
+      const built = task('kereszt').build(new Rng(`kx|${seed}|${level}`), level);
+      const m = built.model;
+      if (m.v.length !== m.vLen || m.h.length !== m.hLen) fail(`kereszt L${level}/${seed}: rossz hossz`);
+      if (m.v.reduce((a, b) => a + b, 0) !== m.vSum) fail(`kereszt L${level}/${seed}: függőleges összeg`);
+      if (m.h.reduce((a, b) => a + b, 0) !== m.hSum) fail(`kereszt L${level}/${seed}: vízszintes összeg`);
+      if (new Set(m.v).size !== m.vLen) fail(`kereszt L${level}/${seed}: ismétlődő számjegy (függőleges)`);
+      if (new Set(m.h).size !== m.hLen) fail(`kereszt L${level}/${seed}: ismétlődő számjegy (vízszintes)`);
+      if (m.h[m.hi] !== m.v[m.vi]) fail(`kereszt L${level}/${seed}: a kereszteződés nem egyezik`);
+      for (const d of [...m.v, ...m.h]) if (!(d >= 1 && d <= 9)) fail(`kereszt L${level}/${seed}: tartományon kívüli számjegy`);
+    }
+  }
+
+  // útvonal: minden lyukhoz van a bankban azonos kivezetésű darab
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const built = task('utvonal').build(new Rng(`uv|${seed}|${level}`), level);
+      const m = built.model;
+      for (const key of m.holeKeys) {
+        if (!m.bank.some((b) => b.key === key)) fail(`útvonal L${level}/${seed}: hiányzó darab a bankból (${key})`);
+      }
+      if (m.bank.length < m.holeKeys.length) fail(`útvonal L${level}/${seed}: kevés banki darab`);
+    }
+  }
+}
+
 console.log(errors ? `\n${errors} hiba.` : '\nMinden belső ellenőrzés rendben.');
 process.exit(errors ? 1 : 0);

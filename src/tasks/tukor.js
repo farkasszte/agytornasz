@@ -6,6 +6,54 @@ const W = 1000, H = 640, SIDE = 540;
 /* Rács a fél ábrákhoz: 24 × 16 mező, 36 px — a tengely középen. */
 const COLS = 24, ROWS = 16, CELL = 36;
 
+/* Átlós tükörrajz: a minta a főátló egyik felén van, a másikat a gyerek
+   tölti ki — a cella (r,c) tükörképe a (c,r). */
+function diagTask(rng, level, opts = {}) {
+  const n = [4, 5, 6][level - 1];
+  const cell = SIDE / n;
+  const gx = (W - SIDE) / 2;
+  const gy = (H - SIDE) / 2;
+  const density = [0.34, 0.38, 0.42][level - 1];
+  const upperGiven = (opts.index ?? 0) % 2 === 0;
+
+  // a minta: csak a felső háromszög (c > r) értékeit sorsoljuk
+  const src = Array.from({ length: n }, (_, r) =>
+    Array.from({ length: n }, (_, c) => (c > r ? rng.chance(density) : false)));
+  const valAt = (r, c) => (c > r ? src[r][c] : c < r ? src[c][r] : src[r][c]);
+
+  const body = (answers) => {
+    let s = '';
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const val = valAt(r, c);
+        const given = r === c ? true : (upperGiven ? c > r : c < r);
+        const filled = given ? val : (answers && val);
+        s += rect(gx + c * cell, gy + r * cell, cell, cell, {
+          fill: r === c ? '#eef1ee' : (filled ? '#14181a' : '#ffffff'),
+          stroke: '#cfd5cd',
+          width: 1.1,
+          extra: given || r === c ? '' : ` data-cell="${r},${c}" data-v="${val ? 1 : 0}"`,
+        });
+      }
+    }
+    // átló
+    const axis = opts.color ? '#1f4fbf' : '#14181a';
+    s += `<line x1="${gx}" y1="${gy}" x2="${gx + SIDE}" y2="${gy + SIDE}" stroke="${axis}" stroke-width="2.6"/>`;
+    s += `<path d="M${gx + 40} ${gy - 24} L${gx + SIDE + 24} ${gy + SIDE - 40}" stroke="${axis}" stroke-width="1.4" stroke-dasharray="6 5"/>`;
+    s += `<text x="${gx + SIDE - 26}" y="${gy + 30}" font-size="18" fill="${axis}">⇅</text>`;
+    return svgWrap(W, H, s);
+  };
+
+  return {
+    title: 'Átlós tükörrajz',
+    instruction: upperGiven
+      ? 'A vonal fölötti minta tükörképe a vonal alatti rész. Színezd ki a vonal alatt azokat a négyzeteket, amelyek az átlóra tükrözve oda kerülnek!'
+      : 'A vonal alatti minta tükörképe a vonal fölötti rész. Színezd ki a vonal fölött azokat a négyzeteket, amelyek az átlóra tükrözve oda kerülnek!',
+    weight: 1,
+    body,
+  };
+}
+
 export default {
   id: 'tukor',
   name: 'Tükörrajz',
@@ -105,6 +153,9 @@ export default {
 
     /* ── A változat: négyzetek tükrözése ────────────────────────── */
     const n = [8, 10, 12][level - 1];
+    // átlós tükör: a főátlóra tükrözünk (a cella (r,c) párja a (c,r))
+    if (opts.axis === 'diag') return diagTask(rng, level, opts);
+
     const half = n / 2;
     const cell = SIDE / n;
     const gx = (W - SIDE) / 2;
