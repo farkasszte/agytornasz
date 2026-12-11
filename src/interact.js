@@ -91,7 +91,7 @@ export class Interactions {
       if (!cell) return;
       e.preventDefault();
       start = cell;
-      this._mark(cells, null);
+      this._mark(svg, cells, null);
     });
 
     svg.addEventListener('pointerup', (e) => {
@@ -104,17 +104,36 @@ export class Interactions {
     });
   }
 
-  _mark(cells, line) {
+  /* A kijelölés külső keret a cellacsoport körül — a cellákat nem tölti ki,
+     így a számok olvashatók maradnak. */
+  _mark(svg, cells, line) {
     for (const cell of cells) {
       cell.setAttribute('fill', 'transparent');
       cell.setAttribute('stroke', 'none');
     }
+    svg.querySelector('[data-mark-box]')?.remove();
     if (!line) return;
+
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
     for (const { cell } of line) {
-      cell.setAttribute('fill', line.ok ? '#d7f0dd' : '#f6d7d2');
-      cell.setAttribute('stroke', line.ok ? OK : BAD);
-      cell.setAttribute('stroke-width', '2');
+      const b = cell.getBBox();
+      x1 = Math.min(x1, b.x);
+      y1 = Math.min(y1, b.y);
+      x2 = Math.max(x2, b.x + b.width);
+      y2 = Math.max(y2, b.y + b.height);
     }
+    const box = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    box.setAttribute('x', (x1 - 1.5).toFixed(1));
+    box.setAttribute('y', (y1 - 1.5).toFixed(1));
+    box.setAttribute('width', (x2 - x1 + 3).toFixed(1));
+    box.setAttribute('height', (y2 - y1 + 3).toFixed(1));
+    box.setAttribute('rx', '3');
+    box.setAttribute('fill', 'none');
+    box.setAttribute('stroke', line.ok ? OK : BAD);
+    box.setAttribute('stroke-width', '3');
+    box.setAttribute('pointer-events', 'none');
+    box.setAttribute('data-mark-box', '1');
+    svg.appendChild(box);
   }
 
   _markLine(svg, cells, a, b, targets) {
@@ -133,7 +152,7 @@ export class Interactions {
     }
     const word = line.map((x) => x.ch).join('');
     line.ok = targets.includes(word);
-    this._mark(cells, line);
+    this._mark(svg, cells, line);
   }
 
   /* ── labirintus: húzás a járatban, falérzékenységgel ── */
