@@ -23,7 +23,7 @@ const CACHE_MAX = 240;
 function cachedUnit(task, job, cfg, side, key) {
   const hit = unitCache.get(key);
   if (hit) return hit;
-  const variant = Number(cfg.variants?.[job.id] ?? 0);
+  const variant = Number(job.v ?? cfg.variants?.[job.id] ?? 0);
   const rng = new Rng(`${cfg.seed}|${job.id}|${job.k}|${variant}|${cfg.level}`);
   const unit = task.build(rng, cfg.level, {
     color: cfg.color !== false,
@@ -46,16 +46,48 @@ export function clearUnitCache() {
 
 export function taskJobs(cfg) {
   const jobs = [];
-  const counts = cfg.counts || {};
-  for (const t of TASK_LIST) {
-    const n = Math.max(0, Math.min(MAX_PER_TYPE, Number(counts[t.id] ?? 0)));
-    for (let k = 0; k < n; k++) jobs.push({ id: t.id, k });
+  if (Array.isArray(cfg.items)) {
+    const perKind = {};
+    for (const item of cfg.items) {
+      if (!item || !TASKS[item.id]) continue;
+      const k = perKind[item.id] || 0;
+      if (k >= MAX_PER_TYPE) continue;
+      perKind[item.id] = k + 1;
+      jobs.push({ id: item.id, k, v: Math.max(0, Math.round(Number(item.v) || 0)) });
+      if (jobs.length >= MAX_TASKS) break;
+    }
+  } else {
+    const counts = cfg.counts || {};
+    for (const t of TASK_LIST) {
+      const n = Math.max(0, Math.min(MAX_PER_TYPE, Number(counts[t.id] ?? 0)));
+      const v = Math.max(0, Math.round(Number(cfg.variants?.[t.id] ?? 0)));
+      for (let k = 0; k < n; k++) jobs.push({ id: t.id, k, v });
+    }
   }
   if (!jobs.length) {
     const first = TASK_LIST[0];
-    if (first) jobs.push({ id: first.id, k: 0 });
+    if (first) jobs.push({ id: first.id, k: 0, v: 0 });
   }
   return jobs.slice(0, MAX_TASKS);
+}
+
+/* Sorrendtartó tördelés: a fél oldalas feladatok kettesével osztoznak egy lapon,
+   az egész oldalas (weight > 1) mindig külön oldalt kap — a felhasználó
+   sorrendje megmarad. */
+export function packPages(items, getWeight = (u) => u.weight) {
+  const pages = [];
+  let cur = [];
+  for (const item of items) {
+    if (getWeight(item) > 1) {
+      if (cur.length) { pages.push(cur); cur = []; }
+      pages.push([item]);
+    } else {
+      cur.push(item);
+      if (cur.length === 2) { pages.push(cur); cur = []; }
+    }
+  }
+  if (cur.length) pages.push(cur);
+  return pages;
 }
 
 export function buildSheet(cfg) {
@@ -64,7 +96,7 @@ export function buildSheet(cfg) {
   jobs.forEach((job, i) => {
     const task = TASKS[job.id];
     if (!task) return;
-    const variant = Number(cfg.variants?.[job.id] ?? 0);
+    const variant = Number(job.v ?? cfg.variants?.[job.id] ?? 0);
     // a generálást meghatározó beállítások: a szín és az oldal is számít,
     // mert a feladat a build során beégeti őket a saját HTML-jébe.
     // Az `answers` NEM: az csak a body(answers) híváskor számít.
@@ -73,15 +105,10 @@ export function buildSheet(cfg) {
       : job.id === 'jelkod' ? (cfg.customMsg || '')
       : '';
     const key = [cfg.seed, job.id, job.k, variant, cfg.level, cfg.color !== false ? 1 : 0, side, extra].join('|');
-    units.push({ ...cachedUnit(task, job, cfg, side, key), id: job.id });
+    units.push({ ...cachedUnit(task, job, cfg, side, key), id: job.id, jobIndex: i });
   });
 
-  // Nagy feladatok (labirintus) külön oldalra, a kicsik párban.
-  const bigs = units.filter((u) => u.weight > 1);
-  const smalls = units.filter((u) => u.weight <= 1);
-  const pages = [];
-  for (const b of bigs) pages.push([b]);
-  for (let i = 0; i < smalls.length; i += 2) pages.push(smalls.slice(i, i + 2));
+  const pages = packPages(units);
 
   let n = 1;
   for (const page of pages) for (const u of page) u.no = n++;
@@ -89,21 +116,33 @@ export function buildSheet(cfg) {
   return { pages };
 }
 
-function field(label, value) {
-  return `<span class="sheet-field"><b>${label}</b><i>${esc(value || '')}</i></span>`;
+function field(label, value, { key, editable, answer } = {}) {
+  if (editable && !answer) {
+    return `<span class="sheet-field"><b>${label}</b><input type="text" class="sheet-field__input" data-head="${key}" value="${esc(value || '')}" placeholder="…" aria-label="${label}" maxlength="48"></span>`;
+  }
+  return `<span class="sheet-field"><b>${label}</b><i data-head-out="${key}">${esc(value || '')}</i></span>`;
 }
 
-function pageHTML(page, { cfg, index, total, answer }) {
+function pageHTML(page, { cfg, index, total, answer, totalJobs }) {
   const tasks = page
     .map((u) => {
       const solo = page.length === 1 && u.weight === 1;
+      const tools = cfg.editable && !answer && Number.isInteger(u.jobIndex)
+        ? `<div class="task__tools" aria-label="Feladat műveletei">
+            <button type="button" class="task__tool" data-task-act="up" data-idx="${u.jobIndex}" ${u.jobIndex === 0 ? 'disabled' : ''} title="Feljebb" aria-label="Feljebb">↑</button>
+            <button type="button" class="task__tool" data-task-act="down" data-idx="${u.jobIndex}" ${u.jobIndex >= totalJobs - 1 ? 'disabled' : ''} title="Lejjebb" aria-label="Lejjebb">↓</button>
+            <button type="button" class="task__tool" data-task-act="regen" data-idx="${u.jobIndex}" title="Új változat" aria-label="Új változat">↻</button>
+            <button type="button" class="task__tool" data-task-act="del" data-idx="${u.jobIndex}" title="Eltávolítás" aria-label="Eltávolítás">×</button>
+          </div>`
+        : '';
       return `<section class="task${solo ? ' task--solo' : ''}" data-kind="${u.kind || u.id}">
         <div class="task__head">
           <span class="task__no">${u.no}.</span>
-          <div>
+          <div class="task__meta">
             <h2 class="task__title">${esc(u.title)}${u.tag ? `<span class="task__tag">${esc(u.tag)}</span>` : ''}</h2>
             <p class="task__instr">${esc(u.instruction)}</p>
           </div>
+          ${tools}
         </div>
         <div class="task__body">${u.body(answer)}</div>
       </section>`;
@@ -117,9 +156,9 @@ function pageHTML(page, { cfg, index, total, answer }) {
     <header class="sheet-head">
       <div class="sheet-brand">agytornász<small>${brand} · ${LEVELS[cfg.level]}</small></div>
       <div class="sheet-fields">
-        ${field('Név', cfg.head.name)}
-        ${field('Dátum', cfg.head.date)}
-        ${field('Csoport', cfg.head.group)}
+        ${field('Név', cfg.head.name, { key: 'name', editable: cfg.editable, answer })}
+        ${field('Dátum', cfg.head.date, { key: 'date', editable: cfg.editable, answer })}
+        ${field('Csoport', cfg.head.group, { key: 'group', editable: cfg.editable, answer })}
       </div>
     </header>
     <div class="sheet-body">${tasks}</div>
@@ -133,9 +172,10 @@ function pageHTML(page, { cfg, index, total, answer }) {
 
 export function sheetHTML(cfg) {
   const { pages } = buildSheet(cfg);
+  const totalJobs = pages.reduce((s, p) => s + p.length, 0);
   const out = [];
   pages.forEach((page, i) => {
-    out.push(pageHTML(page, { cfg, index: i + 1, total: pages.length * (cfg.answers ? 2 : 1), answer: false }));
+    out.push(pageHTML(page, { cfg, index: i + 1, total: pages.length * (cfg.answers ? 2 : 1), answer: false, totalJobs }));
   });
   if (cfg.answers) {
     pages.forEach((page, i) => {
@@ -145,6 +185,7 @@ export function sheetHTML(cfg) {
           index: pages.length + i + 1,
           total: pages.length * 2,
           answer: true,
+          totalJobs,
         })
       );
     });

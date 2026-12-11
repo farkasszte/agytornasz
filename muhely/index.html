@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feladatlap-műhely — Agytornász</title>
+<meta name="description" content="Állítsd össze a nyomtatható A4-es feladatlapot 14 feladattípusból, egyedi sorrenddel és megoldókulccsal.">
+<meta name="theme-color" content="#14181a">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2314181a'/%3E%3Cg stroke='%23ffe066' stroke-width='2.2'%3E%3Cpath d='M6 12h20M6 20h20M12 6v20M20 6v20'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="../src/fonts.css">
+<link rel="stylesheet" href="../src/style.css">
+</head>
+<body class="workspace">
+
+<div class="site site--app">
+
+  <header class="topbar topbar--app">
+    <a class="brand" href="../">
+      <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1" y="1" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M11 3v26M21 3v26M3 11h26M3 21h26" stroke="currentColor" stroke-width="1" opacity=".45"/>
+        <path d="M7 24 L13 15 L19 20 L25 8" fill="none" stroke="currentColor" stroke-width="2.4"/>
+      </svg>
+      <span class="brand__name">agytornász</span>
+      <span class="brand__sub">műhely</span>
+    </a>
+
+    <nav class="nav nav--app" aria-label="Háttér és jogi tudnivalók">
+      <a href="../">Bemutató</a>
+      <a href="../#kutatas">Kutatás</a>
+      <a href="../#gyik">GYIK</a>
+      <a href="../#impresszum">Impresszum</a>
+    </nav>
+
+    <button type="button" class="btn btn--primary btn--sm topbar__cta" id="topPrintBtn">Nyomtatás / PDF</button>
+  </header>
+
+  <div class="mobtabs" role="tablist" aria-label="Műhely nézet">
+    <button type="button" class="mobtab is-active" role="tab" aria-selected="true" data-mobview="catalog">Játékok</button>
+    <button type="button" class="mobtab" role="tab" aria-selected="false" data-mobview="order">Sorrend <span class="tab__badge" id="mobOrderBadge">0</span></button>
+    <button type="button" class="mobtab" role="tab" aria-selected="false" data-mobview="preview">Előnézet</button>
+  </div>
+
+  <main class="app" data-mobview="catalog">
+    <div class="app__grid">
+      <form class="panel panel--app" id="controls" autocomplete="off">
+        <div class="panel__top">
+          <div class="tabs" role="tablist" aria-label="Összeállító nézet">
+            <button type="button" class="tab is-active" role="tab" aria-selected="true" aria-controls="tabCatalog" data-tab="catalog">Játékok</button>
+            <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="tabOrder" data-tab="order">Lap sorrendje <span class="tab__badge" id="orderBadge">0</span></button>
+          </div>
+
+          <div id="catalogControls">
+            <div class="catbar" id="catBar" role="group" aria-label="Kategóriák"></div>
+            <div class="searchbox">
+              <label class="sr-only" for="typeSearch">Játék keresése</label>
+              <input id="typeSearch" class="input input--sm" type="search" placeholder="Játék keresése…">
+            </div>
+          </div>
+
+          <div id="orderControls" hidden>
+            <div class="order__bar">
+              <span class="field__hint" id="typeCount"></span>
+              <div class="order__bar-btns">
+                <button type="button" class="linkbtn" id="shuffleOrder">Keverés</button>
+                <button type="button" class="linkbtn" id="packOrder" title="A féloldalasokat párba rendezi, hogy ne maradjon üres fél oldal">Összepárosítás</button>
+                <button type="button" class="linkbtn" data-types="none">Nullázás</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel__scroll">
+          <div class="tabpane" id="tabCatalog" role="tabpanel">
+            <div class="types" id="typeList"></div>
+            <div class="field__tools">
+              <button type="button" class="linkbtn" data-types="random">Véletlen három</button>
+              <button type="button" class="linkbtn" data-types="all">Mind</button>
+              <button type="button" class="linkbtn" data-types="none">Nullázás</button>
+            </div>
+          </div>
+
+          <div class="tabpane" id="tabOrder" role="tabpanel" hidden>
+            <div class="orderlist" id="orderList"></div>
+            <div class="activeopts" id="activeOpts"></div>
+          </div>
+        </div>
+
+        <div class="panel__bottom">
+          <div class="panel__toggles">
+            <label class="check">
+              <input type="checkbox" id="answers" checked>
+              <span>Megoldókulcs a lap végére</span>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="colorOn" checked>
+              <span>Színes feladatok <em class="check__hint">szürkén is olvasható</em></span>
+            </label>
+          </div>
+
+          <div class="panel__actions">
+            <button type="button" class="btn btn--primary btn--block" id="printBtn">Nyomtatás / mentés PDF-be</button>
+            <div class="panel__minor">
+              <button type="button" class="btn btn--ghost btn--sm" id="copyLink">Link másolása</button>
+              <span class="panel__note" id="printHint">A fejléc mezői közvetlenül a lapon írhatók át.</span>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <section class="sheetbar" id="sheetBar" aria-label="Lap fő beállításai">
+        <div class="sheetbar__group">
+          <span class="sheetbar__label">Nehézség</span>
+          <div class="seg seg--compact" role="radiogroup" aria-label="Nehézség">
+            <label><input type="radio" name="level" value="1"><span>Könnyű<small>6–8 év</small></span></label>
+            <label><input type="radio" name="level" value="2"><span>Közepes<small>9–11 év</small></span></label>
+            <label><input type="radio" name="level" value="3"><span>Nehéz<small>12+</small></span></label>
+          </div>
+        </div>
+        <div class="sheetbar__group">
+          <label class="sheetbar__label" for="variant">Változat</label>
+          <div class="seedbox seedbox--compact">
+            <input id="variant" class="input input--mono input--sm" inputmode="numeric" value="1842" aria-label="Változat száma">
+            <button type="button" class="btn btn--ghost btn--sm btn--icon-sm" id="reroll" title="Új változat" aria-label="Új változat">↻</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="preview preview--app">
+        <div class="preview__bar">
+          <span class="preview__meta" id="pageInfo">—</span>
+          <div class="preview__buttons">
+            <div class="zoombar" role="group" aria-label="Nagyítás">
+              <button type="button" class="btn btn--ghost btn--tiny" id="zoomOut" title="Kisebb" disabled>−</button>
+              <span id="zoomLabel">100%</span>
+              <button type="button" class="btn btn--ghost btn--tiny" id="zoomIn" title="Nagyobb">+</button>
+              <button type="button" class="linkbtn" id="zoomFit" hidden>illesztés</button>
+            </div>
+            <button type="button" class="btn btn--ghost btn--sm" id="inkBtn" aria-pressed="false">Rajz mód</button>
+            <span class="inktools" id="inkTools" hidden>
+              <button type="button" class="btn btn--ghost btn--sm" id="inkUndo" disabled>Vissza</button>
+              <button type="button" class="btn btn--ghost btn--sm" id="inkClear" disabled>Törlés</button>
+            </span>
+            <button type="button" class="btn btn--ghost btn--sm" id="printBtn2">Nyomtatás</button>
+          </div>
+        </div>
+        <div class="page-stack" id="previewStage"></div>
+        <p class="preview__hint" id="inkHint" hidden>Rajzolj ujjal vagy tollal a lapra. A vonalak nem kerülnek a nyomtatott lapra.</p>
+        <p class="preview__foot">
+          A nyomtatás a lapokat 1:1 méretben, margó nélkül küldi a nyomtatónak.
+          Ha a nyomtató nem tud margó nélkül, válaszd a „méretezés: 100%” beállítást.
+        </p>
+      </div>
+    </div>
+  </main>
+
+</div>
+
+<div id="printRoot" aria-hidden="true"></div>
+
+<script type="module" src="../src/main.js"></script>
+</body>
+</html>

@@ -522,5 +522,41 @@ for (const id of ['trail', 'trail-letter']) {
   if (missing.length) fail(`jelkód saját üzenet: hiányzó betűk a kulcsból (${missing.join('')})`);
 }
 
+/* ── sorrendtartó lapösszeállítás és példányonkénti változat ── */
+{
+  const s1 = buildSheet({
+    items: [
+      { id: 'szamkereso', v: 0 },
+      { id: 'labirintus', v: 0 },
+      { id: 'szamkereso', v: 0 },
+      { id: 'sorozat', v: 0 },
+    ],
+    level: 2,
+    seed: 99,
+    head: {},
+  });
+  const order = s1.pages.map((p) => p.map((u) => u.id));
+  if (JSON.stringify(order) !== '[["szamkereso"],["labirintus"],["szamkereso","sorozat"]]') {
+    fail(`sorrendtartó tördelés hibás: ${JSON.stringify(order)}`);
+  }
+  const s2 = buildSheet({
+    items: [
+      { id: 'szamkereso', v: 0 },
+      { id: 'labirintus', v: 0 },
+      { id: 'szamkereso', v: 1 },
+      { id: 'sorozat', v: 0 },
+    ],
+    level: 2,
+    seed: 99,
+    head: {},
+  });
+  if (s1.pages[0][0].body(false) !== s2.pages[0][0].body(false)) {
+    fail('példány-újragenerálás: az első számkereső is megváltozott');
+  }
+  if (s1.pages[2][0].body(false) === s2.pages[2][0].body(false)) {
+    fail('példány-újragenerálás: a második számkereső nem változott');
+  }
+}
+
 console.log(errors ? `\n${errors} hiba.` : '\nMinden belső ellenőrzés rendben.');
 process.exit(errors ? 1 : 0);

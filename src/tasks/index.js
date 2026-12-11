@@ -50,21 +50,29 @@ const tukorKep = {
   },
 };
 
+export const CATEGORIES = [
+  { id: 'all', name: 'Mind' },
+  { id: 'kereso', name: 'Keresők & Kód' },
+  { id: 'logika', name: 'Szám & Logika' },
+  { id: 'ter', name: 'Tér & Tükör' },
+  { id: 'mozgas', name: 'Kétkezes' },
+];
+
 export const TASK_LIST = [
-  szamkereso,
-  szokereso,
-  jelkod,
-  labirintus,
-  trailNum,
-  trailLetter,
-  sorozat,
-  tukorGrid,
-  tukorKep,
-  ketkezMirror,
-  ketkezDifferent,
-  sudokuMikro,
-  sudokuMini,
-  sudokuNormal,
+  { ...szamkereso, cat: 'kereso', weight: 1 },
+  { ...szokereso, cat: 'kereso', weight: 1 },
+  { ...jelkod, cat: 'kereso', weight: 1 },
+  { ...labirintus, cat: 'ter', weight: 2 },
+  { ...trailNum, cat: 'ter', weight: 1 },
+  { ...trailLetter, cat: 'ter', weight: 1 },
+  { ...sorozat, cat: 'logika', weight: 1 },
+  { ...tukorGrid, cat: 'ter', weight: 1 },
+  { ...tukorKep, cat: 'ter', weight: 1 },
+  { ...ketkezMirror, cat: 'mozgas', weight: 1 },
+  { ...ketkezDifferent, cat: 'mozgas', weight: 1 },
+  { ...sudokuMikro, cat: 'logika', weight: 1 },
+  { ...sudokuMini, cat: 'logika', weight: 1 },
+  { ...sudokuNormal, cat: 'logika', weight: 2 },
 ];
 
 export const TASKS = Object.fromEntries(TASK_LIST.map((t) => [t.id, t]));

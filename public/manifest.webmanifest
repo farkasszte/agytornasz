@@ -2,15 +2,15 @@
   "name": "Agytornász — feladatlap-műhely",
   "short_name": "Agytornász",
   "description": "Nyomtatható, generált agytornász-feladatlapok A4-ben, offline is.",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/muhely/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f4f5f1",
   "theme_color": "#14181a",
   "lang": "hu",
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

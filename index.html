@@ -4,13 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agytornász — nyomtatható feladatlapok, őszinte felirattal</title>
-<meta name="description" content="Generált, nyomtatható agytornász-feladatlapok 14 feladattípusból, A4-ben, PDF-be is. A gyakorlatok jó szünetet adnak; fejlesztő hatást nem ígérünk, mert arra nincs bizonyíték.">
+<meta name="description" content="Generált, nyomtatható agytornász-feladatlapok 14 feladattípusból, A4-ben, PDF-be is. A feladatok kellemes kikapcsolódást nyújtanak; fejlesztő hatást nem ígérünk, mert arra nincs bizonyíték.">
 <meta property="og:title" content="Agytornász — nyomtatható feladatlapok">
 <meta property="og:description" content="Tizennégy generált feladattípus, A4-es nyomtatás, megoldókulcs. Játék, nem terápia.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#14181a">
-<link rel="manifest" href="./manifest.webmanifest">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2314181a'/%3E%3Cg stroke='%23ffe066' stroke-width='2.2'%3E%3Cpath d='M6 12h20M6 20h20M12 6v20M20 6v20'/%3E%3C/g%3E%3C/svg%3E">
+<script>
+if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
+  location.replace('./muhely/' + location.search + location.hash);
+}
+</script>
 <link rel="stylesheet" href="./src/fonts.css">
 <link rel="stylesheet" href="./src/style.css">
 </head>
@@ -30,13 +35,13 @@
     </a>
 
     <nav class="nav" aria-label="Fő navigáció">
-      <a href="#generator">Feladatlapok</a>
       <a href="#kutatas">Mit mond a kutatás</a>
+      <a href="#mire">Mire jó</a>
       <a href="#gyik">Gyakori kérdések</a>
       <a href="#forrasok">Források</a>
     </nav>
 
-    <a class="btn btn--primary btn--sm topbar__cta" href="#generator">Lapot generálok</a>
+    <a class="btn btn--primary btn--sm topbar__cta" href="./muhely/">Műhely megnyitása</a>
   </header>
 
   <main id="top">
@@ -47,24 +52,30 @@
         <div class="hero__copy">
           <p class="kicker"><span class="hl">Nyomtatható feladatlapok</span> — gyereknek, felnőttnek, szünetre</p>
 
-          <h1>Agytornász.<br><span class="dim">Nem agyfejlesztés.</span></h1>
+          <h1>Agytornász.<br><span class="dim">Tíz perc papírral, ceruzával.</span></h1>
 
           <p class="lede">
-            Tizennégy feladattípusból generálunk nyomtatható A4-es lapot: számkeresőt, labirintust,
-            szókeresőt, sudokut és társait. Beállítod, kattintasz, nyomtatsz.
-            A lapok jó szünetet és jó játékot adnak — fejlesztő hatást viszont nem ígérünk,
-            mert ilyet a kutatások nem találtak.
+            Tizennégy feladattípusból állítunk össze neked nyomtatható A4-es lapot: számkeresőt,
+            labirintust, szókeresőt, sudokut, tükörrajzot és kétkezes vonalakat. Beállítod a sorrendet,
+            kattintasz, nyomtatsz — tíz perc kikapcsolódásra vagy közös játékra.
           </p>
 
           <div class="hero__actions">
-            <a class="btn btn--primary" href="#generator">Feladatlapot kérek</a>
+            <a class="btn btn--primary" href="./muhely/">Feladatlapot állítok össze</a>
             <a class="btn btn--ghost" href="#kutatas">Miért nem ígérünk fejlesztést?</a>
           </div>
+
+          <p class="hero__presets">
+            <span>Gyors indítás:</span>
+            <a href="./muhely/?p=szunet">10 perces szünet</a> ·
+            <a href="./muhely/?p=rajz">Tükör és kétkezes</a> ·
+            <a href="./muhely/?p=logika">Logikai csomag</a>
+          </p>
 
           <dl class="facts">
             <div><dt>14</dt><dd>feladattípus, mind generált</dd></div>
             <div><dt>A4</dt><dd>nyomtatásra méretezve</dd></div>
-            <div><dt>∞</dt><dd>változat, mindig más sorrend</dd></div>
+            <div><dt>∞</dt><dd>változat, szabad sorrendben</dd></div>
             <div><dt>0</dt><dd>regisztráció, reklám, süti</dd></div>
           </dl>
         </div>
@@ -73,107 +84,7 @@
           <div class="sheet-frame">
             <div class="page-stage" id="heroStage"></div>
           </div>
-          <p class="caption"><span class="dot"></span> Élő minta — ugyanaz a generátor, ami a lapodat csinálja.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ───────────────────────── generator ───────────────────────── -->
-    <section class="gen" id="generator">
-      <header class="sec-head">
-        <p class="sec-kicker">Feladatlap-összeállító</p>
-        <h2>Állítsd össze a lapot</h2>
-        <p class="sec-lede">
-          A bal oldalon választasz, a jobb oldalon azonnal látod, mi kerül a nyomtatóba.
-          Minden feladat saját helyére kerül, a végére pedig kérhetsz megoldókulcsot.
-        </p>
-      </header>
-
-      <div class="gen__grid">
-        <form class="panel" id="controls" autocomplete="off">
-          <fieldset class="field">
-            <legend class="field__label">Feladattípusok <span class="field__hint" id="typeCount"></span></legend>
-            <div class="types" id="typeList"></div>
-            <div class="field__tools">
-              <button type="button" class="linkbtn" data-types="all">Mind</button>
-              <button type="button" class="linkbtn" data-types="random">Véletlen három</button>
-              <button type="button" class="linkbtn" data-types="none">Nullázás</button>
-            </div>
-          </fieldset>
-
-          <fieldset class="field">
-            <legend class="field__label">Nehézség</legend>
-            <div class="seg" role="radiogroup" aria-label="Nehézség">
-              <label><input type="radio" name="level" value="1"><span>Könnyű<small>6–8 év</small></span></label>
-              <label><input type="radio" name="level" value="2"><span>Közepes<small>9–11 év</small></span></label>
-              <label><input type="radio" name="level" value="3"><span>Nehéz<small>12+</small></span></label>
-            </div>
-          </fieldset>
-
-          <div class="field-row">
-            <div class="field">
-              <label class="field__label" for="variant">Változat</label>
-              <div class="seedbox">
-                <input id="variant" class="input input--mono" inputmode="numeric" value="1842" aria-label="Változat száma">
-                <button type="button" class="btn btn--ghost btn--icon" id="reroll" title="Új változat">↻</button>
-              </div>
-            </div>
-          </div>
-
-          <fieldset class="field">
-            <legend class="field__label">Fejléc a lapra <span class="field__hint">elhagyható</span></legend>
-            <div class="field-row field-row--3">
-              <label class="sr-only" for="fName">Név</label>
-              <input id="fName" class="input" placeholder="Név">
-              <label class="sr-only" for="fDate">Dátum</label>
-              <input id="fDate" class="input" placeholder="Dátum">
-              <label class="sr-only" for="fGroup">Csoport</label>
-              <input id="fGroup" class="input" placeholder="Csoport">
-            </div>
-          </fieldset>
-
-          <label class="check">
-            <input type="checkbox" id="answers" checked>
-            <span>Megoldókulcs a lap végére</span>
-          </label>
-          <label class="check">
-            <input type="checkbox" id="colorOn" checked>
-            <span>Színes feladatok <em class="check__hint">szürkén is olvasható</em></span>
-          </label>
-
-          <div class="panel__actions">
-            <button type="button" class="btn btn--primary btn--block" id="printBtn">Nyomtatás / mentés PDF-be</button>
-            <div class="panel__minor">
-              <button type="button" class="btn btn--ghost btn--sm" id="copyLink">Link másolása</button>
-              <span class="panel__note" id="printHint">A nyomtatási ablakban válaszd a „Mentés PDF-be” célt. A4, margó nélkül.</span>
-            </div>
-          </div>
-        </form>
-
-        <div class="preview">
-          <div class="preview__bar">
-            <span class="preview__meta" id="pageInfo">—</span>
-            <div class="preview__buttons">
-              <div class="zoombar" role="group" aria-label="Nagyítás">
-                <button type="button" class="btn btn--ghost btn--tiny" id="zoomOut" title="Kisebb">−</button>
-                <span id="zoomLabel">100%</span>
-                <button type="button" class="btn btn--ghost btn--tiny" id="zoomIn" title="Nagyobb">+</button>
-                <button type="button" class="linkbtn" id="zoomFit">illesztés</button>
-              </div>
-              <button type="button" class="btn btn--ghost btn--sm" id="inkBtn" aria-pressed="false">Rajz mód</button>
-              <span class="inktools" id="inkTools" hidden>
-                <button type="button" class="btn btn--ghost btn--sm" id="inkUndo" disabled>Vissza</button>
-                <button type="button" class="btn btn--ghost btn--sm" id="inkClear" disabled>Törlés</button>
-              </span>
-              <button type="button" class="btn btn--ghost btn--sm" id="printBtn2">Nyomtatás</button>
-            </div>
-          </div>
-          <div class="page-stack" id="previewStage"></div>
-          <p class="preview__hint" id="inkHint" hidden>Rajzolj ujjal vagy tollal a lapra. A vonalak nem kerülnek a nyomtatott lapra.</p>
-          <p class="preview__foot">
-            A nyomtatás a lapokat 1:1 méretben, margó nélkül küldi a nyomtatónak.
-            Ha a nyomtató nem tud margó nélkül, válaszd a „méretezés: 100%” beállítást.
-          </p>
+          <p class="caption"><span class="dot"></span> Élő minta — ugyanaz a generátor, ami a műhelyben a lapodat csinálja.</p>
         </div>
       </div>
     </section>
@@ -261,7 +172,7 @@
               a testmozgás nagy hatással van az órai odafigyelésre (bizonytalan becsléssel),
               kicsivel a fluid intelligenciára, az általános figyelemre viszont nem talált
               egyértelmű hasznot. A tanulság: mozogni érdemes — de nem azért, mert egy
-              feladatlap „bekapcsolja az agyat”. A szünetet a szünet adja, nem a papír.
+              feladatlap „bekapcsolja az agyat”. Maga a pihenés és a mozgás teszi a dolgát, nem a papír.
             </p>
             <p class="src">Forrás: Vasilopoulos és mtsai, <em>Educational Psychology Review</em>, 2023.</p>
           </div>
@@ -272,9 +183,9 @@
         <div class="ledger__col ledger__col--yes">
           <h3>Amit állítunk</h3>
           <ul>
-            <li>A feladatok jó szünetet adnak, és önmagukban élvezetesek.</li>
+            <li>A feladatok kellemes kikapcsolódást nyújtanak, és önmagukban is élvezetesek.</li>
             <li>Aki egy feladattípust gyakorol, abban a feladattípusban javul — ez a közeli átvitel, és valós.</li>
-            <li>A lap használható iskolai szünetre, otthoni közös játékra, foglalkozás kiegészítőjeként.</li>
+            <li>A lap használható tanórák közötti szünetben, otthoni közös játékra, foglalkozás kiegészítőjeként.</li>
           </ul>
         </div>
         <div class="ledger__col ledger__col--no">
@@ -301,8 +212,8 @@
       </header>
       <div class="uses__grid">
         <article class="use">
-          <h3>Szünet, ami tényleg szünet</h3>
-          <p>Öt-tíz perc, ceruza, papír, kifelé a képernyőből. A kutatás szerint a szünet és a mozgás önmagában is használ — ehhez nem kell agyfélteke-elmélet.</p>
+          <h3>Kikapcsolódás képernyő nélkül</h3>
+          <p>Öt-tíz perc papírral és ceruzával, távol a képernyőtől. A kutatás szerint a pihenés és a mozgás önmagában is használ — ehhez nem kell agyfélteke-elmélet.</p>
         </article>
         <article class="use">
           <h3>Közös játék, nem teszt</h3>
@@ -317,6 +228,9 @@
           <p>Foglalkozás, terápia, iskolai fejlesztés mellé. Ha valaki azt mondja, hogy ezek a lapok kiváltják a szakértőt, az nem mi vagyunk.</p>
         </article>
       </div>
+      <div class="uses__cta">
+        <a class="btn btn--primary" href="./muhely/">Irány a feladatlap-műhely →</a>
+      </div>
     </section>
 
     <!-- ───────────────────────── gyik ───────────────────────── -->
@@ -329,7 +243,7 @@
       <div class="faq__list">
         <details>
           <summary>Akkor ez most hasznos vagy felesleges?</summary>
-          <p>Egyik sem. A feladatlap jó időtöltés, jó szünet és jó közös program. Fejlesztő hatást nem tulajdonítunk neki, mert ilyet a vizsgálatok nem igazoltak. Attól még lehet jó.</p>
+          <p>Egyik sem. A feladatlap kellemes időtöltés és jó közös program. Fejlesztő hatást nem tulajdonítunk neki, mert ilyet a vizsgálatok nem igazoltak. Attól még lehet jó.</p>
         </details>
         <details>
           <summary>Fejlődik tőle a figyelem?</summary>
@@ -341,7 +255,7 @@
         </details>
         <details>
           <summary>Használhatom iskolában?</summary>
-          <p>Igen — szünetként, bemelegítésként, differenciált feladatként. Ne nevezd fejlesztésnek a szülők előtt, és ne írd a tanulási eredmények közé. Egy szünet attól még szünet, hogy nem mérünk rá semmit.</p>
+          <p>Igen — szünetben, bemelegítésként vagy differenciált feladatként. Ne nevezd fejlesztésnek a szülők előtt, és ne írd a tanulási eredmények közé. Egy pihenőnek nem kell mérhetőnek lennie ahhoz, hogy hasznos legyen.</p>
         </details>
         <details>
           <summary>Miért nincs „szakértők által ajánlott” felirat az oldalon?</summary>
@@ -349,15 +263,15 @@
         </details>
         <details>
           <summary>Hogyan lesz ebből PDF?</summary>
-          <p>A nyomtatás gombra kattintva a böngésző nyomtatási ablaka nyílik meg. Célként válaszd a „Mentés PDF-be” lehetőséget, méretnek az A4-et, margónak a „nincs” vagy a minimum. A feladatok vektorosak maradnak, tehát nagyításnál sem lesznek szemcsések.</p>
+          <p>A <a href="./muhely/">műhelyben</a> a nyomtatás gombra kattintva a böngésző nyomtatási ablaka nyílik meg. Célként válaszd a „Mentés PDF-be” lehetőséget, méretnek az A4-et, margónak a „nincs” vagy a minimum. A feladatok vektorosak maradnak, tehát nagyításnál sem lesznek szemcsések.</p>
         </details>
         <details>
           <summary>Használhatom táblagépen, nyomtatás nélkül?</summary>
-          <p>Igen. A „Rajz mód” bekapcsolásával ujjal vagy tollal dolgozhatsz a lapon, a nagyítással pedig közelebb hozhatod a feladatot. A vonalak nem kerülnek a nyomtatott lapra. A vonalas feladatokat kézzel kell megoldani (azt nem tudja megítélni), a többit viszont ellenőrzi: a sorozat, a sudoku, a szám- és szókereső, a tükörrajz, valamint a labirintus zöld vagy piros jelzést ad, ha végigértél.</p>
+          <p>Igen. A <a href="./muhely/">műhelyben</a> a „Rajz mód” bekapcsolásával ujjal vagy tollal dolgozhatsz a lapon, a nagyítással pedig közelebb hozhatod a feladatot. A vonalak nem kerülnek a nyomtatott lapra. A vonalas feladatokat kézzel kell megoldani (azt nem tudja megítélni), a többit viszont ellenőrzi: a sorozat, a sudoku, a szám- és szókereső, a tükörrajz, valamint a labirintus zöld vagy piros jelzést ad, ha végigértél.</p>
         </details>
         <details>
           <summary>Mennyi idő egy lap kitöltése?</summary>
-          <p>Egy feladat 5–15 perc, kortól és típustól függően. Egy négyfeladatos lap nyugodt tempóban 25–40 perc — pont egy kellemes szünet.</p>
+          <p>Egy feladat 5–15 perc, kortól és típustól függően. Egy négyfeladatos lap nyugodt tempóban 25–40 perc — pont egy kényelmes délutáni vagy tanórai elfoglaltság.</p>
         </details>
         <details>
           <summary>Gyűjtötök adatot a feladatokról?</summary>
@@ -460,7 +374,7 @@
   <footer class="footer">
     <div class="footer__grid">
       <p class="footer__brand">agytornász — feladatlap-műhely<br><span>Betűtípusok: Zilla Slab, IBM Plex Sans — SIL Open Font License</span></p>
-      <p class="footer__links"><a href="#impresszum">Impresszum</a> · <a href="#adatkezeles">Adatkezelés</a> · <a href="#forrasok">Források</a></p>
+      <p class="footer__links"><a href="./muhely/">Műhely</a> · <a href="#impresszum">Impresszum</a> · <a href="#adatkezeles">Adatkezelés</a> · <a href="#forrasok">Források</a></p>
       <div class="footer__notes">
         <p class="footer__note">
           Ez az oldal független: nem áll kapcsolatban egyetlen agytorna-termékkel vagy annak
@@ -475,8 +389,6 @@
   </footer>
 </div>
 
-<div id="printRoot" aria-hidden="true"></div>
-
-<script type="module" src="./src/main.js"></script>
+<script type="module" src="./src/landing.js"></script>
 </body>
 </html>
