@@ -13,12 +13,13 @@ const DEFAULT = {
   seed: 1842,
   answers: true,
   color: true,
+  order: 'num',
   head: { name: '', date: '', group: '' },
 };
 
 /* ── állapot ─────────────────────────────────────────────── */
 function encodeState(s) {
-  return encodeURIComponent(JSON.stringify({ t: s.types, l: s.level, c: s.count, s: s.seed, a: s.answers ? 1 : 0, k: s.color ? 1 : 0, h: s.head }));
+  return encodeURIComponent(JSON.stringify({ t: s.types, l: s.level, c: s.count, s: s.seed, a: s.answers ? 1 : 0, k: s.color ? 1 : 0, o: s.order === 'letter' ? 'letter' : 'num', h: s.head }));
 }
 
 function decodeState() {
@@ -35,6 +36,7 @@ function decodeState() {
       seed: Number.isFinite(o.s) ? o.s : 1842,
       answers: o.a !== 0,
       color: o.k !== 0,
+      order: o.o === 'letter' ? 'letter' : 'num',
       head: { name: o.h?.name || '', date: o.h?.date || '', group: o.h?.group || '' },
     };
   } catch {
@@ -46,14 +48,26 @@ const state = decodeState() || structuredClone(DEFAULT);
 
 /* ── típuslista ──────────────────────────────────────────── */
 function renderTypes() {
-  $('typeList').innerHTML = TASK_LIST.map(
-    (t) => `<label class="type">
+  const cards = TASK_LIST.map((t) => {
+    const card = `<label class="type">
       <input type="checkbox" name="tasktype" value="${t.id}" ${state.types.includes(t.id) ? 'checked' : ''}>
       <span class="type__box" aria-hidden="true"></span>
       <svg class="type__icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[t.id] || ''}</svg>
       <span><span class="type__name">${t.name}</span><span class="type__hint">${t.hint}</span></span>
-    </label>`
-  ).join('');
+    </label>`;
+    if (t.id !== 'trail') return card;
+    // a szám–betű vonal sorrendje a kártya alatt választható
+    return card + `<div class="typeopt">
+      <label class="typeopt__label" for="trailOrder">Szám–betű vonal sorrendje</label>
+      <select id="trailOrder" class="typeopt__select" name="trailOrder">
+        <option value="num">1 → A → 2 → B</option>
+        <option value="letter">A → 1 → B → 2 (nehezebb)</option>
+      </select>
+    </div>`;
+  });
+  $('typeList').innerHTML = cards.join('');
+  const sel = $('trailOrder');
+  if (sel) sel.value = state.order === 'letter' ? 'letter' : 'num';
   updateTypeCount();
 }
 
@@ -73,6 +87,7 @@ function syncForm() {
   $('fName').value = state.head.name;
   $('fDate').value = state.head.date;
   $('fGroup').value = state.head.group;
+  if ($('trailOrder')) $('trailOrder').value = state.order === 'letter' ? 'letter' : 'num';
   updateTypeCount();
 }
 
@@ -85,6 +100,7 @@ function readForm() {
   state.seed = Number.isFinite(seed) ? Math.min(999999, Math.max(1, seed)) : 1842;
   state.answers = $('answers').checked;
   state.color = $('colorOn').checked;
+  state.order = $('trailOrder')?.value === 'letter' ? 'letter' : 'num';
   state.head = { name: $('fName').value.trim(), date: $('fDate').value.trim(), group: $('fGroup').value.trim() };
 }
 

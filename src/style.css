@@ -285,13 +285,16 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="sorozat"] canvas.ink-task,
 .preview.ink-on .task[data-kind="szamkereso"] canvas.ink-task,
 .preview.ink-on .task[data-kind="szokereso"] canvas.ink-task,
-.preview.ink-on .task[data-kind="labirintus"] canvas.ink-task{ pointer-events:none }
+.preview.ink-on .task[data-kind="labirintus"] canvas.ink-task,
+.preview.ink-on .task[data-kind="sudoku"] canvas.ink-task{ pointer-events:none }
 .preview.ink-on .task[data-kind="tukor"] rect[data-cell]{ cursor:pointer }
 .preview.ink-on .task[data-kind="sorozat"] .seq__blank{ cursor:pointer }
 .preview.ink-on .task[data-kind="szamkereso"] rect[data-cell]{ cursor:crosshair }
 /* az átlátszó cellarács is kapjon mutatót (a fill:transparent nem mindig festett) */
 .task[data-kind="szamkereso"] rect[data-cell],
-.task[data-kind="szokereso"] rect[data-cell]{ pointer-events:all }
+.task[data-kind="szokereso"] rect[data-cell],
+.task[data-kind="sudoku"] rect[data-cell]{ pointer-events:all }
+.preview.ink-on .task[data-kind="sudoku"] rect[data-cell]{ cursor:pointer }
 .preview.ink-on .task[data-kind="szokereso"] rect[data-cell]{ cursor:crosshair }
 .preview.ink-on .task[data-kind="labirintus"] .task__body > svg{ cursor:crosshair; touch-action:none }
 .seq__input{ width:100%; border:0; background:#eef4ff; font:inherit; text-align:center; color:#1f4fbf; outline:1px solid #1f4fbf; border-radius:1px }
@@ -376,8 +379,55 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .seq__val{ font-variant-numeric:tabular-nums }
 .seq__sep{ color:#8c948f; margin-right:1.6mm }
 .seq__blank{
-  display:inline-block; width:11mm; height:4.6mm; border-bottom:.7pt solid #6f7873; margin:0 .6mm;
-  vertical-align:-.6mm;
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:11mm; height:5.4mm; padding:0 1.2mm; margin:0 .6mm;
+  border-bottom:.7pt dashed #9aa29e; border-radius:1mm 1mm 0 0;
+  vertical-align:-1.2mm; color:#1f4fbf; font-variant-numeric:tabular-nums;
+  transition:background .12s ease, border-color .12s ease;
+}
+.seq__blank.is-ok{ background:#ddf2e4; border-bottom-color:#157a43; color:#0f5c33 }
+.seq__blank.is-bad{ background:#fbe2dd; border-bottom-color:#bd3a2b; color:#a12c20 }
+
+/* kompakt számbeíró (sorozat, minisudoku) */
+.numfield{
+  position:fixed; z-index:70; width:190px; padding:10px 12px 12px;
+  background:#fff; color:#14181a; border:1px solid #cfd5cd; border-radius:10px;
+  box-shadow:0 12px 34px rgba(20,24,26,.2); font-family:var(--text);
+}
+.numfield__title{ font-size:11px; color:#59625f; margin-bottom:7px; letter-spacing:.01em }
+.numfield__row{ display:flex; align-items:center; gap:8px }
+.numfield__btn{
+  width:44px; height:44px; flex:0 0 44px; border-radius:9px; border:1px solid #cfd5cd;
+  background:#f5f8f4; color:#14181a; font-size:22px; line-height:1; cursor:pointer;
+  user-select:none; touch-action:manipulation;
+}
+.numfield__btn:active{ background:#e4eae2 }
+.numfield__btn:disabled{ opacity:.35; cursor:default }
+.numfield__val{
+  flex:1; text-align:center; font-size:26px; font-weight:600; padding:6px 0;
+  font-variant-numeric:tabular-nums; cursor:ns-resize; user-select:none; touch-action:none;
+  border-radius:8px; background:#f7f9f6;
+}
+.numfield__hint{ font-size:10px; color:#8c948f; margin:8px 0 9px; text-align:center; line-height:1.25 }
+.numfield__foot{ display:flex; justify-content:flex-end }
+.numfield__ok{
+  border:0; background:#157a43; color:#fff; border-radius:8px; padding:8px 16px;
+  font:inherit; font-size:13px; font-weight:500; cursor:pointer;
+}
+
+/* típuskártya alatti opció (szám–betű vonal sorrendje) */
+.typeopt{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding:8px 10px 10px 38px; margin-top:-4px;
+}
+.typeopt__label{ font-size:12px; color:#59625f }
+.typeopt__select{
+  font:inherit; font-size:12px; padding:5px 8px; border-radius:7px;
+  border:1px solid #cfd5cd; background:#fff; color:#14181a;
+}
+
+@media print{
+  .numfield{ display:none !important }
 }
 
 .code-wrap{ display:flex; flex-direction:column; gap:2.5mm }

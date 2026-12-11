@@ -13,7 +13,7 @@ export function buildSheet(cfg) {
     const task = TASKS[id];
     if (!task) continue;
     const rng = new Rng(`${cfg.seed}|${i}|${id}|${cfg.level}`);
-    units.push({ ...task.build(rng, cfg.level, { color: cfg.color !== false, palette: PALETTE }), id });
+    units.push({ ...task.build(rng, cfg.level, { color: cfg.color !== false, palette: PALETTE, order: cfg.order }), id });
   }
 
   // Nagy feladatok (labirintus) külön oldalra, a kicsik párban.

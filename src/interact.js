@@ -2,6 +2,8 @@
    szabálya szerint lehet dolgozni. Csak akkor aktív, ha a „Rajz mód" be van
    kapcsolva — így a nyomtatás és a megoldókulcs változatlan marad. */
 
+import { openNumberPad } from './numpad.js';
+
 const OK = '#157a43';
 const BAD = '#bd3a2b';
 const INK = '#1f4fbf';
@@ -19,6 +21,7 @@ export class Interactions {
       else if (kind === 'sorozat') this._sorozat(task);
       else if (kind === 'szamkereso' || kind === 'szokereso') this._szamkereso(task);
       else if (kind === 'labirintus') this._labirintus(task);
+      else if (kind === 'sudoku') this._sudoku(task);
     });
   }
 
@@ -39,37 +42,95 @@ export class Interactions {
     });
   }
 
-  /* ── számsorozat: a hiányzó helyre kattintva számot lehet írni ── */
+  /* ── számsorozat: a hiányzó helyre koppintva kompakt számbeíró nyílik ── */
   _sorozat(task) {
     task.querySelectorAll('.seq__blank').forEach((span) => {
       span.addEventListener('click', () => {
-        if (!this.active || span.dataset.open === '1') return;
-        span.dataset.open = '1';
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.inputMode = 'numeric';
-        input.className = 'seq__input';
-        input.value = span.dataset.answer || '';
-        span.textContent = '';
-        span.appendChild(input);
-        input.focus();
-        input.select?.();
-        const commit = () => {
-          if (span.dataset.open !== '1') return;
-          span.dataset.open = '0';
-          const v = input.value.trim();
-          span.dataset.answer = v;
-          span.textContent = v;
-          const ok = v !== '' && Number(v) === Number(span.dataset.v);
-          span.classList.toggle('is-ok', ok);
-          span.classList.toggle('is-bad', v !== '' && !ok);
-        };
-        input.addEventListener('blur', commit);
-        input.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+        if (!this.active) return;
+        // kezdőérték: a korábbi beírás, különben a sor utolsó látható száma
+        // (sosem a megoldás, mert az elárulná a választ)
+        let start = Number(span.dataset.answer);
+        if (!Number.isFinite(start) || span.dataset.answer === '') {
+          const row = span.closest('.seq__row');
+          const shown = row ? [...row.querySelectorAll('.seq__val')] : [];
+          start = Number(shown[shown.length - 1]?.textContent) || 0;
+        }
+        openNumberPad(span, {
+          min: 0,
+          max: 999,
+          value: start,
+          title: 'Hiányzó szám',
+          onCommit: (v) => {
+            span.dataset.answer = String(v);
+            span.textContent = String(v);
+            const ok = Number(v) === Number(span.dataset.v);
+            span.classList.toggle('is-ok', ok);
+            span.classList.toggle('is-bad', !ok);
+          },
         });
       });
     });
+  }
+
+  /* ── minisudoku: cellára koppintva a számbeíró 1…n között léptet ── */
+  _sudoku(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const gx = Number(svg.dataset.gx), gy = Number(svg.dataset.gy);
+    const cs = Number(svg.dataset.cs), n = Number(svg.dataset.n);
+    if (!cs) return;
+
+    const cells = [...svg.querySelectorAll('rect[data-cell]')];
+    let selected = null;
+
+    const select = (el) => {
+      for (const c of cells) {
+        c.setAttribute('stroke', 'none');
+        c.setAttribute('stroke-width', '0');
+      }
+      selected = el;
+      if (!el) return;
+      el.setAttribute('stroke', '#1f4fbf');
+      el.setAttribute('stroke-width', '3');
+    };
+
+    const writeCell = (r, c, v, cellEl) => {
+      let t = svg.querySelector(`text[data-user="1"][data-cell="${r},${c}"]`);
+      if (!t) {
+        t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        t.setAttribute('x', (gx + c * cs + cs / 2).toFixed(1));
+        t.setAttribute('y', (gy + r * cs + cs / 2 + 1).toFixed(1));
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('dominant-baseline', 'central');
+        t.setAttribute('font-size', String(cs * 0.52));
+        t.setAttribute('font-weight', '500');
+        t.setAttribute('pointer-events', 'none');
+        t.setAttribute('data-user', '1');
+        t.setAttribute('data-cell', `${r},${c}`);
+        svg.appendChild(t);
+      }
+      t.textContent = String(v);
+      const ok = Number(v) === Number(cellEl.dataset.v);
+      t.setAttribute('style', `fill:${ok ? '#157a43' : '#bd3a2b'}`);
+    };
+
+    for (const el of cells) {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', () => {
+        if (!this.active) return;
+        select(el);
+        if (el.dataset.given === '1') return;
+        const [r, c] = el.dataset.cell.split(',').map(Number);
+        const existing = svg.querySelector(`text[data-user="1"][data-cell="${r},${c}"]`);
+        openNumberPad(el, {
+          min: 1,
+          max: n,
+          value: existing ? Number(existing.textContent) : 1,
+          title: `${r + 1}. sor, ${c + 1}. oszlop`,
+          onCommit: (v) => writeCell(r, c, v, el),
+        });
+      });
+    }
   }
 
   /* ── számkereső: húzás a rácson, a kijelölt számot ellenőrzi ── */

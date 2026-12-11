@@ -284,10 +284,13 @@ export default {
     const decoyCount = [8, 10, 12][level - 1];
     const pad = 70;
 
+    // kétféle sorrend: 1 → A → 2 → B (alap) vagy A → 1 → B → 2 (nehezebb)
+    const letterFirst = opts.order === 'letter';
     const tag = (i) => {
-      const isNum = i % 2 === 0;
+      const isNum = letterFirst ? i % 2 === 1 : i % 2 === 0;
+      const k = Math.floor(i / 2);
       return {
-        label: isNum ? String(Math.floor(i / 2) + 1) : LETTERS[Math.floor(i / 2)],
+        label: isNum ? String(k + 1) : LETTERS[k],
         filled: !isNum,
       };
     };
@@ -356,8 +359,9 @@ export default {
 
     return {
       title: 'Szám–betű vonal',
-      instruction:
-        'Kösd össze a pontokat sorban: 1 → A → 2 → B → 3 → C, egészen a végéig. Az üres, szaggatott körök csapdák: a vonal nem mehet át rajtuk, ki kell kerülni őket. A vonal nem keresztezi önmagát, és nem kell felemelni a ceruzát.',
+      instruction: letterFirst
+        ? 'Kösd össze a pontokat sorban: A → 1 → B → 2 → C → 3, egészen a végéig. Az üres, szaggatott körök csapdák: a vonal nem mehet át rajtuk, ki kell kerülni őket. A vonal nem keresztezi önmagát, és nem kell felemelni a ceruzát.'
+        : 'Kösd össze a pontokat sorban: 1 → A → 2 → B → 3 → C, egészen a végéig. Az üres, szaggatott körök csapdák: a vonal nem mehet át rajtuk, ki kell kerülni őket. A vonal nem keresztezi önmagát, és nem kell felemelni a ceruzát.',
       weight: 1,
       body,
     };

@@ -112,7 +112,18 @@ export default {
         if (w2) s += line(gx + i * cell, gy, gx + i * cell, gy + SIDE, '#14181a', w2);
       }
       s += rect(gx, gy, SIDE, SIDE, { stroke: '#14181a', width: 3.2 });
-      return svgWrap(1000, 640, s);
+
+      // kattintható cellák a rajz módhoz (a nyomtatást nem érinti)
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          s += rect(gx + c * cell + 0.6, gy + r * cell + 0.6, cell - 1.2, cell - 1.2, {
+            fill: 'transparent',
+            extra: ` data-cell="${r},${c}" data-v="${solution[r][c]}"${puzzle[r][c] ? ' data-given="1"' : ''}`,
+          });
+        }
+      }
+
+      return svgWrap(1000, 640, s, ` data-gx="${gx}" data-gy="${gy}" data-cs="${cell}" data-n="${n}"`);
     };
 
     return {
