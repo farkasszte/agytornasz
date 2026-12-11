@@ -320,8 +320,6 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 /* a húzással vezérelt feladatokon a húzás ne görgessen (mobil/tablet) */
 .preview.ink-on .task[data-kind="szamkereso"] .task__body > svg,
 .preview.ink-on .task[data-kind="szokereso"] .task__body > svg{ cursor:crosshair; touch-action:none }
-.task[data-kind="szamkereso"] .task__body > svg,
-.task[data-kind="szokereso"] .task__body > svg{ touch-action:none }
 .seq__blank.is-ok{ background:#d7f0dd; color:#157a43 }
 .seq__blank.is-bad{ background:#f6d7d2; color:#bd3a2b }
 .page-stack{ overscroll-behavior:contain }
@@ -423,10 +421,9 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .numfield__btn:disabled{ opacity:.35; cursor:default }
 .numfield__clear{
   width:100%; margin-top:6px; padding:5px 0; border:0; border-radius:6px;
-  background:rgba(255,255,255,.08); color:#c3cac6; font:inherit; font-size:12px;
-  cursor:pointer;
+  background:#eef1ee; color:#3b4344; font:inherit; font-size:12px; cursor:pointer;
 }
-.numfield__clear:hover{ background:rgba(255,255,255,.16); color:#f4f5f1 }
+.numfield__clear:hover{ background:#dfe4df; color:#14181a }
 .numfield__val{
   flex:1; min-width:56px; text-align:center; font-size:26px; font-weight:600; padding:6px 0;
   font-variant-numeric:tabular-nums; cursor:ns-resize; user-select:none; touch-action:none;

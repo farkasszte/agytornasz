@@ -6,7 +6,8 @@ import { esc } from './svg.js';
 export const LEVELS = { 1: 'könnyű', 2: 'közepes', 3: 'nehéz' };
 
 /* Típusonkénti darabszám: a lap összeállítása a `counts` térképből indul,
-   típusonként legfeljebb 10 feladattal, összesen legfeljebb 12-vel. Minden
+   típusonként legfeljebb 10 feladattal, összesen legfeljebb MAX_TASKS-szal
+   (20) — a felület ugyanezt a korlátot mutatja. Minden
    típusnak saját változat-számlálója van (`variants`), így egy típus újra-
    generálása nem nyúl a többihez. */
 export const MAX_PER_TYPE = 10;
@@ -61,8 +62,9 @@ export function buildSheet(cfg) {
     if (!task) return;
     const variant = Number(cfg.variants?.[job.id] ?? 0);
     // a generálást meghatározó beállítások: a szín és az oldal is számít,
-    // mert a feladat a build során beégeti őket a saját HTML-jébe
-    const key = [cfg.seed, job.id, job.k, variant, cfg.level, cfg.color !== false ? 1 : 0, cfg.side || 'mix', cfg.answers ? 1 : 0].join('|');
+    // mert a feladat a build során beégeti őket a saját HTML-jébe.
+    // Az `answers` NEM: az csak a body(answers) híváskor számít.
+    const key = [cfg.seed, job.id, job.k, variant, cfg.level, cfg.color !== false ? 1 : 0, cfg.side || 'mix'].join('|');
     units.push({ ...cachedUnit(task, job, cfg, key), id: job.id });
   });
 

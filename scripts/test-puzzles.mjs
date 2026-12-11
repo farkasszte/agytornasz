@@ -366,31 +366,42 @@ for (const id of ['trail', 'trail-letter']) {
       if (pts.length < 3) { fail(`${id} L${level}/${seed}: túl rövid megoldásvonal`); continue; }
       const cross = pathCrossings(pts);
       if (cross > 0) fail(`${id} L${level}/${seed}: a megoldás ${cross} helyen metszi magát`);
+      // ne essen vissza a statikus kör-elrendezésre, és legyen csapda a lapon
+      const nodes = [...html.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="30"/g)]
+        .map((m) => ({ x: +m[1], y: +m[2] }));
+      const radii = nodes.map((p) => Math.hypot(p.x - 500, p.y - 320));
+      if (Math.max(...radii) - Math.min(...radii) < 25) {
+        fail(`${id} L${level}/${seed}: kör-elrendezésre esett vissza`);
+      }
+      if (!/stroke-dasharray/.test(html)) fail(`${id} L${level}/${seed}: nincs csapda a lapon`);
     }
   }
 }
 
 /* ── kétkezes vonal: tényleg hurok, és a szint számít ── */
 {
+  // a hurok tengelye családonként más: a `loops` függőleges, a `coilAcross` vízszintes
+  const axis = (fam) => (fam === 'coilAcross' ? 'x' : 'y');
   const turns = (fam, level) => {
     const html = task('ketkez').build(new Rng(`lp|1|${level}`), level, { family: fam }).body(false);
     const d = (html.match(/<path d="([^"]+)"/) || [])[1];
     const pts = [...d.matchAll(/([-\d.]+) ([-\d.]+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
+    const k = axis(fam);
     let t = 0, prev = 0, back = 0, maxBack = 0;
     for (let i = 1; i < pts.length; i++) {
-      const dy = pts[i].y - pts[i - 1].y;
-      if (Math.abs(dy) < 0.05) continue;
-      const s = Math.sign(dy);
+      const dv = pts[i][k] - pts[i - 1][k];
+      if (Math.abs(dv) < 0.05) continue;
+      const s = Math.sign(dv);
       if (prev && s !== prev) t++;
       prev = s;
-      back = s < 0 ? back - dy : 0;
+      back = s < 0 ? back - dv : 0;
       maxBack = Math.max(maxBack, back);
     }
     return { t, maxBack };
   };
   for (const fam of ['loops', 'coilAcross']) {
     const a = turns(fam, 1), b = turns(fam, 3);
-    if (a.maxBack < 20) fail(`kétkezes ${fam} L1: nincs visszakanyarodás — ez csak hullám`);
+    if (a.maxBack < 20) fail(`kétkezes ${fam} L1: nincs visszakanyarodás a ${axis(fam)} tengelyen — ez csak hullám`);
     if (a.t >= b.t) fail(`kétkezes ${fam}: a szint nem emeli a kanyarok számát (${a.t} → ${b.t})`);
   }
 }

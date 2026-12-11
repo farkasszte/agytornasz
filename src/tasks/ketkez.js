@@ -274,17 +274,22 @@ const dot = (x, y, r, fill) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}
    merre kell a kéznek mennie (a tükörképnél ez a lényeg). */
 function arrows(pts, mode, color) {
   let s = '';
+  if (pts.length < 2) return s;
   for (const t of [0.2, 0.5, 0.8]) {
-    const i = Math.min(pts.length - 2, Math.max(1, Math.round(t * (pts.length - 1))));
-    const a = pts[i - 1], b = pts[Math.min(i + 1, pts.length - 1)];
-    const x1 = sx(a.x, mode), y1 = TOP_Y + a.y;
-    const x2 = sx(b.x, mode), y2 = TOP_Y + b.y;
-    if (Math.hypot(x2 - x1, y2 - y1) < 2) continue;
-    const ang = Math.atan2(y2 - y1, x2 - x1);
+    // a nyíl egy KONKRÉT szakaszon ül (a rá következő pont irányába), nem
+    // a szomszédos pontokon átvágva — így töröttvonalon is jó az irány
+    const i = Math.min(pts.length - 2, Math.max(0, Math.round(t * (pts.length - 2))));
+    const a = { x: sx(pts[i].x, mode), y: TOP_Y + pts[i].y };
+    const b = { x: sx(pts[i + 1].x, mode), y: TOP_Y + pts[i + 1].y };
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1.5) continue;
+    const ux = dx / len, uy = dy / len;
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
     const L = 10, Wd = 5.2;
-    const bx = x2 - L * Math.cos(ang), by = y2 - L * Math.sin(ang);
-    const nx = -Math.sin(ang) * Wd, ny = Math.cos(ang) * Wd;
-    s += `<path d="M${x2.toFixed(1)} ${y2.toFixed(1)} L${(bx + nx).toFixed(1)} ${(by + ny).toFixed(1)} L${(bx - nx).toFixed(1)} ${(by - ny).toFixed(1)} Z" fill="${color}"/>`;
+    const tip = { x: mx + (ux * L) / 2, y: my + (uy * L) / 2 };
+    const base = { x: mx - (ux * L) / 2, y: my - (uy * L) / 2 };
+    s += `<path d="M${tip.x.toFixed(1)} ${tip.y.toFixed(1)} L${(base.x - uy * Wd).toFixed(1)} ${(base.y + ux * Wd).toFixed(1)} L${(base.x + uy * Wd).toFixed(1)} ${(base.y - ux * Wd).toFixed(1)} Z" fill="${color}"/>`;
   }
   return s;
 }

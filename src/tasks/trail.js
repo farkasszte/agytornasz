@@ -234,24 +234,59 @@ function curveSamples(points, perSeg = 20) {
   return out;
 }
 
-/* A kirajzolt vonal metszései: a Catmull-ív belóghat a töréspontok közé,
-   ezért nem elég a pontláncot nézni — a görbét mintavételezzük. */
-function curveCrossings(points, perSeg = 10) {
-  return pathCrossings(curveSamples(dedupe(points), perSeg));
+/* A megoldás vonala A* poligon: a metszésmentességet a TÖRÉSPONTOKON kell
+   mérni (a router azt garantálja). Catmull-Rom a sűrű A* pontokra nem való —
+   szinte mindig belóg és önmetszést csinál —, ezért csak sarokkerekítés
+   (Chaikin) jöhet szóba, és az is csak akkor, ha metszésmentes marad. */
+/* Az A* néha hajtűt hagy (oda-vissza 1–2 px-en belül); ez a metszés-
+   vizsgálatot hamisan elbuktatja, ezért kisimítjuk. */
+function despike(points) {
+  const out = [];
+  for (const p of points) {
+    out.push(p);
+    while (out.length >= 3) {
+      const c = out[out.length - 3], b = out[out.length - 2], a = out[out.length - 1];
+      const ab = Math.hypot(b.x - c.x, b.y - c.y);
+      const bc = Math.hypot(a.x - b.x, a.y - b.y);
+      const ac = Math.hypot(a.x - c.x, a.y - c.y);
+      if (ac < Math.max(ab, bc) * 0.75) out.splice(out.length - 2, 1);
+      else break;
+    }
+  }
+  return out;
 }
 
-/* A megoldás kirajzolása: a görbe csak akkor marad, ha nem metszi magát;
-   különben a töréspontos (vagy sarokkerekített) változat, ami biztosan
-   nem hoz be új metszést. */
+function cleanPath(points) {
+  return dedupe(despike(dedupe(points)));
+}
+
+/* A kirajzolható jelölt-vonalak, a legszebből a legegyszerűbb felé. Minden
+   jelöltet megmérünk: a legkevesebb metszésű nyer (és ha van 0 metszésű,
+   az). Így a hajtű-eltávolítás vagy a kerekítés sem hozhat be metszést. */
+function pathCandidates(points) {
+  const raw = dedupe(points);
+  const out = [raw];
+  if (raw.length >= 3) {
+    out.push(cleanPath(raw)); // hajtű nélkül
+    for (const it of [2, 1]) out.push(dedupe(chaikin(cleanPath(raw), it)));
+  }
+  return out;
+}
+
+function bestPath(points) {
+  let best = null, bestCross = Infinity;
+  for (const cand of pathCandidates(points)) {
+    if (cand.length < 2) continue;
+    const cr = pathCrossings(cand);
+    if (cr < bestCross) { best = cand; bestCross = cr; }
+    if (cr === 0) break;
+  }
+  return { pts: best || [], cross: bestCross };
+}
+
 function simplePathD(points) {
-  const base = dedupe(points);
-  if (base.length < 2) return '';
-  // finom mintavétel: a görbe belógása csak sűrű mintán látszik
-  if (curveCrossings(base, 18) === 0) return smoothPath(base);
-  if (isSimple(base)) return polyPath(base);
-  const ch = dedupe(chaikin(base, 2));
-  if (isSimple(ch)) return polyPath(ch);
-  return polyPath(base);
+  const best = bestPath(points);
+  return best.pts.length >= 2 ? polyPath(best.pts) : '';
 }
 
 function buildPts(nodes, placed) {
@@ -383,14 +418,14 @@ export default {
       // metszésmentesnek kell lennie. Előbb az olcsóbb ellenőrzés: a szám-
       // sorrend görbéje; csak ha az rendben van, tervezzük meg a betűutat
       // (az A* a drága művelet).
-      const crossNum = curveCrossings(cand.route.pts.length ? cand.route.pts : cand.nodes);
+      const crossNum = bestPath(cand.route.pts.length ? cand.route.pts : cand.nodes).cross;
       let routed = null;
       let cross = crossNum;
       if (crossNum === 0) {
         routed = routeSequence(letterSeqOf(cand.nodes), {
           nodes: cand.nodes, decoys: cand.route.decoys, width: W, height: H,
         });
-        cross = routed ? curveCrossings(routed) : Infinity;
+        cross = routed ? bestPath(routed).cross : Infinity;
       }
       // csak a metszésmentes elrendezést fogadjuk el; ha nincs ilyen, a
       // kör menti biztonsági háló jön (az mindig metszésmentes)
@@ -426,13 +461,11 @@ export default {
        csapdákat levesszük a rajzról — így nem marad metsző megoldás. */
     const planLetter = () => {
       const seq = letterSeqOf(nodes);
-      const withDecoys = routedPts;
-      const crossWith = withDecoys ? curveCrossings(withDecoys, 18) : Infinity;
+      const crossWith = routedPts ? bestPath(routedPts).cross : Infinity;
       if (crossWith === 0) return;
       const free = routeSequence(seq, { nodes, decoys: [], width: W, height: H });
       if (!free) return;
-      const crossFree = curveCrossings(free, 18);
-      if (crossFree < crossWith) {
+      if (bestPath(free).cross < crossWith) {
         routedPts = free;
         decoys = decoys.filter((d) => !nearPath(d, free));
       }
@@ -444,11 +477,11 @@ export default {
     let numPts = route.pts.length ? route.pts : null;
     const planNum = () => {
       if (!numPts) return;
-      const cross = curveCrossings(numPts, 18);
+      const cross = bestPath(numPts).cross;
       if (cross === 0) return;
-      const seq = nodes.map((_, i) => i);
-      const free = routeSequence(seq, { nodes, decoys: [], width: W, height: H });
-      if (free && curveCrossings(free, 18) < cross) numPts = free;
+      // a routeSequence csomópont-objektumokat vár, nem indexeket
+      const free = routeSequence(nodes, { nodes, decoys: [], width: W, height: H });
+      if (free && bestPath(free).cross < cross) numPts = free;
     };
     planNum();
 

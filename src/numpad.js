@@ -115,7 +115,14 @@ export function openNumberPad(anchor, opts = {}) {
       if (Number(next) <= max) { typed = next; set(Number(next)); }
       else { typed = e.key; set(Number(e.key)); }
     }
-    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); clearValue(); }
+    else if (e.key === 'Backspace' || e.key === 'Delete') {
+      e.preventDefault();
+      // többjegyű bevitelnél az utolsó számjegyet törli, különben üresre állít
+      if (!typed) typed = String(val);
+      typed = typed.slice(0, -1);
+      if (!typed) clearValue();
+      else set(Number(typed));
+    }
     else if (e.key === 'Enter') { e.preventDefault(); commit(); }
     else if (e.key === 'Escape') { e.preventDefault(); closeNumberPad(); }
   };

@@ -13,16 +13,21 @@ export class InkLayer {
   constructor(root) {
     this.root = root;
     this.strokes = new Map(); // taskIndex -> [stroke, …]
-    /* globális lépés-történet: a vonások sorrendje a rajzolás sorrendje,
-       nem a feladat-index — így a Vissza a legutóbbit törli, akkor is,
-       ha közben másik feladatra is rajzoltunk */
-    this.history = [];
+    /* A visszavonás egységes: minden vonás a közös verembe kerül
+       (`onStroke`), így a Vissza az egész lapon időrendben működik. */
+    this.onStroke = null;
     this.active = false;
     this.current = null;
     this.onChange = null;
   }
 
   attach() {
+    // egyetlen globális figyelő: a vásznon kívül felengedett pointer se
+    // hagyja „beragadva” a vonalat (a vásznankénti listener szivárogna)
+    if (!this._globalBound) {
+      this._globalBound = true;
+      window.addEventListener('pointerup', () => { if (this._endStroke) this._endStroke(); });
+    }
     const bodies = [...this.root.querySelectorAll('.task__body')];
     bodies.forEach((body, i) => {
       if (body.querySelector('canvas.ink-task')) return;
@@ -46,20 +51,17 @@ export class InkLayer {
 
   clear() {
     this.strokes.clear();
-    this.history.length = 0;
     this.redraw();
   }
 
-  undo() {
-    const step = this.history.pop();
-    if (!step) return false;
-    const arr = this.strokes.get(step.idx) || [];
-    const i = arr.indexOf(step.stroke);
+  /* egy konkrét vonás törlése (a közös visszavonási veremből hívva) */
+  removeStroke(idx, stroke) {
+    const arr = this.strokes.get(idx) || [];
+    const i = arr.indexOf(stroke);
     if (i >= 0) arr.splice(i, 1);
-    if (!arr.length) this.strokes.delete(step.idx);
-    this._paint(step.idx);
+    if (!arr.length) this.strokes.delete(idx);
+    this._paint(idx);
     this._changed();
-    return true;
   }
 
   get hasInk() {
@@ -116,9 +118,9 @@ export class InkLayer {
       e.preventDefault();
       try { canvas.setPointerCapture(e.pointerId); } catch { /* szintetikus esemény */ }
       this.current = { points: [this._pt(canvas, e)] };
+      this._endStroke = () => end(); // a globális pointerup hívja
       if (!this.strokes.has(idx)) this.strokes.set(idx, []);
       this.strokes.get(idx).push(this.current);
-      this.history.push({ idx, stroke: this.current });
       this._paint(idx);
     };
 
@@ -135,8 +137,13 @@ export class InkLayer {
 
     const end = (e) => {
       if (!this.current) return;
-      canvas.releasePointerCapture?.(e.pointerId);
+      const stroke = this.current;
+      // a rögzítés feloldása dobhat (szintetikus esemény, már feloldott pointer)
+      try { canvas.releasePointerCapture?.(e?.pointerId); } catch { /* nem baj */ }
       this.current = null;
+      this._endStroke = null;
+      // a vonás a közös verembe kerül (időrendben visszavonható)
+      if (stroke.points.length) this.onStroke?.(idx, stroke);
       this._changed();
     };
 
@@ -144,6 +151,6 @@ export class InkLayer {
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
-    canvas.addEventListener('pointerleave', end);
+
   }
 }

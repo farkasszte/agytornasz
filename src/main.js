@@ -87,6 +87,9 @@ const state = decodeState() || structuredClone(DEFAULT);
 
 /* ── típuslista típusonkénti darabszámmal ────────────────── */
 
+/* a Vissza/Törlés gomb állapotát frissítő függvény (a bind() állítja be) */
+let refreshUndo = () => {};
+
 function renderTypes() {
   let sideShown = false;
   const cards = TASK_LIST.map((t) => {
@@ -209,7 +212,7 @@ function render() {
   ink.attach();
   interactions.attach();
   measureBase();
-  if (window.__refreshUndo) window.__refreshUndo();
+  refreshUndo();
 
   const pages = $('previewStage').querySelectorAll('.page').length;
   const total = taskJobs(state).length; // a lapon tényleg ott lévő feladatok
@@ -316,7 +319,7 @@ function bind() {
         if (picked.includes(id)) state.counts[id] = 1;
         else delete state.counts[id];
       }
-      if (!picked.length) state.counts[TASK_LIST[0].id] = 1;
+
       renderTypes();
       readForm();
       render();
@@ -363,19 +366,20 @@ function bind() {
     $('inkTools').hidden = !on;
     if (on) $('inkHint').hidden = false;
   });
-  // a Vissza előbb az interaktív feladat saját műveletét vonja vissza
-  // (sudoku-szám, labirintus-nyom, tükör-cella, talált szó), aztán a vonalat
-  const refreshUndo = () => {
-    $('inkUndo').disabled = !(ink.hasInk || interactions.hasUndo);
-    $('inkClear').disabled = !ink.hasInk;
+  /* Egyetlen időrendű visszavonás: a szabadkézi vonás is ugyanabba a
+     verembe kerül, mint az interaktív művelet (sudoku-szám, tükör-cella,
+     labirintus-nyom, talált szó), így a Vissza tényleg az utolsót törli. */
+  refreshUndo = () => {
+    $('inkUndo').disabled = !interactions.hasUndo;
+    $('inkClear').disabled = !(ink.hasInk || interactions.hasUndo);
   };
-  window.__refreshUndo = refreshUndo;
   interactions.onChange = refreshUndo;
-  $('inkUndo').addEventListener('click', () => {
-    if (!interactions.undo()) ink.undo();
+  ink.onStroke = (idx, stroke) => {
+    interactions.pushUndo(() => ink.removeStroke(idx, stroke));
     refreshUndo();
-  });
-  $('inkClear').addEventListener('click', () => { ink.clear(); refreshUndo(); });
+  };
+  $('inkUndo').addEventListener('click', () => { interactions.undo(); refreshUndo(); });
+  $('inkClear').addEventListener('click', () => { ink.clear(); interactions.reset(); refreshUndo(); });
   ink.onChange = () => refreshUndo();
 
   let rid = null;

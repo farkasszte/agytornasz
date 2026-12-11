@@ -32,6 +32,35 @@ export class Interactions {
     return this.undoStack.length > 0;
   }
 
+  /* külső forrás (pl. a szabadkézi vászon) is tehet a közös verembe */
+  pushUndo(fn) {
+    this._pushUndo(fn);
+  }
+
+  /* minden jelölés törlése a lapon (a „Törlés” gombhoz) */
+  reset() {
+    const root = this.root;
+    closeNumberPad();
+    root.querySelectorAll('text[data-user]').forEach((t) => t.remove());
+    root.querySelectorAll('.seq__blank').forEach((b) => {
+      b.dataset.answer = '';
+      b.textContent = '';
+      b.classList.remove('is-ok', 'is-bad');
+    });
+    root.querySelectorAll('rect[data-cell][data-mark]').forEach((c) => {
+      c.dataset.mark = '0';
+      c.setAttribute('fill', '#ffffff');
+    });
+    root.querySelectorAll('[data-trace],[data-mark-found],[data-mark-strike],[data-mark-box]')
+      .forEach((el) => el.remove());
+    root.querySelectorAll('[data-target]').forEach((el) => {
+      delete el.dataset.struck;
+      el.removeAttribute('opacity');
+    });
+    this.undoStack.length = 0;
+    this.onChange?.(this);
+  }
+
   undo() {
     const fn = this.undoStack.pop();
     if (!fn) return false;
@@ -243,24 +272,47 @@ export class Interactions {
       document.elementFromPoint(e.clientX, e.clientY)?.closest?.('rect[data-cell]') ||
       null;
 
+    const clearPreview = () => this._mark(svg, cells, null);
+
     svg.addEventListener('pointerdown', (e) => {
       if (!this.active) return;
       const cell = pick(e);
       if (!cell) return;
       e.preventDefault();
       start = cell;
-      this._mark(svg, cells, null);
+      clearPreview();
     });
+
+    /* élő előnézet: húzás közben látszik, mit jelöl ki a vonal */
+    svg.addEventListener('pointermove', (e) => {
+      if (!this.active || !start) return;
+      const cell = pick(e);
+      if (!cell) return;
+      if (!this._markLine(svg, cells, start, cell, targets)) clearPreview();
+    });
+
+    /* A rácson kívül felengedett pointer ne hagyja beragadva a kezdőcellát:
+       elhagyáskor vagy megszakításkor a kijelölés megszűnik. (Globális
+       figyelő nem jó: az első feladat closure-ját rögzítené.) */
+    const abortPreview = () => {
+      if (!start) return;
+      start = null;
+      clearPreview();
+    };
+    svg.addEventListener('pointerleave', abortPreview);
+    svg.addEventListener('pointercancel', abortPreview);
 
     svg.addEventListener('pointerup', (e) => {
       if (!this.active || !start) return;
       const cell = pick(e);
       const from = start;
       start = null;
-      if (!cell) return;
+      if (!cell) { clearPreview(); return; }
       const res = this._markLine(svg, cells, from, cell, targets);
       if (!res || !res.ok || found.has(res.word)) return;
 
+      // az ideiglenes (piros/zöld) kijelölés megy, a találat körvonala marad
+      svg.querySelector('[data-mark-box]')?.remove();
       // a helyes találat megmarad a táblában, és az oldalsávon áthúzzuk
       found.add(res.word);
       const keep = this._outline(res.line, OK);
@@ -435,7 +487,6 @@ export class Interactions {
     let poly = null;
     let pts = [];
     let lastCell = null;
-    const traces = [];
 
     const toSvg = (e) => {
       const p = svg.createSVGPoint();
@@ -474,11 +525,8 @@ export class Interactions {
       poly.setAttribute('opacity', '0.9');
       poly.setAttribute('data-trace', '1');
       svg.appendChild(poly);
-      traces.push(poly);
-      this._pushUndo(() => {
-        const last = traces.pop();
-        if (last) last.remove();
-      });
+      const cur = poly; // a konkrét elemre hivatkozunk, nem a tömb végére
+      this._pushUndo(() => cur.remove());
       pts = [p];
       lastCell = cell;
       poly.setAttribute('points', `${p.x},${p.y}`);

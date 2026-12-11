@@ -47,7 +47,9 @@ export default {
       // ezért a kívánt értéket osztjuk a nagyítással. A felhasználó a vastagabb
       // vonalat választotta (a vékony nyomtatásban halványnak bizonyult):
       // 3,2 egység ≈ 0,68 mm, a filctoll (~2 mm) alatt marad.
-      // a készlet felét vastagabb vonallal rajzoljuk (a `bold` mező)
+      /* A készlet felét vastagabb vonallal rajzoljuk (a felhasználó kérése:
+         „legyen legalább 100 opció és fele ilyen vastag vonalak”), de a
+         vékony változat sem megy 2,6 px alá — nyomtatásban halvány lenne. */
       const pxWant = icon.bold ? 3.3 : 2.7;
       const lineW = (pxWant * ICON_VIEWBOX) / box;
 

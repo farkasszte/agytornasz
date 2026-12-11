@@ -1,5 +1,5 @@
 const KINDS = {
-  1: ['add', 'sub', 'double', 'triple'],
+  1: ['add', 'sub', 'double'],
   2: ['add', 'sub', 'double', 'triple', 'alt', 'steps'],
   3: ['add', 'sub', 'double', 'triple', 'alt', 'steps', 'square', 'fib'],
 };
