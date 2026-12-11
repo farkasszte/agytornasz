@@ -194,27 +194,12 @@ function polyPath(points) {
   return points.map((p, i) => `${i ? 'L' : 'M'} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ');
 }
 
-function smoothPath(points) {
-  if (points.length < 2) return '';
-  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[i - 1] || points[i];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[i + 2] || points[i + 1];
-    const { c1, c2 } = crControls(p0, p1, p2, p3);
-    d += ` C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)}, ${c2.x.toFixed(1)} ${c2.y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-  }
-  return d;
-}
-
 /* A csapdák a szakaszokra esnek, a vonal pedig félkörös kitérővel kerüli
    ki őket: a szakaszt felbontjuk (előtte / mellette / utána), és a görbe
    ezeken a kerülő pontokon megy át. Ha a kitérő metszést okozna, a csapda
    kimarad — a vonal egyszerűsége fontosabb. */
-/* A kirajzolt görbe mintái (ugyanaz a Catmull-Rom, mint a smoothPath),
-   hogy a kitérő tényleg elkerülje a csapdát — a pontok távolsága nem elég,
-   a görbe belóghat a csapda fölé. */
+/* A névleges (köröket összekötő) görbe mintái: ehhez képest helyezzük el a
+   csapdákat, hogy a vonalnak tényleg kitérőt kelljen tennie. */
 function curveSamples(points, perSeg = 20) {
   const out = [];
   for (let i = 0; i < points.length - 1; i++) {
@@ -263,14 +248,20 @@ function cleanPath(points) {
 /* A kirajzolható jelölt-vonalak, a legszebből a legegyszerűbb felé. Minden
    jelöltet megmérünk: a legkevesebb metszésű nyer (és ha van 0 metszésű,
    az). Így a hajtű-eltávolítás vagy a kerekítés sem hozhat be metszést. */
+/* A rajzolt koordináták 2 tizedesre kerekülnek; ha a mérés teljes
+   pontossággal történik, a kerekítés váratlan metszést hozhat be — ezért
+   ugyanazon a kerekített pontsoron mérünk, amit ki is írunk. */
+function snap(points) {
+  return dedupe(points.map((p) => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 })));
+}
+
 function pathCandidates(points) {
-  const raw = dedupe(points);
-  const out = [raw];
-  if (raw.length >= 3) {
-    out.push(cleanPath(raw)); // hajtű nélkül
-    for (const it of [2, 1]) out.push(dedupe(chaikin(cleanPath(raw), it)));
-  }
-  return out;
+  const raw = snap(points);
+  if (raw.length < 3) return [raw];
+  const clean = cleanPath(raw);
+  // a legkerekítettebb jelölt elöl: a bestPath az első metszésmentesnél
+  // megáll, így a sima vonal nyer, és csak ha az metsz, jön a szögletesebb
+  return [snap(chaikin(clean, 2)), snap(chaikin(clean, 1)), clean, raw];
 }
 
 function bestPath(points) {
@@ -465,7 +456,8 @@ export default {
       if (crossWith === 0) return;
       const free = routeSequence(seq, { nodes, decoys: [], width: W, height: H });
       if (!free) return;
-      if (bestPath(free).cross < crossWith) {
+      // csak metszésmentes csere: különben metsző vonalat rajzolnánk
+      if (bestPath(free).cross === 0 && bestPath(free).cross < crossWith) {
         routedPts = free;
         decoys = decoys.filter((d) => !nearPath(d, free));
       }
@@ -481,7 +473,7 @@ export default {
       if (cross === 0) return;
       // a routeSequence csomópont-objektumokat vár, nem indexeket
       const free = routeSequence(nodes, { nodes, decoys: [], width: W, height: H });
-      if (free && bestPath(free).cross < cross) numPts = free;
+      if (free && bestPath(free).cross === 0 && bestPath(free).cross < cross) numPts = free;
     };
     planNum();
 

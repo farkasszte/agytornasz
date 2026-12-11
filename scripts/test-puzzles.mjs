@@ -380,28 +380,31 @@ for (const id of ['trail', 'trail-letter']) {
 
 /* ── kétkezes vonal: tényleg hurok, és a szint számít ── */
 {
-  // a hurok tengelye családonként más: a `loops` függőleges, a `coilAcross` vízszintes
-  const axis = (fam) => (fam === 'coilAcross' ? 'x' : 'y');
+  /* A `transform()` 30%-ban 90°-kal elforgatja az alakot, ezért a hurok
+     tengelye seedfüggő: a nagyobb visszakanyarodást nézzük a két tengelyen. */
   const turns = (fam, level) => {
     const html = task('ketkez').build(new Rng(`lp|1|${level}`), level, { family: fam }).body(false);
     const d = (html.match(/<path d="([^"]+)"/) || [])[1];
     const pts = [...d.matchAll(/([-\d.]+) ([-\d.]+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
-    const k = axis(fam);
-    let t = 0, prev = 0, back = 0, maxBack = 0;
-    for (let i = 1; i < pts.length; i++) {
-      const dv = pts[i][k] - pts[i - 1][k];
-      if (Math.abs(dv) < 0.05) continue;
-      const s = Math.sign(dv);
-      if (prev && s !== prev) t++;
-      prev = s;
-      back = s < 0 ? back - dv : 0;
-      maxBack = Math.max(maxBack, back);
-    }
-    return { t, maxBack };
+    const onAxis = (k) => {
+      let t = 0, prev = 0, back = 0, maxBack = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const dv = pts[i][k] - pts[i - 1][k];
+        if (Math.abs(dv) < 0.05) continue;
+        const s = Math.sign(dv);
+        if (prev && s !== prev) t++;
+        prev = s;
+        back = s < 0 ? back - dv : 0;
+        maxBack = Math.max(maxBack, back);
+      }
+      return { t, maxBack };
+    };
+    const x = onAxis('x'), y = onAxis('y');
+    return { t: Math.max(x.t, y.t), maxBack: Math.max(x.maxBack, y.maxBack) };
   };
   for (const fam of ['loops', 'coilAcross']) {
     const a = turns(fam, 1), b = turns(fam, 3);
-    if (a.maxBack < 20) fail(`kétkezes ${fam} L1: nincs visszakanyarodás a ${axis(fam)} tengelyen — ez csak hullám`);
+    if (a.maxBack < 20) fail(`kétkezes ${fam} L1: nincs visszakanyarodás — ez csak hullám`);
     if (a.t >= b.t) fail(`kétkezes ${fam}: a szint nem emeli a kanyarok számát (${a.t} → ${b.t})`);
   }
 }

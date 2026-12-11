@@ -19,6 +19,7 @@ export class Interactions {
     this.undoStack = [];
     this._applying = false;
     this.onChange = null; // a Vissza gomb állapotának frissítéséhez
+    this._resetters = []; // feladatonkénti saját állapot (pl. megtalált szavak)
   }
 
   _pushUndo(fn) {
@@ -51,12 +52,23 @@ export class Interactions {
       c.dataset.mark = '0';
       c.setAttribute('fill', '#ffffff');
     });
-    root.querySelectorAll('[data-trace],[data-mark-found],[data-mark-strike],[data-mark-box]')
-      .forEach((el) => el.remove());
+    // a cellák kijelölő kerete (sudoku, tükör, kereső) is megy
+    root.querySelectorAll('rect[data-cell][stroke]').forEach((c) => {
+      c.setAttribute('stroke', 'none');
+      c.setAttribute('stroke-width', '0');
+    });
+    // az áthúzás előbb visszaadja a halványított számjegyeket, aztán tűnik el
+    root.querySelectorAll('[data-mark-strike]').forEach((el) => {
+      for (const n of el._faded || []) n.removeAttribute('opacity');
+      el.remove();
+    });
+    root.querySelectorAll('[data-trace],[data-mark-found],[data-mark-box]').forEach((el) => el.remove());
     root.querySelectorAll('[data-target]').forEach((el) => {
       delete el.dataset.struck;
       el.removeAttribute('opacity');
     });
+    // a feladatok saját állapota (pl. a kereső megtalált-szó halmaza)
+    for (const fn of this._resetters) fn();
     this.undoStack.length = 0;
     this.onChange?.(this);
   }
@@ -73,6 +85,7 @@ export class Interactions {
   attach() {
     closeNumberPad();
     this.undoStack = [];
+    this._resetters = [];
     this.root.querySelectorAll('.task[data-kind]').forEach((task) => {
       const kind = task.dataset.kind;
       if (kind === 'tukor') this._tukor(task);
@@ -265,6 +278,9 @@ export class Interactions {
     const targetEls = [...svg.querySelectorAll('[data-target]')];
     const targets = targetEls.map((r) => r.dataset.target);
     const found = new Set();
+    // a „Törlés” a DOM mellett a megtalált halmazt is ürítse, különben a
+    // korábbi találatot nem lehet újra kijelölni
+    this._resetters.push(() => found.clear());
     let start = null;
 
     const pick = (e) =>
@@ -309,7 +325,8 @@ export class Interactions {
       start = null;
       if (!cell) { clearPreview(); return; }
       const res = this._markLine(svg, cells, from, cell, targets);
-      if (!res || !res.ok || found.has(res.word)) return;
+      if (!res || !res.ok) { svg.querySelector('[data-mark-box]')?.remove(); return; }
+      if (found.has(res.word)) { svg.querySelector('[data-mark-box]')?.remove(); return; }
 
       // az ideiglenes (piros/zöld) kijelölés megy, a találat körvonala marad
       svg.querySelector('[data-mark-box]')?.remove();
