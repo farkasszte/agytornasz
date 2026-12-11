@@ -29,13 +29,22 @@ export default {
       const gy = (H - ROWS * CELL) / 2;
       const axisX = gx + (COLS / 2) * CELL;
 
-      // a kép mérete szintenként nő (1. szint 10 mező, 2. 13, 3. 16)
-      const box = [10, 13, 16][level - 1] * CELL;
+      // a kép mérete szintenként nő (1. szint 10 mező, 2. 13, 3. 15)
+      const box = [10, 13, 15][level - 1] * CELL;
       const cx = axisX;
-      const cy = gy + (ROWS * CELL) / 2;
       const x0 = cx - box / 2;
-      const y0 = cy - box / 2;
       const scale = box / ICON_VIEWBOX;
+
+      // függőleges igazítás: a felső tengelymetszés essen rácsvonalra, hogy a
+      // gyerek onnan tudja folytatni a rajzot (legfeljebb fél mező eltolás)
+      let y0 = gy + (ROWS * CELL) / 2 - box / 2;
+      if (icon.ax != null) {
+        const hit = y0 + icon.ax * scale;
+        const target = gy + Math.round((hit - gy) / CELL) * CELL;
+        y0 += target - hit;
+        const top = gy - 2, bottom = gy + ROWS * CELL + 2;
+        y0 = Math.min(Math.max(y0, top), bottom - box);
+      }
 
       // A vonalvastagságot a 24-es viewBoxra kell visszaszámolni: a csoport
       // `scale()`-je felnagyítja, a `vector-effect` nem öröklődik a <g>-ről,
@@ -79,9 +88,6 @@ export default {
           s += `<g clip-path="url(#${clipAns})" opacity=".9">${mirrored}</g>`;
         }
 
-        // a kép neve a rács alatt
-        s += `<text x="${cx}" y="${(gy + ROWS * CELL + 24).toFixed(1)}" font-family="'IBM Plex Sans', sans-serif" font-size="16" fill="#14181a" text-anchor="middle">${icon.name}</text>`;
-
         // tükörtengely
         const axis = opts.color ? '#1f4fbf' : '#14181a';
         s += `<line x1="${axisX}" y1="${gy - 16}" x2="${axisX}" y2="${gy + ROWS * CELL + 16}" stroke="${axis}" stroke-width="2.6"/>`;
@@ -95,7 +101,7 @@ export default {
       return {
         // külön kind: itt nincs kattintható négyzet, szabadkézi rajz marad
         kind: 'tukor-shape',
-        title: 'Tükörrajz',
+        title: `Tükörrajz: ${icon.name}`,
         instruction: givenLeft
           ? 'A bal oldali képnek csak a fele látszik. Rajzold meg a jobb oldalon a tükörképét, hogy kirajzolódjon a teljes kép! A rács segít az arányokban.'
           : 'A jobb oldali képnek csak a fele látszik. Rajzold meg a bal oldalon a tükörképét, hogy kirajzolódjon a teljes kép! A rács segít az arányokban.',

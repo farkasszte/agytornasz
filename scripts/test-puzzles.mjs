@@ -237,7 +237,7 @@ for (const level of [1, 2, 3]) {
       if (clips(lapp) !== 1) fail(`tükör ikon ${ic.id} L${level} ${side}: a feladatlapon 1 kivágás kell (${clips(lapp)})`);
       if (clips(kulcs) !== 2) fail(`tükör ikon ${ic.id} L${level} ${side}: a kulcson 2 kivágás kell (${clips(kulcs)})`);
       if (kulcs.length <= lapp.length) fail(`tükör ikon ${ic.id} L${level} ${side}: nincs megoldás a kulcson`);
-      if (!lapp.includes(`>${ic.name}</text>`)) fail(`tükör ikon ${ic.id} L${level} ${side}: hiányzik a név a lapról`);
+      if (!built.title.includes(ic.name)) fail(`tükör ikon ${ic.id} L${level} ${side}: a név hiányzik a címből`);
       if (!lapp.includes('id="') || !kulcs.includes('stroke="#c2402a"') && !kulcs.includes('stroke="#8a9290"')) {
         fail(`tükör ikon ${ic.id} L${level} ${side}: hiányzó azonosító vagy megoldás-szín`);
       }
