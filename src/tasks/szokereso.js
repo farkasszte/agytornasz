@@ -7,11 +7,20 @@ const THEMES = [
   { name: 'állatok', words: ['CICA', 'KUTYA', 'LÓ', 'TEHÉN', 'BIRKA', 'KECSKE', 'NYÚL', 'RÓKA', 'MEDVE', 'FARKAS', 'EGÉR', 'BAGOLY', 'HAL', 'MADÁR'] },
   { name: 'gyümölcsök', words: ['ALMA', 'KÖRTE', 'SZILVA', 'MEGGY', 'BARACK', 'SZŐLŐ', 'DINNYE', 'CITROM', 'BANÁN', 'MÁLNA', 'SÁRGABARACK', 'EPER'] },
   { name: 'iskola', words: ['TÁBLA', 'PAD', 'TANÁR', 'KRÉTA', 'FÜZET', 'KÖNYV', 'TÁSKA', 'ÓRA', 'CERUZA', 'RADÍR', 'TEREM', 'UDVAR', 'SZÉK'] },
-  { name: 'természet', words: ['HEGY', 'FOLYÓ', 'ERDŐ', 'TENGER', 'FELHŐ', 'ESŐ', 'HÓ', 'NAP', 'SZÉL', 'TÓ', 'MEZŐ', 'VÖLGY', 'PATAK'] },
-  { name: 'konyha', words: ['KANÁL', 'VILLA', 'TÁNYÉR', 'BÖGRE', 'FAZÉK', 'KÉS', 'SERPENYŐ', 'CUKOR', 'LISZT', 'TEJ', 'SÓ', 'CSÉSZE'] },
+  { name: 'természet', words: ['HEGY', 'FOLYÓ', 'ERDŐ', 'TENGER', 'FELHŐ', 'ESŐ', 'NAP', 'SZÉL', 'MEZŐ', 'VÖLGY', 'PATAK', 'SZIKLA', 'DOMB', 'MOCSÁR', 'NÁD', 'FORRÁS'] },
+  { name: 'konyha', words: ['KANÁL', 'VILLA', 'TÁNYÉR', 'BÖGRE', 'FAZÉK', 'KÉS', 'SERPENYŐ', 'CUKOR', 'LISZT', 'TEJ', 'CSÉSZE', 'POHÁR', 'KANNA', 'TÁL', 'SZŰRŐ'] },
 ];
 
-const FILLER = 'AÁBCDEÉFGHIÍJKLMNOÓÖŐPQRSTUÚÜŰVZ';
+/* Súlyozott töltőbetűk: minden betű annyiszor szerepel, ahányszor a magyar
+   szövegben előfordul (közelítő gyakoriság), így a rács életszerűbb. A Q, W,
+   X, Y kimarad: magyar szóban alig van, csak feltűnő lenne. */
+const FILLER = (
+  'E'.repeat(10) + 'A'.repeat(9) + 'T'.repeat(7) + 'L'.repeat(6) + 'N'.repeat(6) +
+  'S'.repeat(5) + 'K'.repeat(5) + 'Á'.repeat(4) + 'R'.repeat(4) + 'M'.repeat(4) +
+  'I'.repeat(4) + 'O'.repeat(4) + 'É'.repeat(3) + 'Z'.repeat(3) + 'G'.repeat(3) +
+  'V'.repeat(2) + 'B'.repeat(2) + 'D'.repeat(2) + 'J'.repeat(2) + 'H'.repeat(2) +
+  'F' + 'C' + 'P' + 'U' + 'Í' + 'Ó' + 'Ö' + 'Ő' + 'Ú' + 'Ü' + 'Ű'
+).split('');
 
 function place(rng, grid, n, word) {
   const len = word.length;

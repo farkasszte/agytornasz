@@ -1,5 +1,5 @@
 const KINDS = {
-  1: ['add', 'sub', 'double'],
+  1: ['add', 'sub', 'double', 'triple'],
   2: ['add', 'sub', 'double', 'triple', 'alt', 'steps'],
   3: ['add', 'sub', 'double', 'triple', 'alt', 'steps', 'square', 'fib'],
 };
@@ -19,13 +19,18 @@ function series(rng, kind) {
     const a = rng.range(1, 3);
     for (let i = 0; i < 5; i++) vals.push(a * 3 ** i);
   } else if (kind === 'alt') {
-    const a = rng.range(2, 9), d1 = rng.range(2, 6), d2 = rng.range(2, 6);
+    // a két lépés nem lehet azonos, különben sima számtani sorozat lenne
+    const a = rng.range(2, 9), d1 = rng.range(2, 6);
+    let d2 = rng.range(2, 6);
+    while (d2 === d1) d2 = rng.range(2, 6);
     let v = a;
     for (let i = 0; i < 6; i++) { vals.push(v); v += i % 2 === 0 ? d1 : d2; }
   } else if (kind === 'steps') {
+    // növekvő lépésköz: 6 érték, így 4 látszik — 3 számból a szabály
+    // többértelmű lenne (bármelyik három pont illeszkedik egy másodfokúra)
     const a = rng.range(1, 8), d = rng.range(1, 3);
     let v = a;
-    for (let i = 0; i < 5; i++) { vals.push(v); v += d + i; }
+    for (let i = 0; i < 6; i++) { vals.push(v); v += d + i; }
   } else if (kind === 'square') {
     const k = rng.range(2, 6);
     for (let i = 0; i < 5; i++) vals.push((k + i) ** 2);
@@ -45,8 +50,15 @@ export default {
     const rowsCount = [8, 10, 12][level - 1];
     const order = rng.shuffle([...KINDS[level], ...KINDS[level]]);
     const rows = [];
+    const seen = new Set();
     for (let i = 0; i < rowsCount; i++) {
-      rows.push(series(rng, order[i % order.length]));
+      // ne ismétlődjön ugyanaz a sorozat egy lapon
+      let vals = series(rng, order[i % order.length]);
+      for (let t = 0; t < 12 && seen.has(vals.join(',')); t++) {
+        vals = series(rng, order[i % order.length]);
+      }
+      seen.add(vals.join(','));
+      rows.push(vals);
     }
 
     const body = (answers) => {

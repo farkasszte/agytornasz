@@ -3,8 +3,38 @@
 import { TASK_LIST } from '../src/tasks/index.js';
 import { Rng } from '../src/rng.js';
 import { ICONS } from '../src/icons.js';
+import { pathCrossings } from '../src/route.js';
 
 const task = (id) => TASK_LIST.find((t) => t.id === id);
+
+/* SVG-útvonal mintavételezése (M/L/C): a metszésvizsgálathoz pontlánc kell. */
+function samplePath(d) {
+  const toks = d.match(/[MLC]|-?[\d.]+/g) || [];
+  const pts = [];
+  let cur = null;
+  for (let i = 0; i < toks.length;) {
+    const t = toks[i++];
+    if (t === 'M' || t === 'L') {
+      cur = { x: Number(toks[i++]), y: Number(toks[i++]) };
+      pts.push(cur);
+    } else if (t === 'C') {
+      const c1 = { x: Number(toks[i++]), y: Number(toks[i++]) };
+      const c2 = { x: Number(toks[i++]), y: Number(toks[i++]) };
+      const e = { x: Number(toks[i++]), y: Number(toks[i++]) };
+      for (let s = 1; s <= 16; s++) {
+        const u = s / 16, v = 1 - u;
+        pts.push({
+          x: v * v * v * cur.x + 3 * v * v * u * c1.x + 3 * v * u * u * c2.x + u * u * u * e.x,
+          y: v * v * v * cur.y + 3 * v * v * u * c1.y + 3 * v * u * u * c2.y + u * u * u * e.y,
+        });
+      }
+      cur = e;
+    } else {
+      i++;
+    }
+  }
+  return pts;
+}
 
 function texts(html) {
   const out = [];
@@ -231,7 +261,8 @@ for (const level of [1, 2, 3]) {
     for (const level of [1, 2, 3]) {
       for (let seed = 1; seed <= 8; seed++) {
         const built = task(id).build(new Rng(`kk|${seed}|${level}`), level);
-        const html = built.body(true);
+        const html = built.body(false);
+        const key = built.body(true);
         const paths = [...html.matchAll(/<path d="([^"]+)"/g)].map((m) => pts(m[1]));
         if (paths.length !== 2) { fail(`${id} L${level}/${seed}: két vonal kell (${paths.length})`); continue; }
         const [a, b] = paths;
@@ -251,6 +282,10 @@ for (const level of [1, 2, 3]) {
         }
         const dots = (html.match(/<circle/g) || []).length;
         if (dots !== 4) fail(`${id} L${level}/${seed}: 4 végpont kell (${dots})`);
+        // a kulcs nem lehet azonos a feladatlappal (irányjelzők)
+        if (key.length <= html.length) fail(`${id} L${level}/${seed}: a kulcs nem ad többet`);
+        const arrowHead = (key.match(/<path d="M[^Z]+Z"/g) || []).length;
+        if (arrowHead < 2) fail(`${id} L${level}/${seed}: nincs irányjelző a kulcson`);
       }
     }
   }
@@ -273,15 +308,90 @@ for (const level of [1, 2, 3]) {
       const built = task('tukor').build(new Rng(`ic|${ic.id}|${level}`), level, { mirror: 'shape', shape: ic.id, side });
       const lapp = built.body(false);
       const kulcs = built.body(true);
-      const clips = (html) => (html.match(/<clipPath /g) || []).length;
-      if (clips(lapp) !== 1) fail(`tükör ikon ${ic.id} L${level} ${side}: a feladatlapon 1 kivágás kell (${clips(lapp)})`);
-      if (clips(kulcs) !== 2) fail(`tükör ikon ${ic.id} L${level} ${side}: a kulcson 2 kivágás kell (${clips(kulcs)})`);
+      // a fél kép beágyazott <svg> viewporttal van kivágva — nincs clipPath,
+      // tehát nincs duplikálható ID a lapon és a kulcson
+      const halves = (html) => (html.match(/<svg [^>]*overflow="hidden"/g) || []).length;
+      if (halves(lapp) !== 1) fail(`tükör ikon ${ic.id} L${level} ${side}: a feladatlapon 1 fél kép kell (${halves(lapp)})`);
+      if (halves(kulcs) !== 2) fail(`tükör ikon ${ic.id} L${level} ${side}: a kulcson 2 fél kép kell (${halves(kulcs)})`);
+      if (/clipPath/.test(lapp + kulcs)) fail(`tükör ikon ${ic.id} L${level} ${side}: clipPath maradt (duplikálható ID)`);
+      if (/(^|\s)id="/.test(lapp + kulcs)) fail(`tükör ikon ${ic.id} L${level} ${side}: azonosító a SVG-ben`);
       if (kulcs.length <= lapp.length) fail(`tükör ikon ${ic.id} L${level} ${side}: nincs megoldás a kulcson`);
       if (!built.title.includes(ic.name)) fail(`tükör ikon ${ic.id} L${level} ${side}: a név hiányzik a címből`);
-      if (!lapp.includes('id="') || !kulcs.includes('stroke="#c2402a"') && !kulcs.includes('stroke="#8a9290"')) {
-        fail(`tükör ikon ${ic.id} L${level} ${side}: hiányzó azonosító vagy megoldás-szín`);
+      if (!kulcs.includes('stroke="#c2402a"') && !kulcs.includes('stroke="#8a9290"')) {
+        fail(`tükör ikon ${ic.id} L${level} ${side}: hiányzó megoldás-szín`);
       }
     }
+  }
+}
+
+/* ── jelkód: minden jelhez van betű, és minden betű ott van a kulcsban ── */
+for (const level of [1, 2, 3]) {
+  for (let seed = 1; seed <= 5; seed++) {
+    const html = task('jelkod').build(new Rng(`jk|${seed}|${level}`), level).body(true);
+    const key = [...html.matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1]);
+    const msg = [...html.matchAll(/<i>([^<]*)<\/i>/g)].map((m) => m[1]).filter(Boolean);
+    if (!key.length) { fail(`jelkód L${level}/${seed}: üres kulcs`); continue; }
+    if (!msg.length) { fail(`jelkód L${level}/${seed}: üres üzenet`); continue; }
+    if (new Set(key).size !== key.length) fail(`jelkód L${level}/${seed}: ismétlődő betű a kulcsban`);
+    const missing = [...new Set(msg)].filter((ch) => !key.includes(ch));
+    if (missing.length) fail(`jelkód L${level}/${seed}: ${missing.length} betű nincs a kulcsban (${missing.join('')})`);
+    if (!/^[A-ZÁÉÍÓÖŐÚÜŰ]+$/.test(msg.join(''))) fail(`jelkód L${level}/${seed}: idegen karakter az üzenetben`);
+  }
+}
+
+/* ── számsorozat: nincs ismétlődő sor, és legalább 3 szám látszik ── */
+for (const level of [1, 2, 3]) {
+  for (let seed = 1; seed <= 6; seed++) {
+    const html = task('sorozat').build(new Rng(`sz|${seed}|${level}`), level).body(true);
+    const rows = [...html.matchAll(/<div class="seq__row">([\s\S]*?)<\/div>/g)].map((m) => m[1]);
+    if (!rows.length) { fail(`sorozat L${level}/${seed}: nincs sor`); continue; }
+    // a teljes sor (látható + kitöltött) számít, nem csak a két hiányzó
+    const keys = rows.map((r) => [...r.matchAll(/<span class="seq__(?:val|blank)"[^>]*>(\d+)<\/span>/g)].map((x) => x[1]).join(','));
+    if (new Set(keys).size !== keys.length) fail(`sorozat L${level}/${seed}: ismétlődő sor van a lapon`);
+    for (const r of rows) {
+      const shown = (r.match(/<span class="seq__val">/g) || []).length;
+      if (shown < 3) fail(`sorozat L${level}/${seed}: csak ${shown} látható szám — nem kitalálható`);
+    }
+  }
+}
+
+/* ── szám–betű vonal: a megoldás metszésmentes ── */
+for (const id of ['trail', 'trail-letter']) {
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const html = task(id).build(new Rng(`tl|${seed}|${level}`), level).body(true);
+      const paths = [...html.matchAll(/<path d="([^"]+)"[^>]*stroke-width="2.8"/g)].map((m) => m[1]);
+      if (!paths.length) { fail(`${id} L${level}/${seed}: nincs megoldásvonal`); continue; }
+      const pts = samplePath(paths[0]);
+      if (pts.length < 3) { fail(`${id} L${level}/${seed}: túl rövid megoldásvonal`); continue; }
+      const cross = pathCrossings(pts);
+      if (cross > 0) fail(`${id} L${level}/${seed}: a megoldás ${cross} helyen metszi magát`);
+    }
+  }
+}
+
+/* ── kétkezes vonal: tényleg hurok, és a szint számít ── */
+{
+  const turns = (fam, level) => {
+    const html = task('ketkez').build(new Rng(`lp|1|${level}`), level, { family: fam }).body(false);
+    const d = (html.match(/<path d="([^"]+)"/) || [])[1];
+    const pts = [...d.matchAll(/([-\d.]+) ([-\d.]+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
+    let t = 0, prev = 0, back = 0, maxBack = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const dy = pts[i].y - pts[i - 1].y;
+      if (Math.abs(dy) < 0.05) continue;
+      const s = Math.sign(dy);
+      if (prev && s !== prev) t++;
+      prev = s;
+      back = s < 0 ? back - dy : 0;
+      maxBack = Math.max(maxBack, back);
+    }
+    return { t, maxBack };
+  };
+  for (const fam of ['loops', 'coilAcross']) {
+    const a = turns(fam, 1), b = turns(fam, 3);
+    if (a.maxBack < 20) fail(`kétkezes ${fam} L1: nincs visszakanyarodás — ez csak hullám`);
+    if (a.t >= b.t) fail(`kétkezes ${fam}: a szint nem emeli a kanyarok számát (${a.t} → ${b.t})`);
   }
 }
 

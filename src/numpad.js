@@ -15,7 +15,7 @@ export function closeNumberPad() {
 export function openNumberPad(anchor, opts = {}) {
   closeNumberPad();
 
-  const { min = 0, max = 999, value = null, title = 'Szám', onCommit = null, avoid = null } = opts;
+  const { min = 0, max = 999, value = null, title = 'Szám', onCommit = null, onClear = null, avoid = null } = opts;
   let val = Number(value);
   if (!Number.isFinite(val)) val = min;
   val = Math.min(max, Math.max(min, val));
@@ -29,7 +29,8 @@ export function openNumberPad(anchor, opts = {}) {
       <button type="button" class="numfield__btn" data-step="-1" aria-label="Csökkentés">−</button>
       <div class="numfield__val" tabindex="0" role="spinbutton">${val}</div>
       <button type="button" class="numfield__btn" data-step="1" aria-label="Növelés">+</button>
-    </div>`;
+    </div>
+    <button type="button" class="numfield__clear" data-act="clear">Törlés (üresre)</button>`;
   document.body.appendChild(pad);
 
   const valEl = pad.querySelector('.numfield__val');
@@ -102,10 +103,19 @@ export function openNumberPad(anchor, opts = {}) {
   valEl.addEventListener('pointercancel', endDrag);
   valEl.addEventListener('pointerleave', endDrag);
 
-  // billentyűzet (asztali kényelem)
+  // billentyűzet (asztali kényelem): nyilak, számjegyek, Backspace, Enter
+  let typed = '';
   const onKey = (e) => {
-    if (e.key === 'ArrowUp') { e.preventDefault(); set(val + (e.shiftKey ? 10 : 1)); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); set(val - (e.shiftKey ? 10 : 1)); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); typed = ''; set(val + (e.shiftKey ? 10 : 1)); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); typed = ''; set(val - (e.shiftKey ? 10 : 1)); }
+    else if (/^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+      // az első számjegy lecseréli a meglévő értéket, a többi hozzáfűz
+      const next = typed + e.key;
+      if (Number(next) <= max) { typed = next; set(Number(next)); }
+      else { typed = e.key; set(Number(e.key)); }
+    }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); clearValue(); }
     else if (e.key === 'Enter') { e.preventDefault(); commit(); }
     else if (e.key === 'Escape') { e.preventDefault(); closeNumberPad(); }
   };
@@ -122,6 +132,14 @@ export function openNumberPad(anchor, opts = {}) {
     closeNumberPad();
     if (onCommit) onCommit(v);
   }
+
+  function clearValue() {
+    closeNumberPad();
+    if (onClear) onClear();
+    else if (onCommit) onCommit(null);
+  }
+
+  pad.querySelector('[data-act="clear"]').addEventListener('click', (e) => { e.preventDefault(); clearValue(); });
 
   valEl.focus({ preventScroll: true });
 

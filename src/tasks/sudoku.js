@@ -26,22 +26,36 @@ function makeSolution(n, bw, bh, rng) {
   return g;
 }
 
+/* Egy cella lehetséges értékei — az MRV-heurisztikához. */
+function candidates(g, n, bw, bh, r, c) {
+  const out = [];
+  for (let v = 1; v <= n; v++) if (valid(g, n, bw, bh, r, c, v)) out.push(v);
+  return out;
+}
+
+/* Megoldásszámlálás MRV-vel: mindig a legkevesebb lehetőségű üres cellát
+   bontjuk tovább. 9×9-en ez nagyságrenddel kevesebb visszalépést ad, mint a
+   sorfolytonos sorrend (a generálás közben ez a szűk keresztmetszet). */
 function countSolutions(grid, n, bw, bh, limit = 2) {
   const g = grid.map((r) => r.slice());
   let count = 0;
   function rec() {
-    let er = -1, ec = -1;
-    outer: for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-      if (g[r][c] === 0) { er = r; ec = c; break outer; }
+    let er = -1, ec = -1, best = null;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (g[r][c] !== 0) continue;
+        const cand = candidates(g, n, bw, bh, r, c);
+        if (!cand.length) return; // zsákutca
+        if (!best || cand.length < best.length) { best = cand; er = r; ec = c; if (best.length === 1) break; }
+      }
+      if (best && best.length === 1) break;
     }
     if (er === -1) { count++; return; }
-    for (let v = 1; v <= n; v++) {
-      if (valid(g, n, bw, bh, er, ec, v)) {
-        g[er][ec] = v;
-        rec();
-        g[er][ec] = 0;
-        if (count >= limit) return;
-      }
+    for (const v of best) {
+      g[er][ec] = v;
+      rec();
+      g[er][ec] = 0;
+      if (count >= limit) return;
     }
   }
   rec();
@@ -127,6 +141,7 @@ function makeSudoku({ id, name, hint, n, bw, bh, side, remove, weight = 1 }) {
       };
 
       return {
+        kind: 'sudoku',
         title: `${name} ${n}×${n}`,
         instruction: `Töltsd ki a rácsot úgy, hogy minden sorban, minden oszlopban és minden vastag vonallal határolt téglalapban az 1–${n} számok pontosan egyszer szerepeljenek!`,
         weight,

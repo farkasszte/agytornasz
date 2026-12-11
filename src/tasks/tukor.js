@@ -6,10 +6,6 @@ const W = 1000, H = 640, SIDE = 540;
 /* Rács a fél ábrákhoz: 24 × 16 mező, 36 px — a tengely középen. */
 const COLS = 24, ROWS = 16, CELL = 36;
 
-/* Egyedi azonosítók a kivágás-maszkokhoz (egy lapon több feladat is lehet). */
-let clipSeq = 0;
-const nextId = (p) => `tk${p}${++clipSeq}`;
-
 export default {
   id: 'tukor',
   name: 'Tükörrajz',
@@ -24,7 +20,6 @@ export default {
     /* ── B változat: fél kép kiegészítése (kész ikonokból) ──────── */
     if (opts.mirror === 'shape') {
       const icon = opts.shape ? (ICONS.find((s) => s.id === opts.shape) || ICONS[0]) : rng.pick(ICONS);
-      const uid = opts.uid ? String(opts.uid).replace(/[^\w-]/g, '') : '';
       const givenLeft = side === 'left';
       const gx = (W - COLS * CELL) / 2;
       const gy = (H - ROWS * CELL) / 2;
@@ -52,9 +47,18 @@ export default {
       // ezért a kívánt értéket osztjuk a nagyítással. A felhasználó a vastagabb
       // vonalat választotta (a vékony nyomtatásban halványnak bizonyult):
       // 3,2 egység ≈ 0,68 mm, a filctoll (~2 mm) alatt marad.
-      const pxWant = 3.2;
+      // a készlet felét vastagabb vonallal rajzoljuk (a `bold` mező)
+      const pxWant = icon.bold ? 3.3 : 2.7;
       const lineW = (pxWant * ICON_VIEWBOX) / box;
-      const iconGroup = `<g fill="none" stroke="#14181a" stroke-width="${lineW.toFixed(4)}" stroke-linecap="round" stroke-linejoin="round" transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)}) scale(${scale.toFixed(4)})">${icon.body}</g>`;
+
+      /* A fél kép kivágása beágyazott <svg> viewporttal történik: az
+         automatikusan vág, és nincs szükség clipPath-azonosítóra. Így nem
+         keletkeznek duplikált ID-k, ha ugyanaz a feladat a lapon és a
+         megoldókulcson (vagy az előnézetben és a nyomtatási fán) is szerepel. */
+      const halfBox = (bx, w, inner) =>
+        `<svg x="${bx.toFixed(2)}" y="${y0.toFixed(2)}" width="${w.toFixed(2)}" height="${box.toFixed(2)}" overflow="hidden">${inner}</svg>`;
+      const iconAt = (tx, ty, sx, sy, stroke) =>
+        `<g fill="none" stroke="${stroke}" stroke-width="${lineW.toFixed(4)}" stroke-linecap="round" stroke-linejoin="round" transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${sx.toFixed(4)} ${sy.toFixed(4)})">${icon.body}</g>`;
 
       const body = (answers) => {
         let s = '';
@@ -66,29 +70,15 @@ export default {
           s += `<line x1="${gx}" y1="${gy + r * CELL}" x2="${gx + COLS * CELL}" y2="${gy + r * CELL}" stroke="#e4e8e1" stroke-width="1"/>`;
         }
 
-        // determinisztikus azonosító, hogy ugyanaz a feladat mindig ugyanazt
-        // a maszk-nevet kapja (a nyomtatás és az összehasonlítás miatt)
-        const clipGiven = uid ? `tk${uid}a` : nextId('a');
-        const givenRect = givenLeft
-          ? { x: x0, y: y0, w: box / 2 }
-          : { x: cx, y: y0, w: box / 2 };
-
-        s += `<defs><clipPath id="${clipGiven}"><rect x="${givenRect.x.toFixed(2)}" y="${givenRect.y.toFixed(2)}" width="${givenRect.w.toFixed(2)}" height="${box.toFixed(2)}"/></clipPath></defs>`;
-        s += `<g clip-path="url(#${clipGiven})">${iconGroup}</g>`;
+        // a megadott fél: a kép azon fele, amelyik látszik
+        const givenX = givenLeft ? x0 : cx;
+        s += halfBox(givenX, box / 2, iconAt(x0 - givenX, y0 - y0, scale, scale, '#14181a'));
 
         // a tükörkép: ugyanaz a kép tükrözve, a másik oldalra vágva
         if (answers) {
-          const clipAns = uid ? `tk${uid}b` : nextId('b');
-          const ansRect = givenLeft
-            ? { x: cx, y: y0, w: box / 2 }
-            : { x: x0, y: y0, w: box / 2 };
+          const ansX = givenLeft ? cx : x0;
           const ansColor = opts.color ? '#c2402a' : '#8a9290';
-          const mirrored = iconGroup
-            .replace('stroke="#14181a"', `stroke="${ansColor}"`)
-            .replace(`transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)}) scale(${scale.toFixed(4)})"`,
-              `transform="translate(${(2 * cx - x0).toFixed(2)} ${y0.toFixed(2)}) scale(${(-scale).toFixed(4)} ${scale.toFixed(4)})"`);
-          s += `<defs><clipPath id="${clipAns}"><rect x="${ansRect.x.toFixed(2)}" y="${ansRect.y.toFixed(2)}" width="${ansRect.w.toFixed(2)}" height="${box.toFixed(2)}"/></clipPath></defs>`;
-          s += `<g clip-path="url(#${clipAns})" opacity=".9">${mirrored}</g>`;
+          s += halfBox(ansX, box / 2, iconAt(2 * cx - x0 - ansX, 0, -scale, scale, ansColor)).replace('<svg ', '<svg opacity=".9" ');
         }
 
         // tükörtengely

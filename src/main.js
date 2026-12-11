@@ -1,5 +1,5 @@
 import { TASK_LIST, ICONS } from './tasks/index.js';
-import { sheetHTML, LEVELS } from './sheet.js';
+import { sheetHTML, LEVELS, MAX_TASKS, MAX_PER_TYPE, taskJobs } from './sheet.js';
 import { InkLayer } from './ink.js';
 import { Interactions } from './interact.js';
 import { inject } from '@vercel/analytics';
@@ -86,9 +86,9 @@ function decodeState() {
 const state = decodeState() || structuredClone(DEFAULT);
 
 /* ── típuslista típusonkénti darabszámmal ────────────────── */
-const MAX_PER_TYPE = 10;
 
 function renderTypes() {
+  let sideShown = false;
   const cards = TASK_LIST.map((t) => {
     const n = state.counts[t.id] || 0;
     const card = `<div class="typerow">
@@ -102,14 +102,16 @@ function renderTypes() {
         <button type="button" class="typecount__btn" data-step="-1" data-type="${t.id}" ${n <= 0 ? 'disabled' : ''} aria-label="kevesebb">−</button>
         <span class="typecount__val" data-count="${t.id}">${n}</span>
         <button type="button" class="typecount__btn" data-step="1" data-type="${t.id}" ${n >= MAX_PER_TYPE ? 'disabled' : ''} aria-label="több">+</button>
-        <button type="button" class="typecount__regen" data-regen="${t.id}" title="Új változat ebből a típusból" aria-label="újragenerálás">↻</button>
+        <button type="button" class="typecount__regen" data-regen="${t.id}" title="Új változat ebből a típusból" aria-label="újragenerálás" ${n <= 0 ? 'disabled' : ''}>↻</button>
       </div>
     </div>`;
-    // a két tükörrajz-típus közös beállítása: hol legyen a megadott fél
-    if (t.id === 'tukor' || t.id === 'tukor-kep') {
+    // a két tükörrajz-típus közös beállítása: hol legyen a megadott fél.
+    // A legördülő csak egyszer jelenik meg, az első tükör-típus alatt.
+    if ((t.id === 'tukor' || t.id === 'tukor-kep') && !sideShown) {
+      sideShown = true;
       return `<div class="typewrap">${card}<div class="typeopt">
-      <label class="typeopt__label" for="tukorSide-${t.id}">A megadott fél helye</label>
-      <select id="tukorSide-${t.id}" class="typeopt__select" data-opt="side" name="tukorSide">
+      <label class="typeopt__label" for="tukorSide">A megadott fél helye (mindkét tükörfeladatnál)</label>
+      <select id="tukorSide" class="typeopt__select" data-opt="side" name="tukorSide">
         <option value="mix">felváltva (bal, jobb, bal…)</option>
         <option value="left">bal oldalon</option>
         <option value="right">jobb oldalon</option>
@@ -130,9 +132,11 @@ function totalTasks() {
 function updateTypeCount() {
   const total = totalTasks();
   const kinds = TASK_LIST.filter((t) => (state.counts[t.id] || 0) > 0).length;
-  $('typeCount').textContent = total
-    ? `${kinds} típus · ${total} feladat`
-    : 'válassz legalább egyet';
+  const shown = taskJobs(state).length;
+  let text = total ? `${kinds} típus · ${total} feladat` : 'válassz legalább egyet';
+  // a lapra legfeljebb MAX_TASKS feladat kerül: ezt ne hallgassuk el
+  if (total > shown) text += ` · a lapra ${shown} kerül (max ${MAX_TASKS})`;
+  $('typeCount').textContent = text;
 }
 
 /* a darabszám állítása: 0…10, a kijelölést is szinkronban tartja */
@@ -146,8 +150,10 @@ function setCount(id, n, { rerender = true } = {}) {
   if (val) val.textContent = String(v);
   const minus = document.querySelector(`[data-step="-1"][data-type="${id}"]`);
   const plus = document.querySelector(`[data-step="1"][data-type="${id}"]`);
+  const regen = document.querySelector(`[data-regen="${id}"]`);
   if (minus) minus.disabled = v <= 0;
   if (plus) plus.disabled = v >= MAX_PER_TYPE;
+  if (regen) regen.disabled = v <= 0;
   updateTypeCount();
   if (rerender) { readForm(); render(); }
 }
@@ -203,9 +209,10 @@ function render() {
   ink.attach();
   interactions.attach();
   measureBase();
+  if (window.__refreshUndo) window.__refreshUndo();
 
   const pages = $('previewStage').querySelectorAll('.page').length;
-  const total = totalTasks();
+  const total = taskJobs(state).length; // a lapon tényleg ott lévő feladatok
   $('pageInfo').textContent = `${pages} oldal · ${total} feladat · ${LEVELS[state.level]}`;
 
   history.replaceState(null, '', '?s=' + encodeState(state) + (location.hash.startsWith('#s=') ? '' : location.hash));
@@ -304,7 +311,7 @@ function bind() {
       const picked =
         mode === 'all' ? ids :
         mode === 'random' ? [...ids].sort(() => Math.random() - 0.5).slice(0, 3) :
-        [];
+        []; // 'none' → üres lista: minden nullázva
       for (const id of TASK_LIST.map((x) => x.id)) {
         if (picked.includes(id)) state.counts[id] = 1;
         else delete state.counts[id];
@@ -356,12 +363,20 @@ function bind() {
     $('inkTools').hidden = !on;
     if (on) $('inkHint').hidden = false;
   });
-  $('inkUndo').addEventListener('click', () => ink.undo());
-  $('inkClear').addEventListener('click', () => ink.clear());
-  ink.onChange = (l) => {
-    $('inkUndo').disabled = !l.hasInk;
-    $('inkClear').disabled = !l.hasInk;
+  // a Vissza előbb az interaktív feladat saját műveletét vonja vissza
+  // (sudoku-szám, labirintus-nyom, tükör-cella, talált szó), aztán a vonalat
+  const refreshUndo = () => {
+    $('inkUndo').disabled = !(ink.hasInk || interactions.hasUndo);
+    $('inkClear').disabled = !ink.hasInk;
   };
+  window.__refreshUndo = refreshUndo;
+  interactions.onChange = refreshUndo;
+  $('inkUndo').addEventListener('click', () => {
+    if (!interactions.undo()) ink.undo();
+    refreshUndo();
+  });
+  $('inkClear').addEventListener('click', () => { ink.clear(); refreshUndo(); });
+  ink.onChange = () => refreshUndo();
 
   let rid = null;
   const ro = new ResizeObserver(() => {
@@ -377,8 +392,8 @@ function bind() {
 }
 
 /* ── indítás ─────────────────────────────────────────────── */
-renderTypes();
-syncForm();
+syncForm(); // ebben már benne van a renderTypes()
+
 renderHero();
 render();
 bind();

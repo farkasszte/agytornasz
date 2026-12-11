@@ -317,7 +317,11 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="sudoku"] rect[data-cell]{ cursor:pointer }
 .preview.ink-on .task[data-kind="szokereso"] rect[data-cell]{ cursor:crosshair }
 .preview.ink-on .task[data-kind="labirintus"] .task__body > svg{ cursor:crosshair; touch-action:none }
-.seq__input{ width:100%; border:0; background:#eef4ff; font:inherit; text-align:center; color:#1f4fbf; outline:1px solid #1f4fbf; border-radius:1px }
+/* a húzással vezérelt feladatokon a húzás ne görgessen (mobil/tablet) */
+.preview.ink-on .task[data-kind="szamkereso"] .task__body > svg,
+.preview.ink-on .task[data-kind="szokereso"] .task__body > svg{ cursor:crosshair; touch-action:none }
+.task[data-kind="szamkereso"] .task__body > svg,
+.task[data-kind="szokereso"] .task__body > svg{ touch-action:none }
 .seq__blank.is-ok{ background:#d7f0dd; color:#157a43 }
 .seq__blank.is-bad{ background:#f6d7d2; color:#bd3a2b }
 .page-stack{ overscroll-behavior:contain }
@@ -350,10 +354,6 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
   display:block; min-width:21mm; height:3.6mm; border-bottom:.5pt solid #9aa29e;
   font-style:normal; font-size:7.8pt; padding:0 1mm;
 }
-.sheet-tag{
-  font-size:7pt; letter-spacing:.14em; text-transform:uppercase; color:#59625f;
-  border:0.7pt solid #c3c9c2; padding:.7mm 1.6mm; border-radius:1mm;
-}
 
 .sheet-body{ flex:1; display:flex; flex-direction:column; min-height:0 }
 .task{
@@ -370,7 +370,6 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
   display:inline-block; font-size:6.4pt; padding:.3mm 1.2mm; margin-left:1.5mm;
   border:.5pt solid #b6bdb6; color:#59625f; border-radius:0.8mm; vertical-align:.6pt;
 }
-.task__mark{ font-size:6.4pt; color:#8c948f; margin-left:1.5mm }
 .task__body{ flex:1; min-height:0; display:flex; align-items:center; justify-content:center; overflow:hidden }
 .task__body > svg{ width:100%; height:100%; display:block }
 .task--solo{ justify-content:center }
@@ -422,6 +421,12 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 }
 .numfield__btn:active{ background:#e4eae2 }
 .numfield__btn:disabled{ opacity:.35; cursor:default }
+.numfield__clear{
+  width:100%; margin-top:6px; padding:5px 0; border:0; border-radius:6px;
+  background:rgba(255,255,255,.08); color:#c3cac6; font:inherit; font-size:12px;
+  cursor:pointer;
+}
+.numfield__clear:hover{ background:rgba(255,255,255,.16); color:#f4f5f1 }
 .numfield__val{
   flex:1; min-width:56px; text-align:center; font-size:26px; font-weight:600; padding:6px 0;
   font-variant-numeric:tabular-nums; cursor:ns-resize; user-select:none; touch-action:none;
@@ -495,7 +500,7 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .ledger__col--no li{ color:var(--muted) }
 
 .science__close{
-  max-width:var(--w); margin:36px auto 0; padding:22px var(--pad) 0;
+  margin:36px auto 0; padding:22px var(--pad) 0;
   font-size:15.5px; line-height:1.6; color:var(--ink-2); max-width:76ch;
   border-top:1px solid var(--line);
 }
@@ -571,8 +576,10 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .footer{ background:var(--ink); color:#c3cac6; padding:44px 0 }
 .footer__grid{
   max-width:var(--w); margin:0 auto; padding:0 var(--pad);
-  display:grid; grid-template-columns:1fr 1fr 1fr; gap:28px;
+  display:grid; grid-template-columns:1.1fr .7fr 1.5fr; gap:28px;
+  align-items:start;
 }
+.footer__notes{ display:flex; flex-direction:column; gap:8px }
 .footer__brand{ font-family:var(--display); font-size:16px; color:#f4f5f1 }
 .footer__brand span{ font-family:var(--text); font-size:11px; color:#8b938f; letter-spacing:.01em }
 .footer__note{ font-size:12.5px; line-height:1.55; color:#98a19c }

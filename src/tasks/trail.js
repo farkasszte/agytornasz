@@ -1,5 +1,5 @@
-import { svgWrap, text, line } from '../svg.js';
-import { routeSequence, pathCrossings } from '../route.js';
+import { svgWrap, text } from '../svg.js';
+import { routeSequence, pathCrossings, isSimplePath as isSimple } from '../route.js';
 
 const W = 1000, H = 640;
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -234,6 +234,26 @@ function curveSamples(points, perSeg = 20) {
   return out;
 }
 
+/* A kirajzolt vonal metszései: a Catmull-ív belóghat a töréspontok közé,
+   ezért nem elég a pontláncot nézni — a görbét mintavételezzük. */
+function curveCrossings(points, perSeg = 10) {
+  return pathCrossings(curveSamples(dedupe(points), perSeg));
+}
+
+/* A megoldás kirajzolása: a görbe csak akkor marad, ha nem metszi magát;
+   különben a töréspontos (vagy sarokkerekített) változat, ami biztosan
+   nem hoz be új metszést. */
+function simplePathD(points) {
+  const base = dedupe(points);
+  if (base.length < 2) return '';
+  // finom mintavétel: a görbe belógása csak sűrű mintán látszik
+  if (curveCrossings(base, 18) === 0) return smoothPath(base);
+  if (isSimple(base)) return polyPath(base);
+  const ch = dedupe(chaikin(base, 2));
+  if (isSimple(ch)) return polyPath(ch);
+  return polyPath(base);
+}
+
 function buildPts(nodes, placed) {
   const out = [];
   for (let i = 0; i < nodes.length - 1; i++) {
@@ -301,16 +321,6 @@ function cuts(a, b, c, d) {
   return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
 }
 
-function isSimple(points) {
-  for (let i = 0; i < points.length - 1; i++) {
-    for (let j = i + 1; j < points.length - 1; j++) {
-      if (j === i + 1) continue; // közös végpont, nem metszés
-      if (cuts(points[i], points[i + 1], points[j], points[j + 1])) return false;
-    }
-  }
-  return true;
-}
-
 export default {
   id: 'trail',
   name: 'Szám–betű vonal',
@@ -365,20 +375,30 @@ export default {
     // A lap csak akkor jó, ha az A1B2 sorrendhez is van metszésmentes
     // megoldás — különben új elrendezést sorsolunk. Mindkét sorrend
     // ugyanazt a lapot kapja, ezért a váltás nem rendezi át a köröket.
-    let layout = null, layoutCross = Infinity;
-    for (let attempt = 0; attempt < 14; attempt++) {
+    let layout = null;
+    for (let attempt = 0; attempt < 10; attempt++) {
       const cand = makeLayout();
       if (!cand.nodes) continue; // a szórást nem sikerült kirakni: újra
-      const routed = routeSequence(letterSeqOf(cand.nodes), {
-        nodes: cand.nodes, decoys: cand.route.decoys, width: W, height: H,
-      });
-      const cross = routed ? pathCrossings(routed) : Infinity;
-      if (cross < layoutCross) { layoutCross = cross; layout = { ...cand, routed }; }
-      if (cross === 0) break;
+      // mindkét sorrend ugyanazt a lapot kapja, ezért mindkettőnek
+      // metszésmentesnek kell lennie. Előbb az olcsóbb ellenőrzés: a szám-
+      // sorrend görbéje; csak ha az rendben van, tervezzük meg a betűutat
+      // (az A* a drága művelet).
+      const crossNum = curveCrossings(cand.route.pts.length ? cand.route.pts : cand.nodes);
+      let routed = null;
+      let cross = crossNum;
+      if (crossNum === 0) {
+        routed = routeSequence(letterSeqOf(cand.nodes), {
+          nodes: cand.nodes, decoys: cand.route.decoys, width: W, height: H,
+        });
+        cross = routed ? curveCrossings(routed) : Infinity;
+      }
+      // csak a metszésmentes elrendezést fogadjuk el; ha nincs ilyen, a
+      // kör menti biztonsági háló jön (az mindig metszésmentes)
+      if (cross === 0) { layout = { ...cand, routed }; break; }
     }
     let nodes = layout ? layout.nodes : null;
     const route = layout ? layout.route : { pts: [], decoys: [] };
-    const decoys = route.decoys;
+    let decoys = route.decoys;
 
     // biztonsági háló: kör mentén, szög szerint — garantáltan metszésmentes
     if (!nodes) {
@@ -393,26 +413,59 @@ export default {
     // vezetjük végig (metszésmentesen) — a lap ugyanaz marad.
     let routedPts = (layout && layout.routed) || null;
 
+    const segDist = (p, a, b) => {
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+      return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+    };
+    const nearPath = (d, pts) => pts.some((p, i) => i > 0 && segDist(d, pts[i - 1], p) < 44);
+
+    /* Ha a csapdák miatt nincs metszésmentes betűút (vagy a kapott út mégis
+       metszi magát), csapdák nélkül tervezünk, és a vonalhoz túl közeli
+       csapdákat levesszük a rajzról — így nem marad metsző megoldás. */
+    const planLetter = () => {
+      const seq = letterSeqOf(nodes);
+      const withDecoys = routedPts;
+      const crossWith = withDecoys ? curveCrossings(withDecoys, 18) : Infinity;
+      if (crossWith === 0) return;
+      const free = routeSequence(seq, { nodes, decoys: [], width: W, height: H });
+      if (!free) return;
+      const crossFree = curveCrossings(free, 18);
+      if (crossFree < crossWith) {
+        routedPts = free;
+        decoys = decoys.filter((d) => !nearPath(d, free));
+      }
+    };
+    planLetter();
+
+    // a szám-sorrend vonala is legyen metszésmentes; ha nem, csapdák nélkül
+    // újratervezzük (a csapdák a rajzon maradhatnak, csak nem zavarják az utat)
+    let numPts = route.pts.length ? route.pts : null;
+    const planNum = () => {
+      if (!numPts) return;
+      const cross = curveCrossings(numPts, 18);
+      if (cross === 0) return;
+      const seq = nodes.map((_, i) => i);
+      const free = routeSequence(seq, { nodes, decoys: [], width: W, height: H });
+      if (free && curveCrossings(free, 18) < cross) numPts = free;
+    };
+    planNum();
+
     const body = (answers) => {
       let s = '';
       if (answers) {
-        let d;
+        let pts;
         if (letterFirst) {
           if (!routedPts) {
             const seq = letterSeqOf(nodes);
             routedPts = routeSequence(seq, { nodes, decoys, width: W, height: H }) || seq;
           }
-          // a sarokkerekítés csak akkor marad, ha nem hoz be metszést
-          const base = dedupe(routedPts);
-          let chosen = base;
-          for (const it of [2, 1]) {
-            const cand = dedupe(chaikin(base, it));
-            if (isSimple(cand)) { chosen = cand; break; }
-          }
-          d = polyPath(chosen);
+          pts = routedPts;
         } else {
-          d = smoothPath(route.pts.length ? route.pts : nodes);
+          pts = numPts || nodes;
         }
+        const d = simplePathD(pts);
         s += `<path d="${d}" fill="none" stroke="${opts.color ? '#c2402a' : '#8a9290'}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
       }
       const r = 30;
@@ -420,7 +473,7 @@ export default {
       const letCol = opts.color ? '#bd3a2b' : '#14181a';
       for (const n of nodes) {
         const ring = n.filled ? letCol : '#14181a';
-        const fill = n.filled ? letCol : (opts.color ? '#ffffff' : '#ffffff');
+        const fill = n.filled ? letCol : '#ffffff';
         const textFill = n.filled ? '#ffffff' : (opts.color ? numCol : '#14181a');
         s += `<circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${r}" fill="${fill}" stroke="${ring}" stroke-width="${opts.color ? 2.6 : 2.2}" class="node"/>`;
         s += text(n.x, n.y + 1, n.label, {

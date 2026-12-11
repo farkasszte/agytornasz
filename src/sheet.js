@@ -10,7 +10,34 @@ export const LEVELS = { 1: 'könnyű', 2: 'közepes', 3: 'nehéz' };
    típusnak saját változat-számlálója van (`variants`), így egy típus újra-
    generálása nem nyúl a többihez. */
 export const MAX_PER_TYPE = 10;
-export const MAX_TASKS = 12;
+export const MAX_TASKS = 20;
+
+/* Generálás-cache: a feladatok építése drága (9×9 sudoku visszalépéses
+   keresés, A* útvonal), a kirajzolás (`body`) olcsó. A kulcs a generálást
+   meghatározó beállításokból áll, így a fejléc gépelése vagy a kapcsolók
+   átbillentése nem generál újra. */
+const unitCache = new Map();
+const CACHE_MAX = 240;
+
+function cachedUnit(task, job, cfg, key) {
+  const hit = unitCache.get(key);
+  if (hit) return hit;
+  const rng = new Rng(`${cfg.seed}|${job.id}|${job.k}|${Number(cfg.variants?.[job.id] ?? 0)}|${cfg.level}`);
+  const unit = task.build(rng, cfg.level, {
+    color: cfg.color !== false,
+    palette: PALETTE,
+    side: cfg.side,
+    index: job.k,
+    uid: `${job.id}-${job.k}-${Number(cfg.variants?.[job.id] ?? 0)}`,
+  });
+  if (unitCache.size > CACHE_MAX) unitCache.clear();
+  unitCache.set(key, unit);
+  return unit;
+}
+
+export function clearUnitCache() {
+  unitCache.clear();
+}
 
 export function taskJobs(cfg) {
   const jobs = [];
@@ -33,20 +60,10 @@ export function buildSheet(cfg) {
     const task = TASKS[job.id];
     if (!task) return;
     const variant = Number(cfg.variants?.[job.id] ?? 0);
-    const rng = new Rng(`${cfg.seed}|${job.id}|${job.k}|${variant}|${cfg.level}`);
-    units.push({
-      ...task.build(rng, cfg.level, {
-        color: cfg.color !== false,
-        palette: PALETTE,
-        side: cfg.side,
-        // a típuson belüli sorszám: így az egyik típus újragenerálása nem
-        // tolja el a másik típus feladatainak váltakozó beállításait
-        index: job.k,
-        // determinisztikus egyedi azonosító (a kivágás-maszkokhoz)
-        uid: `${job.id}-${job.k}-${variant}`,
-      }),
-      id: job.id,
-    });
+    // a generálást meghatározó beállítások: a szín és az oldal is számít,
+    // mert a feladat a build során beégeti őket a saját HTML-jébe
+    const key = [cfg.seed, job.id, job.k, variant, cfg.level, cfg.color !== false ? 1 : 0, cfg.side || 'mix', cfg.answers ? 1 : 0].join('|');
+    units.push({ ...cachedUnit(task, job, cfg, key), id: job.id });
   });
 
   // Nagy feladatok (labirintus) külön oldalra, a kicsik párban.

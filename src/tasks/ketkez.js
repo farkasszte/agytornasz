@@ -101,14 +101,18 @@ function waveGrow(n, amp) {
   return pts;
 }
 
-/* hurkok (rugó) */
+/* hurkok (rugó): a haladási tengelyen is van visszakanyarodó tag, ezért a
+   vonal tényleg hurkot vet — a puszta koszinusz csak hullám lenne */
 function loops(n, amp) {
   const pts = [];
-  const steps = 260;
+  const steps = 320;
+  const pitch = 100 / n;
+  const ax = Math.min(30, Math.max(12, amp));
+  const ay = pitch * 0.62; // ennyivel kanyarodik vissza a haladásirányban
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const a = t * n * Math.PI * 2;
-    pts.push({ x: 50 + amp * Math.cos(a), y: 100 * t });
+    pts.push({ x: 50 + ax * Math.cos(a), y: 100 * t + ay * Math.sin(a) });
   }
   return pts;
 }
@@ -199,35 +203,40 @@ function eight(steps = 200) {
   return pts;
 }
 
-/* hurkok egy vízszintes tengelyen */
+/* hurkok egy vízszintes tengelyen (ugyanaz a hurok, elforgatva) */
 function coilAcross(n, amp) {
   const pts = [];
-  const steps = 260;
+  const steps = 320;
+  const pitch = 100 / n;
+  const ay = Math.min(30, Math.max(12, amp));
+  const ax = pitch * 0.62;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const a = t * n * Math.PI * 2;
-    pts.push({ x: 100 * t, y: 50 + amp * Math.cos(a) });
+    pts.push({ x: 100 * t + ax * Math.sin(a), y: 50 + ay * Math.cos(a) });
   }
   return pts;
 }
 
+/* A szint a kanyarok/sűrűség számát állítja: könnyű (1) lazább, nehéz (3)
+   sűrűbb görbét ad — a rács és a vonalvastagság marad. */
 const FAMILIES = {
-  spiralSquare: (rng, level) => spiralSquare([2, 3, 4, 5][rng.int(4)], [16, 12, 10, 8][rng.int(4)]),
-  spiralRound: (rng, level) => spiralRound(2 + rng.int(3) * 0.75),
-  zigzag: (rng, level) => zigzag(5 + rng.int(7)),
-  wave: (rng, level) => wave(2 + rng.int(4) * 0.5, 26 + rng.int(18)),
-  waveGrow: (rng, level) => waveGrow(3 + rng.int(3) * 0.5, 20 + rng.int(16)),
-  loops: (rng, level) => loops(3 + rng.int(6), 18 + rng.int(14)),
-  arcs: (rng, level) => arcs(2 + rng.int(4)),
-  staircase: (rng, level) => staircase(4 + rng.int(6), 60 + rng.int(35)),
-  humps: (rng, level) => humps(3 + rng.int(4)),
-  spikes: (rng, level) => spikes(3 + rng.int(5), 40 + rng.int(40)),
-  tri: () => nested(3, 3),
-  hex: (rng) => nested(6, 2 + rng.int(2)),
-  quad: (rng) => nested(4, 3 + rng.int(2)),
-  star: (rng) => starPoly(5 + rng.int(3), 2 + rng.int(2)),
+  spiralSquare: (rng, level) => spiralSquare(level + 1 + rng.int(2), [16, 13, 11, 9][rng.int(4)]),
+  spiralRound: (rng, level) => spiralRound(1.5 + level * 0.9 + rng.int(3) * 0.25),
+  zigzag: (rng, level) => zigzag(3 + level * 2 + rng.int(3)),
+  wave: (rng, level) => wave(1.5 + level * 0.7 + rng.int(3) * 0.25, 26 + rng.int(18)),
+  waveGrow: (rng, level) => waveGrow(2 + level * 0.7 + rng.int(2) * 0.4, 20 + rng.int(16)),
+  loops: (rng, level) => loops(2 + level + rng.int(3), 18 + rng.int(14)),
+  arcs: (rng, level) => arcs(1 + level + rng.int(2)),
+  staircase: (rng, level) => staircase(2 + level * 2 + rng.int(3), 60 + rng.int(35)),
+  humps: (rng, level) => humps(2 + level + rng.int(2)),
+  spikes: (rng, level) => spikes(2 + level * 2 + rng.int(3), 40 + rng.int(40)),
+  tri: (rng, level) => nested(3, 2 + level),
+  hex: (rng, level) => nested(6, 1 + level),
+  quad: (rng, level) => nested(4, 2 + level),
+  star: (rng, level) => starPoly(4 + level + rng.int(2), 1 + level),
   eight: () => eight(),
-  coilAcross: (rng) => coilAcross(3 + rng.int(4), 22 + rng.int(14)),
+  coilAcross: (rng, level) => coilAcross(2 + level + rng.int(3), 22 + rng.int(14)),
 };
 
 const FAMILY_KEYS = Object.keys(FAMILIES);
@@ -260,6 +269,25 @@ const svgPath = (pts, mode) =>
   'M ' + pts.map((p) => `${sx(p.x, mode).toFixed(1)} ${(TOP_Y + p.y).toFixed(1)}`).join(' L ');
 
 const dot = (x, y, r, fill) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${fill}"/>`;
+
+/* Irányjelző nyilak a megoldókulcson: a vonal mentén haladva mutatják,
+   merre kell a kéznek mennie (a tükörképnél ez a lényeg). */
+function arrows(pts, mode, color) {
+  let s = '';
+  for (const t of [0.2, 0.5, 0.8]) {
+    const i = Math.min(pts.length - 2, Math.max(1, Math.round(t * (pts.length - 1))));
+    const a = pts[i - 1], b = pts[Math.min(i + 1, pts.length - 1)];
+    const x1 = sx(a.x, mode), y1 = TOP_Y + a.y;
+    const x2 = sx(b.x, mode), y2 = TOP_Y + b.y;
+    if (Math.hypot(x2 - x1, y2 - y1) < 2) continue;
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const L = 10, Wd = 5.2;
+    const bx = x2 - L * Math.cos(ang), by = y2 - L * Math.sin(ang);
+    const nx = -Math.sin(ang) * Wd, ny = Math.cos(ang) * Wd;
+    s += `<path d="M${x2.toFixed(1)} ${y2.toFixed(1)} L${(bx + nx).toFixed(1)} ${(by + ny).toFixed(1)} L${(bx - nx).toFixed(1)} ${(by - ny).toFixed(1)} Z" fill="${color}"/>`;
+  }
+  return s;
+}
 
 function makeKetkez({ id, name, hint, pair }) {
   return {
@@ -294,10 +322,15 @@ function makeKetkez({ id, name, hint, pair }) {
       const colorR = opts.color ? '#1f4fbf' : '#14181a';
       const modeR = pair === 'different' ? 'right' : 'mirror';
 
-      const body = () => {
+      const body = (answers) => {
         let s = '';
         s += `<path d="${svgPath(left.pts, 'left')}" fill="none" stroke="${colorL}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>`;
         s += `<path d="${svgPath(right.pts, modeR)}" fill="none" stroke="${colorR}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+        // a kulcson irányjelzők mutatják a haladást
+        if (answers) {
+          s += arrows(left.pts, 'left', colorL);
+          s += arrows(right.pts, modeR, colorR);
+        }
 
         // kezdő- és végpont: a nagyobb pont a kezdés
         const p0L = left.pts[0], p1L = left.pts[left.pts.length - 1];
@@ -312,11 +345,11 @@ function makeKetkez({ id, name, hint, pair }) {
 
       return {
         kind: 'ketkez',
-        title: pair === 'different' ? `${name}: két különböző vonal` : name,
+        title: name,
         instruction:
           pair === 'different'
-            ? 'Tegyél egy-egy ujjad a két nagy pontra, és egyszerre húzd végig mindkét vonalat — a két kéz ugyanabban az ütemben haladjon, akkor is, ha a vonalak különbözőek!'
-            : 'Tegyél egy-egy ujjad a két nagy pontra, és egyszerre húzd végig mindkét vonalat. A két vonal egymás tükörképe, a két kéz egyszerre mozogjon!',
+            ? 'Tegyél egy-egy ujjadat a két nagy pontra, és egyszerre húzd végig mindkét vonalat — a két kéz ugyanabban az ütemben haladjon, akkor is, ha a vonalak különbözőek!'
+            : 'Tegyél egy-egy ujjadat a két nagy pontra, és egyszerre húzd végig mindkét vonalat. A két vonal egymás tükörképe, a két kéz egyszerre mozogjon!',
         weight: 1,
         body,
       };
@@ -326,14 +359,14 @@ function makeKetkez({ id, name, hint, pair }) {
 
 export const ketkezMirror = makeKetkez({
   id: 'ketkez',
-  name: 'Kétkezes vonal',
-  hint: 'két kéz, tükörkép',
+  name: 'Kétkezes vonal (tükör)',
+  hint: 'két kéz, egymás tükörképe',
   pair: 'mirror',
 });
 
 export const ketkezDifferent = makeKetkez({
   id: 'ketkez-par',
-  name: 'Kétkezes vonal',
+  name: 'Kétkezes vonal (eltérő)',
   hint: 'két kéz, két különböző vonal',
   pair: 'different',
 });

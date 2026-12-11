@@ -25,7 +25,7 @@ const MESSAGES = [
   { t: 'ELŐBB NÉZZ, AZTÁN LÉPJ.', max: 1 },
   { t: 'A TÜRELEM TANULHATÓ.', max: 1 },
   { t: 'LASSAN JÁRJ, MESSZIRE LÁSS.', max: 1 },
-  { t: 'KEVES PAPÍR, SOK ÖTLET.', max: 1 },
+  { t: 'KEVÉS PAPÍR, SOK ÖTLET.', max: 1 },
   { t: 'A JÓ MUNKA LASSÚ, DE BIZTOS.', max: 2 },
   { t: 'EGY KIS SZÜNET NAGYOT SEGÍT.', max: 2 },
   { t: 'A CSEND NÉHA A LEGJOBB VÁLASZ.', max: 2 },
@@ -34,6 +34,14 @@ const MESSAGES = [
   { t: 'MA NEM SIETÜNK, MA GONDOLKODUNK.', max: 3 },
   { t: 'A FIGYELEM GYAKOROLHATÓ, HA GYAKORLOD.', max: 3 },
   { t: 'NINCS BUTA KÉRDÉS, CSAK ROSSZ VÁLASZ.', max: 3 },
+  // 1. szint: rövid, ismert betűkészletű mondatok (több változat egy lapon)
+  { t: 'LASSÚ VÍZ PARTOT MOS.', max: 1 },
+  { t: 'KIS KAPU, NAGY HÍR.', max: 1 },
+  { t: 'EGY FAL, EGY KERT.', max: 1 },
+  { t: 'A JÓ SZÓ MEGY, A ROSSZ MARAD.', max: 2 },
+  { t: 'KÉTSZER MÉRJ, EGYSZER VÁGJ.', max: 2 },
+  { t: 'REGGEL ARANY, ESTE SÁRGA.', max: 1 },
+  { t: 'AKI KORÁN KEL, KÉSZÜL.', max: 1 },
 ];
 
 export default {

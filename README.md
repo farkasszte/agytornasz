@@ -1,6 +1,6 @@
 # agytornász — feladatlap-műhely
 
-Nyomtatható, generált agytornász-feladatlapok böngészőben. Tizenkét
+Nyomtatható, generált agytornász-feladatlapok böngészőben. Tizennégy
 feladattípus, A4-es nyomtatás (és PDF a nyomtatási párbeszédből), megoldókulcs,
 kérhető. Típusonként 0–10 darab keverhető egy lapra.
 
@@ -28,7 +28,8 @@ bun run build      # dist/
 bun run preview    # a build ellenőrzése, 3211
 ```
 
-Nincs backend, nincs fiók, nincs analitika: minden a böngészőben készül.
+Nincs backend, nincs fiók: minden a böngészőben készül. A látogatottságot
+anonim, süti nélküli Vercel Analytics méri, személyes adat nélkül.
 
 ## Feladattípusok
 
@@ -68,7 +69,8 @@ harmadik paraméterében kapják meg (`opts.color`).
   lap az előnézetben görgethető. Mobilon ez a gyakorlati mód.
 - A vászon csak az előnézetben létezik: a nyomtatott lapra nem kerül rá, és a
   `#printRoot` másolatban nem is jelenik meg.
-- A rajz nem javítja magát: ez kézírásos megoldás, nem automatikus teszt.
+- Rajz módban a feladat ellenőrzi magát (sorozat, sudoku, keresők, labirintus:
+  zöld/piros jelzés); a szabadkézi rajzot természetesen nem tudja megítélni.
 
 ## Szerkezet
 
@@ -137,7 +139,6 @@ bun scripts/test-puzzles.mjs   # a kirajzolt SVG visszaolvasása:
                                #   tükör: a megoldás tényleg tükröz
                                #   vonal: 1, A, 2, B sorrend
                                #   labirintus: van összefüggő útvonal
-                               #   szín-szó: tinta ≠ szó
 ```
 
 ## Licenc és jogi oldal
@@ -150,7 +151,6 @@ bun scripts/test-puzzles.mjs   # a kirajzolt SVG visszaolvasása:
 
 ## Ismert korlátok
 
-- A szín-szó tábla színes nyomtatást kíván (a feladat lényege a szín).
 - A szókereső 8 irányban dolgozik, a magyar kétjegyű betűk (CS, SZ, GY…)
   külön cellába kerülnek — ez a műfaj szokásos kompromisszuma.
 - A feladatok nem adaptívak: nincs mérés, nincs nehézségállítás játék közben.

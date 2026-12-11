@@ -30,7 +30,6 @@ function countOccurrences(grid, target) {
 function attempt(rng, n, count, len, unique = true) {
   const grid = Array.from({ length: n }, () => Array(n).fill(null));
   const places = [];
-  const used = new Set();
 
   const targets = [];
   while (targets.length < count) {

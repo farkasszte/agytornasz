@@ -29,7 +29,7 @@ vagy fotó nincs a projektben.
 
 | Készlet | Szerzői jog | Licenc |
 |---|---|---|
-| Lucide (53 ikon, `src/icons.js`) | © Lucide Contributors | ISC |
+| Lucide (106 ikon, `src/icons.js`) | © Lucide Contributors | ISC |
 
 Az ISC licenc szövege:
 

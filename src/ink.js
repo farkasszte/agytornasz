@@ -3,14 +3,20 @@
    méretéhez igazítja — így a szabadkézi mód csak azokon a feladatokon
    jelenik meg, amelyeknek nincs saját interakciójuk. */
 
-const PEN = '#1f4fbf';
+import { INK_BLUE } from './palette.js';
+
+const PEN = INK_BLUE;
 const WIDTH = 6; // canvas px (2× méret)
 const SCALE = 2;
 
 export class InkLayer {
   constructor(root) {
     this.root = root;
-    this.strokes = new Map(); // pageIndex -> [stroke, …]
+    this.strokes = new Map(); // taskIndex -> [stroke, …]
+    /* globális lépés-történet: a vonások sorrendje a rajzolás sorrendje,
+       nem a feladat-index — így a Vissza a legutóbbit törli, akkor is,
+       ha közben másik feladatra is rajzoltunk */
+    this.history = [];
     this.active = false;
     this.current = null;
     this.onChange = null;
@@ -40,17 +46,18 @@ export class InkLayer {
 
   clear() {
     this.strokes.clear();
+    this.history.length = 0;
     this.redraw();
   }
 
   undo() {
-    let last = null;
-    for (const [idx, arr] of this.strokes) {
-      if (arr.length) last = { idx, arr };
-    }
-    if (!last) return false;
-    last.arr.pop();
-    this._paint(last.idx);
+    const step = this.history.pop();
+    if (!step) return false;
+    const arr = this.strokes.get(step.idx) || [];
+    const i = arr.indexOf(step.stroke);
+    if (i >= 0) arr.splice(i, 1);
+    if (!arr.length) this.strokes.delete(step.idx);
+    this._paint(step.idx);
     this._changed();
     return true;
   }
@@ -111,6 +118,7 @@ export class InkLayer {
       this.current = { points: [this._pt(canvas, e)] };
       if (!this.strokes.has(idx)) this.strokes.set(idx, []);
       this.strokes.get(idx).push(this.current);
+      this.history.push({ idx, stroke: this.current });
       this._paint(idx);
     };
 

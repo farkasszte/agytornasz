@@ -2,19 +2,48 @@
    szabálya szerint lehet dolgozni. Csak akkor aktív, ha a „Rajz mód" be van
    kapcsolva — így a nyomtatás és a megoldókulcs változatlan marad. */
 
-import { openNumberPad } from './numpad.js';
+import { openNumberPad, closeNumberPad } from './numpad.js';
+import { INK_BLUE, INK_GREEN, INK_RED } from './palette.js';
 
-const OK = '#157a43';
-const BAD = '#bd3a2b';
-const INK = '#1f4fbf';
+const OK = INK_GREEN;
+const BAD = INK_RED;
+const INK = INK_BLUE;
 
 export class Interactions {
   constructor(root) {
     this.root = root;
     this.active = false;
+    /* Visszavonás: minden feladat a saját műveletét teszi be ide, így a
+       „Vissza” gomb az egész lapon időrendben működik (a szabadkézi vonalak
+       történetét az InkLayer vezeti, lásd main.js). */
+    this.undoStack = [];
+    this._applying = false;
+    this.onChange = null; // a Vissza gomb állapotának frissítéséhez
+  }
+
+  _pushUndo(fn) {
+    if (this._applying) return;
+    this.undoStack.push(fn);
+    if (this.undoStack.length > 200) this.undoStack.shift();
+    this.onChange?.(this);
+  }
+
+  get hasUndo() {
+    return this.undoStack.length > 0;
+  }
+
+  undo() {
+    const fn = this.undoStack.pop();
+    if (!fn) return false;
+    this._applying = true;
+    try { fn(); } finally { this._applying = false; }
+    this.onChange?.(this);
+    return true;
   }
 
   attach() {
+    closeNumberPad();
+    this.undoStack = [];
     this.root.querySelectorAll('.task[data-kind]').forEach((task) => {
       const kind = task.dataset.kind;
       if (kind === 'tukor') this._tukor(task);
@@ -27,17 +56,22 @@ export class Interactions {
 
   setActive(on) {
     this.active = !!on;
+    if (!this.active) closeNumberPad(); // ne maradjon lebegő számbeíró
   }
 
   /* ── tükör: kattintás = fest / radíroz ── */
   _tukor(task) {
     task.querySelectorAll('rect[data-cell]').forEach((cell) => {
       cell.style.cursor = 'pointer';
+      const paint = (on) => {
+        cell.dataset.mark = on ? '1' : '0';
+        cell.setAttribute('fill', on ? '#14181a' : '#ffffff');
+      };
       cell.addEventListener('click', () => {
         if (!this.active) return;
-        const on = cell.dataset.mark === '1';
-        cell.dataset.mark = on ? '0' : '1';
-        cell.setAttribute('fill', on ? '#ffffff' : '#14181a');
+        const was = cell.dataset.mark === '1';
+        paint(!was);
+        this._pushUndo(() => paint(was));
       });
     });
   }
@@ -55,24 +89,34 @@ export class Interactions {
           const shown = row ? [...row.querySelectorAll('.seq__val')] : [];
           start = Number(shown[shown.length - 1]?.textContent) || 0;
         }
+        const apply = (v) => {
+          if (v == null) {
+            span.dataset.answer = '';
+            span.textContent = '';
+          } else {
+            span.dataset.answer = String(v);
+            span.textContent = String(v);
+          }
+          // amíg a sor nincs teljesen kitöltve, nincs helyesség-visszajelzés
+          const row = span.closest('.seq__row');
+          const blanks = row ? [...row.querySelectorAll('.seq__blank')] : [span];
+          const full = blanks.every((b) => String(b.dataset.answer || '').trim() !== '');
+          for (const b of blanks) {
+            b.classList.remove('is-ok', 'is-bad');
+            if (!full) continue;
+            const ok = Number(b.dataset.answer) === Number(b.dataset.v);
+            b.classList.add(ok ? 'is-ok' : 'is-bad');
+          }
+        };
         openNumberPad(span, {
           min: 0,
           max: 999,
           value: start,
           title: 'Hiányzó szám',
           onCommit: (v) => {
-            span.dataset.answer = String(v);
-            span.textContent = String(v);
-            // amíg a sor nincs teljesen kitöltve, nincs helyesség-visszajelzés
-            const row = span.closest('.seq__row');
-            const blanks = row ? [...row.querySelectorAll('.seq__blank')] : [span];
-            const full = blanks.every((b) => String(b.dataset.answer || '').trim() !== '');
-            for (const b of blanks) {
-              b.classList.remove('is-ok', 'is-bad');
-              if (!full) continue;
-              const ok = Number(b.dataset.answer) === Number(b.dataset.v);
-              b.classList.add(ok ? 'is-ok' : 'is-bad');
-            }
+            const prev = span.dataset.answer === '' || span.dataset.answer == null ? null : Number(span.dataset.answer);
+            apply(v);
+            this._pushUndo(() => apply(prev));
           },
         });
       });
@@ -137,6 +181,11 @@ export class Interactions {
     };
 
     const writeCell = (r, c, v) => {
+      if (v == null) {
+        userText(r, c)?.remove();
+        refresh();
+        return;
+      }
       let t = userText(r, c);
       if (!t) {
         t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
@@ -169,7 +218,11 @@ export class Interactions {
           value: existing ? Number(existing.textContent) : 1,
           title: `${r + 1}. sor, ${c + 1}. oszlop`,
           avoid: gridRect(),
-          onCommit: (v) => writeCell(r, c, v),
+          onCommit: (v) => {
+            const prev = userText(r, c)?.textContent;
+            writeCell(r, c, v);
+            this._pushUndo(() => writeCell(r, c, prev ? Number(prev) : null));
+          },
         });
       });
     }
@@ -215,6 +268,17 @@ export class Interactions {
       keep.setAttribute('stroke-width', '2.4');
       svg.appendChild(keep);
       this._strike(svg, res.word);
+      const strike = svg.querySelector(`[data-mark-strike="1"][data-for="${res.word}"]`);
+      const target = svg.querySelector(`[data-target="${res.word}"]`);
+      this._pushUndo(() => {
+        keep.remove();
+        found.delete(res.word);
+        if (strike) {
+          for (const n of strike._faded || []) n.removeAttribute('opacity');
+          strike.remove();
+        }
+        if (target) target.dataset.struck = '0';
+      });
     });
   }
 
@@ -224,15 +288,19 @@ export class Interactions {
     if (!el || el.dataset.struck === '1') return;
     el.dataset.struck = '1';
     const isRect = el.tagName.toLowerCase() === 'rect';
+    const faded = [];
     if (isRect) {
       // a számkeresőnél a cél egy fehér téglalap: a számjegyeket halványítjuk
       let node = el.nextElementSibling;
-      while (node && node.tagName.toLowerCase() === 'text') {
-        node.setAttribute('opacity', '0.5');
-        node = node.nextElementSibling;
-      }
+      /* A színes módban a számjegyek elé egy színes sáv kerül, ezért nem
+       elég a közvetlen testvéreket nézni: a következő célpontig megyünk. */
+    while (node && !node.hasAttribute?.('data-target')) {
+      if (node.tagName.toLowerCase() === 'text') { node.setAttribute('opacity', '0.5'); faded.push(node); }
+      node = node.nextElementSibling;
+    }
     } else {
       el.setAttribute('opacity', '0.5');
+      faded.push(el);
     }
     const b = el.getBBox();
     const y = b.y + b.height * 0.62;
@@ -246,6 +314,8 @@ export class Interactions {
     line.setAttribute('stroke-linecap', 'round');
     line.setAttribute('pointer-events', 'none');
     line.setAttribute('data-mark-strike', '1');
+    line.setAttribute('data-for', word);
+    line._faded = faded; // a visszavonás visszaállítja a halványítást
     el.parentNode.appendChild(line);
   }
 
@@ -365,6 +435,7 @@ export class Interactions {
     let poly = null;
     let pts = [];
     let lastCell = null;
+    const traces = [];
 
     const toSvg = (e) => {
       const p = svg.createSVGPoint();
@@ -403,6 +474,11 @@ export class Interactions {
       poly.setAttribute('opacity', '0.9');
       poly.setAttribute('data-trace', '1');
       svg.appendChild(poly);
+      traces.push(poly);
+      this._pushUndo(() => {
+        const last = traces.pop();
+        if (last) last.remove();
+      });
       pts = [p];
       lastCell = cell;
       poly.setAttribute('points', `${p.x},${p.y}`);

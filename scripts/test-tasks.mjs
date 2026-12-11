@@ -2,7 +2,7 @@
    Futtatás: bun scripts/test-tasks.mjs  (vagy node --experimental-... )
    Cél: kivétel nélkül generáljon, és ne szivárogjon NaN / undefined a kimenetbe. */
 import { TASK_LIST } from '../src/tasks/index.js';
-import { buildSheet, sheetHTML } from '../src/sheet.js';
+import { buildSheet, sheetHTML, MAX_TASKS } from '../src/sheet.js';
 import { Rng } from '../src/rng.js';
 
 const bad = ['NaN', 'undefined', 'Infinity', '[object', 'null'];
@@ -68,7 +68,7 @@ for (const task of TASK_LIST) {
   }
 }
 
-// Lapösszeállítás: típusonkénti darabszám (0–10), összesen legfeljebb 12
+// Lapösszeállítás: típusonkénti darabszám (0–10), összesen legfeljebb MAX_TASKS
 const ids = TASK_LIST.map((t) => t.id);
 for (const n of [1, 2, 4, 9]) {
   for (const per of [1, 2, 3]) {
@@ -76,7 +76,7 @@ for (const n of [1, 2, 4, 9]) {
       const picked = ids.slice(0, n);
       const counts = {};
       picked.forEach((id) => { counts[id] = per; });
-      const total = Math.min(12, picked.length * per);
+      const total = Math.min(MAX_TASKS, picked.length * per);
       const html = sheetHTML({ counts, level, seed: 321, answers: true, head: { name: 'N', date: 'D', group: 'C' } });
       const pages = (html.match(/class="page/g) || []).length;
       if (pages < 2) { errors++; console.log(`Kevés oldal: ${n} típus × ${per}`); }

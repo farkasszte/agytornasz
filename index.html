@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agytornász — nyomtatatható feladatlapok, őszinte felirattal</title>
-<meta name="description" content="Generált, nyomtatható agytornász-feladatlapok 12 feladattípusból, A4-ben, PDF-be is. A gyakorlatok jó szünetet adnak; fejlesztő hatást nem ígérünk, mert arra nincs bizonyíték.">
-<meta property="og:title" content="Agytornász — nyomtatatható feladatlapok">
-<meta property="og:description" content="Tizenkét generált feladattípus, A4-es nyomtatás, megoldókulcs. Játék, nem terápia.">
+<title>Agytornász — nyomtatható feladatlapok, őszinte felirattal</title>
+<meta name="description" content="Generált, nyomtatható agytornász-feladatlapok 14 feladattípusból, A4-ben, PDF-be is. A gyakorlatok jó szünetet adnak; fejlesztő hatást nem ígérünk, mert arra nincs bizonyíték.">
+<meta property="og:title" content="Agytornász — nyomtatható feladatlapok">
+<meta property="og:description" content="Tizennégy generált feladattípus, A4-es nyomtatás, megoldókulcs. Játék, nem terápia.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2314181a'/%3E%3Cg stroke='%23ffe066' stroke-width='2.2'%3E%3Cpath d='M6 12h20M6 20h20M12 6v20M20 6v20'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="./src/fonts.css">
@@ -48,8 +48,8 @@
           <h1>Agytornász.<br><span class="dim">Nem agyfejlesztés.</span></h1>
 
           <p class="lede">
-            Kilenc feladattípusból generálunk nyomtatható A4-es lapot: számkeresőt, labirintust,
-            szókeresőt, minisudokut és társait. Beállítod, kattintasz, nyomtatsz.
+            Tizennégy feladattípusból generálunk nyomtatható A4-es lapot: számkeresőt, labirintust,
+            szókeresőt, sudokut és társait. Beállítod, kattintasz, nyomtatsz.
             A lapok jó szünetet és jó játékot adnak — fejlesztő hatást viszont nem ígérünk,
             mert ilyet a kutatások nem találtak.
           </p>
@@ -60,10 +60,10 @@
           </div>
 
           <dl class="facts">
-            <div><dt>9</dt><dd>feladattípus, mind generált</dd></div>
+            <div><dt>14</dt><dd>feladattípus, mind generált</dd></div>
             <div><dt>A4</dt><dd>nyomtatásra méretezve</dd></div>
             <div><dt>∞</dt><dd>változat, mindig más sorrend</dd></div>
-            <div><dt>0</dt><dd>regisztráció, reklám, adatgyűjtés</dd></div>
+            <div><dt>0</dt><dd>regisztráció, reklám, süti</dd></div>
           </dl>
         </div>
 
@@ -95,6 +95,7 @@
             <div class="field__tools">
               <button type="button" class="linkbtn" data-types="all">Mind</button>
               <button type="button" class="linkbtn" data-types="random">Véletlen három</button>
+              <button type="button" class="linkbtn" data-types="none">Nullázás</button>
             </div>
           </fieldset>
 
@@ -350,7 +351,7 @@
         </details>
         <details>
           <summary>Használhatom táblagépen, nyomtatás nélkül?</summary>
-          <p>Igen. A „Rajz mód” bekapcsolásával ujjal vagy tollal dolgozhatsz a lapon, a nagyítással pedig közelebb hozhatod a feladatot. A vonalak nem kerülnek a nyomtatott lapra, és nem javítják ki magukat — ez kézírásos megoldás, nem automatikus teszt.</p>
+          <p>Igen. A „Rajz mód” bekapcsolásával ujjal vagy tollal dolgozhatsz a lapon, a nagyítással pedig közelebb hozhatod a feladatot. A vonalak nem kerülnek a nyomtatott lapra. A vonalas feladatokat kézzel kell megoldani (azt nem tudja megítélni), a többit viszont ellenőrzi: a sorozat, a sudoku, a szám- és szókereső, valamint a labirintus zöld vagy piros jelzést ad, ha végigértél.</p>
         </details>
         <details>
           <summary>Mennyi idő egy lap kitöltése?</summary>
@@ -458,14 +459,16 @@
     <div class="footer__grid">
       <p class="footer__brand">agytornász — feladatlap-műhely<br><span>Betűtípusok: Zilla Slab, IBM Plex Sans — SIL Open Font License</span></p>
       <p class="footer__links"><a href="#impresszum">Impresszum</a> · <a href="#adatkezeles">Adatkezelés</a> · <a href="#forrasok">Források</a></p>
-      <p class="footer__note">
-        Ez az oldal független: nem áll kapcsolatban egyetlen agytorna-termékkel vagy annak
-        forgalmazójával sem, és nem értékesít semmilyen programot.
-      </p>
-      <p class="footer__note">
-        Az oldal nem nyújt orvosi, pszichológiai vagy gyógypedagógiai tanácsot.
-        Diagnózist és fejlesztési tervet szakember ad.
-      </p>
+      <div class="footer__notes">
+        <p class="footer__note">
+          Ez az oldal független: nem áll kapcsolatban egyetlen agytorna-termékkel vagy annak
+          forgalmazójával sem, és nem értékesít semmilyen programot.
+        </p>
+        <p class="footer__note">
+          Az oldal nem nyújt orvosi, pszichológiai vagy gyógypedagógiai tanácsot.
+          Diagnózist és fejlesztési tervet szakember ad.
+        </p>
+      </div>
     </div>
   </footer>
 </div>
