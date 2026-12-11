@@ -1,4 +1,5 @@
-import { svgWrap, text } from '../svg.js';
+import { svgWrap, text, line } from '../svg.js';
+import { routeSequence, pathCrossings } from '../route.js';
 
 const W = 1000, H = 640;
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -158,6 +159,41 @@ function crControls(p0, p1, p2, p3, alpha = 0.5) {
   };
 }
 
+/* Enyhe sarokkerekítés a bejárt útvonalra (Chaikin), hogy ne legyen
+   szögletes — az útvonaltervezés adta pontláncot nem szabad Catmull-Rommal
+   simítani, mert az átlóghatna a kikerült akadályokon. */
+function chaikin(points, iterations = 1) {
+  let pts = points;
+  for (let it = 0; it < iterations; it++) {
+    if (pts.length < 3) return pts;
+    const out = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      out.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
+      out.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
+    }
+    out.push(pts[pts.length - 1]);
+    pts = out;
+  }
+  return pts;
+}
+
+/* a szomszédos, gyakorlatilag egybeeső pontok kiszűrése (a Chaikin és a
+   kerekítés miatt 0 px-es szakaszok keletkezhetnek) */
+function dedupe(points, min = 0.6) {
+  const out = [];
+  for (const p of points) {
+    const last = out[out.length - 1];
+    if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= min) out.push(p);
+  }
+  return out.length >= 2 ? out : points;
+}
+
+function polyPath(points) {
+  if (!points.length) return '';
+  return points.map((p, i) => `${i ? 'L' : 'M'} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ');
+}
+
 function smoothPath(points) {
   if (points.length < 2) return '';
   let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
@@ -297,27 +333,51 @@ export default {
     };
 
     // több indulásból a legnagyobb legkisebb szögű láncot tartjuk meg
-    let nodes = null, bestApex = -1, bestLen = Infinity;
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const pts = scatter(rng, total, pad);
-      if (!pts) continue;
-      for (let k = 0; k < 6; k++) {
-        const order = shorten(pts, untangle(pts, rng));
-        const cand = order.map((pi, i) => ({ x: pts[pi].x, y: pts[pi].y, ...tag(i) }));
-        if (!isSimple(cand)) continue;
-        const apex = sharpest(pts, order);
-        const len = pathLength(pts, order);
-        if (apex > bestApex + 3 || (apex >= bestApex - 3 && len < bestLen - 1)) {
-          nodes = cand;
-          bestApex = apex;
-          bestLen = len;
+    const makeLayout = () => {
+      let cand = null, bestApex = -1, bestLen = Infinity;
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const pts = scatter(rng, total, pad);
+        if (!pts) continue;
+        for (let k = 0; k < 6; k++) {
+          const order = shorten(pts, untangle(pts, rng));
+          const c = order.map((pi, i) => ({ x: pts[pi].x, y: pts[pi].y, ...tag(i) }));
+          if (!isSimple(c)) continue;
+          const apex = sharpest(pts, order);
+          const len = pathLength(pts, order);
+          if (apex > bestApex + 3 || (apex >= bestApex - 3 && len < bestLen - 1)) {
+            cand = c;
+            bestApex = apex;
+            bestLen = len;
+          }
         }
+        if (bestApex >= 32) break;
       }
-      if (bestApex >= 32) break;
-    }
+      // csapdák az útvonalra: a vonal félkörös kitérővel kerüli ki őket
+      const r = cand ? routeWithDecoys(cand, rng, decoyCount) : { pts: [], decoys: [] };
+      return { nodes: cand, route: r };
+    };
 
-    // csapdák az útvonalra: a vonal félkörös kitérővel kerüli ki őket
-    const route = nodes ? routeWithDecoys(nodes, rng, decoyCount) : { pts: [], decoys: [] };
+    const letterSeqOf = (list) =>
+      list.map((n, i) => ({ n, rank: i % 2 === 0 ? i + 1 : i - 1 }))
+        .sort((a, b) => a.rank - b.rank)
+        .map((x) => x.n);
+
+    // A lap csak akkor jó, ha az A1B2 sorrendhez is van metszésmentes
+    // megoldás — különben új elrendezést sorsolunk. Mindkét sorrend
+    // ugyanazt a lapot kapja, ezért a váltás nem rendezi át a köröket.
+    let layout = null, layoutCross = Infinity;
+    for (let attempt = 0; attempt < 14; attempt++) {
+      const cand = makeLayout();
+      if (!cand.nodes) continue; // a szórást nem sikerült kirakni: újra
+      const routed = routeSequence(letterSeqOf(cand.nodes), {
+        nodes: cand.nodes, decoys: cand.route.decoys, width: W, height: H,
+      });
+      const cross = routed ? pathCrossings(routed) : Infinity;
+      if (cross < layoutCross) { layoutCross = cross; layout = { ...cand, routed }; }
+      if (cross === 0) break;
+    }
+    let nodes = layout ? layout.nodes : null;
+    const route = layout ? layout.route : { pts: [], decoys: [] };
     const decoys = route.decoys;
 
     // biztonsági háló: kör mentén, szög szerint — garantáltan metszésmentes
@@ -329,23 +389,31 @@ export default {
       });
     }
 
+    // A1B2: a körök sorrendje más, ezért a vonalat útvonaltervezéssel
+    // vezetjük végig (metszésmentesen) — a lap ugyanaz marad.
+    let routedPts = (layout && layout.routed) || null;
+
     const body = (answers) => {
       let s = '';
       if (answers) {
-        // A → 1 → B → 2 sorrendnél ugyanazokon a körökön megy át a vonal,
-        // csak más sorrendben: a szám mindig a párja után következik.
-        const pts = letterFirst
-          ? nodes.map((n, i) => ({ n, rank: i % 2 === 0 ? i + 1 : i - 1 }))
-                 .sort((a, b) => a.rank - b.rank)
-                 .map((x) => x.n)
-          : (route.pts.length ? route.pts : nodes);
-        const d = smoothPath(pts);
-        // A1B2-nél a vonal keresztezheti a csapdákat: fehér alávetés, hogy
-        // átlátszódjon, melyik kör tartozik a lánchoz és melyik nem.
+        let d;
         if (letterFirst) {
-          s += `<path d="${d}" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>`;
+          if (!routedPts) {
+            const seq = letterSeqOf(nodes);
+            routedPts = routeSequence(seq, { nodes, decoys, width: W, height: H }) || seq;
+          }
+          // a sarokkerekítés csak akkor marad, ha nem hoz be metszést
+          const base = dedupe(routedPts);
+          let chosen = base;
+          for (const it of [2, 1]) {
+            const cand = dedupe(chaikin(base, it));
+            if (isSimple(cand)) { chosen = cand; break; }
+          }
+          d = polyPath(chosen);
+        } else {
+          d = smoothPath(route.pts.length ? route.pts : nodes);
         }
-        s += `<path d="${d}" fill="none" stroke="${opts.color ? '#c2402a' : '#8a9290'}" stroke-width="2.8" stroke-linecap="round" opacity=".85"/>`;
+        s += `<path d="${d}" fill="none" stroke="${opts.color ? '#c2402a' : '#8a9290'}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
       }
       const r = 30;
       const numCol = opts.color ? '#1f4fbf' : '#14181a';
@@ -374,7 +442,7 @@ export default {
     return {
       title: 'Szám–betű vonal',
       instruction: letterFirst
-        ? 'Kösd össze a pontokat sorban: A → 1 → B → 2 → C → 3, egészen a végéig. Az üres, szaggatott körök nem állomások — nem kell összekötni őket. A ceruzát nem kell felemelni; ebben a változatban a vonal keresztezheti önmagát.'
+        ? 'Kösd össze a pontokat sorban: A → 1 → B → 2 → C → 3, egészen a végéig. Az üres, szaggatott körök csapdák: a vonal nem mehet át rajtuk, ki kell kerülni őket. A vonal kanyaroghat, de nem keresztezi önmagát, és nem kell felemelni a ceruzát.'
         : 'Kösd össze a pontokat sorban: 1 → A → 2 → B → 3 → C, egészen a végéig. Az üres, szaggatott körök csapdák: a vonal nem mehet át rajtuk, ki kell kerülni őket. A vonal nem keresztezi önmagát, és nem kell felemelni a ceruzát.',
       weight: 1,
       body,
