@@ -23,19 +23,16 @@ export function openNumberPad(anchor, opts = {}) {
   const pad = document.createElement('div');
   pad.className = 'numfield';
   pad.setAttribute('role', 'dialog');
-  pad.setAttribute('aria-label', title);
+  pad.setAttribute('aria-label', title || 'Szám');
   pad.innerHTML = `
-    <div class="numfield__title">${title}</div>
     <div class="numfield__row">
       <button type="button" class="numfield__btn" data-step="-1" aria-label="Csökkentés">−</button>
       <div class="numfield__val" tabindex="0" role="spinbutton">${val}</div>
       <button type="button" class="numfield__btn" data-step="1" aria-label="Növelés">+</button>
-    </div>
-    <div class="numfield__foot"><button type="button" class="numfield__ok">Kész</button></div>`;
+    </div>`;
   document.body.appendChild(pad);
 
   const valEl = pad.querySelector('.numfield__val');
-  const okBtn = pad.querySelector('.numfield__ok');
 
   const show = () => {
     valEl.textContent = String(val);
@@ -126,7 +123,6 @@ export function openNumberPad(anchor, opts = {}) {
     if (onCommit) onCommit(v);
   }
 
-  okBtn.addEventListener('click', commit);
   valEl.focus({ preventScroll: true });
 
   current = {
