@@ -14,6 +14,7 @@ const DEFAULT = {
   answers: true,
   color: true,
   side: 'mix',
+  sideKep: 'mix',
   head: { name: '', date: '', group: '' },
   customWords: '',
   customMsg: '',
@@ -34,6 +35,7 @@ function encodeState(s) {
   if (!s.answers) obj.a = 0;
   if (s.color === false) obj.k = 0;
   if (s.side === 'left' || s.side === 'right') obj.f = s.side;
+  if (s.sideKep === 'left' || s.sideKep === 'right') obj.fk = s.sideKep;
 
   const h = {};
   if (s.head?.name) h.name = s.head.name;
@@ -87,6 +89,8 @@ function decodeState() {
         if (known(id) && Number.isFinite(n) && n > 0) variants[id] = n;
       }
     }
+    const side = o.f === 'left' ? 'left' : o.f === 'right' ? 'right' : 'mix';
+    const sideKep = o.fk === 'left' ? 'left' : o.fk === 'right' ? 'right' : (o.fk === 'mix' ? 'mix' : side);
     return {
       counts,
       variants,
@@ -94,7 +98,8 @@ function decodeState() {
       seed: Number.isFinite(o.s) ? o.s : 1842,
       answers: o.a !== 0,
       color: o.k !== 0,
-      side: o.f === 'left' ? 'left' : o.f === 'right' ? 'right' : 'mix',
+      side,
+      sideKep,
       head: { name: o.h?.name || '', date: o.h?.date || '', group: o.h?.group || '' },
       customWords: typeof o.cw === 'string' ? o.cw.slice(0, 300) : '',
       customMsg: typeof o.cm === 'string' ? o.cm.slice(0, 140) : '',
@@ -112,7 +117,6 @@ const state = decodeState() || structuredClone(DEFAULT);
 let refreshUndo = () => {};
 
 function renderTypes() {
-  let sideShown = false;
   const cards = TASK_LIST.map((t) => {
     const n = state.counts[t.id] || 0;
     const card = `<div class="typerow">
@@ -143,13 +147,21 @@ function renderTypes() {
       <input type="text" id="customMsg" class="typeopt__input" placeholder="pl. BOLDOG SZÜLINAPOT!" maxlength="140">
     </div></div>`;
     }
-    // a két tükörrajz-típus közös beállítása: hol legyen a megadott fél.
-    // A legördülő csak egyszer jelenik meg, az első tükör-típus alatt.
-    if ((t.id === 'tukor' || t.id === 'tukor-kep') && !sideShown) {
-      sideShown = true;
+    // a tükörrajz és a tükörkép külön választható oldal-beállítást kap
+    if (t.id === 'tukor') {
       return `<div class="typewrap">${card}<div class="typeopt">
-      <label class="typeopt__label" for="tukorSide">A megadott fél helye (mindkét tükörfeladatnál)</label>
+      <label class="typeopt__label" for="tukorSide">A megadott fél helye</label>
       <select id="tukorSide" class="typeopt__select" data-opt="side" name="tukorSide">
+        <option value="mix">felváltva (bal, jobb, bal…)</option>
+        <option value="left">bal oldalon</option>
+        <option value="right">jobb oldalon</option>
+      </select>
+    </div></div>`;
+    }
+    if (t.id === 'tukor-kep') {
+      return `<div class="typewrap">${card}<div class="typeopt">
+      <label class="typeopt__label" for="tukorKepSide">A megadott fél helye</label>
+      <select id="tukorKepSide" class="typeopt__select" data-opt="sideKep" name="tukorKepSide">
         <option value="mix">felváltva (bal, jobb, bal…)</option>
         <option value="left">bal oldalon</option>
         <option value="right">jobb oldalon</option>
@@ -159,7 +171,8 @@ function renderTypes() {
     return `<div class="typewrap">${card}</div>`;
   });
   $('typeList').innerHTML = cards.join('');
-  document.querySelectorAll('[data-opt="side"]').forEach((s) => { s.value = state.side || 'mix'; });
+  if ($('tukorSide')) $('tukorSide').value = state.side || 'mix';
+  if ($('tukorKepSide')) $('tukorKepSide').value = state.sideKep || 'mix';
   if ($('customWords')) $('customWords').value = state.customWords || '';
   if ($('customMsg')) $('customMsg').value = state.customMsg || '';
   updateTypeCount();
@@ -216,7 +229,8 @@ function syncForm() {
   $('fName').value = state.head.name;
   $('fDate').value = state.head.date;
   $('fGroup').value = state.head.group;
-  document.querySelectorAll('[data-opt="side"]').forEach((s) => { s.value = state.side || 'mix'; });
+  if ($('tukorSide')) $('tukorSide').value = state.side || 'mix';
+  if ($('tukorKepSide')) $('tukorKepSide').value = state.sideKep || 'mix';
 }
 
 function readForm() {
@@ -225,8 +239,10 @@ function readForm() {
   state.seed = Number.isFinite(seed) ? Math.min(999999, Math.max(1, seed)) : 1842;
   state.answers = $('answers').checked;
   state.color = $('colorOn').checked;
-  const sideSel = document.querySelector('[data-opt="side"]');
-  state.side = ['left', 'right', 'mix'].includes(sideSel?.value) ? sideSel.value : 'mix';
+  const s1 = $('tukorSide')?.value;
+  const s2 = $('tukorKepSide')?.value;
+  state.side = ['left', 'right', 'mix'].includes(s1) ? s1 : 'mix';
+  state.sideKep = ['left', 'right', 'mix'].includes(s2) ? s2 : 'mix';
   state.head = { name: $('fName').value.trim(), date: $('fDate').value.trim(), group: $('fGroup').value.trim() };
   state.customWords = ($('customWords')?.value || '').trim();
   state.customMsg = ($('customMsg')?.value || '').trim();
@@ -332,10 +348,6 @@ function bind() {
       readForm();
       render();
       return;
-    }
-    if (e.target.dataset && e.target.dataset.opt === 'side') {
-      const v = e.target.value;
-      document.querySelectorAll('[data-opt="side"]').forEach((s) => { s.value = v; });
     }
     readForm();
     render();

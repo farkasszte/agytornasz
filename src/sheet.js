@@ -20,18 +20,20 @@ export const MAX_TASKS = 20;
 const unitCache = new Map();
 const CACHE_MAX = 240;
 
-function cachedUnit(task, job, cfg, key) {
+function cachedUnit(task, job, cfg, side, key) {
   const hit = unitCache.get(key);
   if (hit) return hit;
-  const rng = new Rng(`${cfg.seed}|${job.id}|${job.k}|${Number(cfg.variants?.[job.id] ?? 0)}|${cfg.level}`);
+  const variant = Number(cfg.variants?.[job.id] ?? 0);
+  const rng = new Rng(`${cfg.seed}|${job.id}|${job.k}|${variant}|${cfg.level}`);
   const unit = task.build(rng, cfg.level, {
     color: cfg.color !== false,
     palette: PALETTE,
-    side: cfg.side,
+    side,
+    deckSeed: `${cfg.seed}|${job.id}|${variant}|${cfg.level}`,
     customWords: cfg.customWords || '',
     customMsg: cfg.customMsg || '',
     index: job.k,
-    uid: `${job.id}-${job.k}-${Number(cfg.variants?.[job.id] ?? 0)}`,
+    uid: `${job.id}-${job.k}-${variant}`,
   });
   if (unitCache.size > CACHE_MAX) unitCache.clear();
   unitCache.set(key, unit);
@@ -66,11 +68,12 @@ export function buildSheet(cfg) {
     // a generálást meghatározó beállítások: a szín és az oldal is számít,
     // mert a feladat a build során beégeti őket a saját HTML-jébe.
     // Az `answers` NEM: az csak a body(answers) híváskor számít.
+    const side = job.id === 'tukor-kep' ? (cfg.sideKep || cfg.side || 'mix') : (cfg.side || 'mix');
     const extra = job.id === 'szokereso' ? (cfg.customWords || '')
       : job.id === 'jelkod' ? (cfg.customMsg || '')
       : '';
-    const key = [cfg.seed, job.id, job.k, variant, cfg.level, cfg.color !== false ? 1 : 0, cfg.side || 'mix', extra].join('|');
-    units.push({ ...cachedUnit(task, job, cfg, key), id: job.id });
+    const key = [cfg.seed, job.id, job.k, variant, cfg.level, cfg.color !== false ? 1 : 0, side, extra].join('|');
+    units.push({ ...cachedUnit(task, job, cfg, side, key), id: job.id });
   });
 
   // Nagy feladatok (labirintus) külön oldalra, a kicsik párban.

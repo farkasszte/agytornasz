@@ -4,6 +4,8 @@ import { TASK_LIST } from '../src/tasks/index.js';
 import { Rng } from '../src/rng.js';
 import { ICONS } from '../src/icons.js';
 import { pathCrossings } from '../src/route.js';
+import { FAMILY_KEYS } from '../src/tasks/ketkez.js';
+import { buildSheet } from '../src/sheet.js';
 
 const task = (id) => TASK_LIST.find((t) => t.id === id);
 
@@ -430,28 +432,84 @@ for (const id of ['trail', 'trail-letter']) {
     const x = onAxis('x'), y = onAxis('y');
     return { t: Math.max(x.t, y.t), maxBack: Math.max(x.maxBack, y.maxBack) };
   };
-  for (const fam of ['loops', 'coilAcross']) {
+  for (const fam of ['loops', 'loopsGrow']) {
     const a = turns(fam, 1), b = turns(fam, 3);
     if (a.maxBack < 20) fail(`kétkezes ${fam} L1: nincs visszakanyarodás — ez csak hullám`);
     if (a.t >= b.t) fail(`kétkezes ${fam}: a szint nem emeli a kanyarok számát (${a.t} → ${b.t})`);
   }
 }
 
-/* ── kétkezes nyolcas: a szint növeli a vonalhosszt (1/2/3 füzér) ── */
+/* ── kétkezes vonal: mind a 30 család minden szinten érvényes, és egy lapon nincs ismétlés ── */
 {
-  const pathLen = (level) => {
+  for (const fam of FAMILY_KEYS) {
+    for (const level of [1, 2, 3]) {
+      const built = task('ketkez').build(new Rng(`fam|${fam}|${level}`), level, { family: fam });
+      const html = built.body(false);
+      const key = built.body(true);
+      const paths = [...html.matchAll(/<path d="([^"]+)"/g)]
+        .map((m) => [...m[1].matchAll(/([-\d.]+) ([-\d.]+)/g)].map((p) => ({ x: +p[1], y: +p[2] })));
+      if (paths.length !== 2) { fail(`kétkezes ${fam} L${level}: két vonal kell`); continue; }
+      for (const arr of paths) {
+        if (arr.length < 5) fail(`kétkezes ${fam} L${level}: kevés pont (${arr.length})`);
+        for (const p of arr) {
+          if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < 40 || p.x > 960 || p.y < 40 || p.y > 600) {
+            fail(`kétkezes ${fam} L${level}: kilóg (${Math.round(p.x)},${Math.round(p.y)})`);
+            break;
+          }
+        }
+      }
+      if ((html.match(/<circle/g) || []).length !== 4) fail(`kétkezes ${fam} L${level}: 4 végpont kell`);
+      if ((key.match(/<path d="M[^Z]+Z"/g) || []).length < 2) fail(`kétkezes ${fam} L${level}: nincs irányjelző a kulcson`);
+    }
+  }
+  const sheet = buildSheet({ counts: { ketkez: 6 }, level: 2, seed: 42, head: {} });
+  const svgs = sheet.pages.flat().map((u) => u.body(false));
+  if (new Set(svgs).size !== 6) fail(`kétkezes lapon ismétlődő görbe (${new Set(svgs).size}/6)`);
+}
+
+/* ── tükörrajz és tükörkép: külön oldalválasztó beállítás ── */
+{
+  const sheet = buildSheet({
+    counts: { tukor: 1, 'tukor-kep': 1 },
+    level: 2,
+    seed: 123,
+    side: 'left',
+    sideKep: 'right',
+    head: {},
+  });
+  const units = sheet.pages.flat();
+  const gridHtml = units[0].body(false);
+  const kepHtml = units[1].body(false);
+  const gridCols = [...gridHtml.matchAll(/data-cell="\d+,(\d+)"/g)].map((m) => Number(m[1]));
+  if (!gridCols.length || !gridCols.every((c) => c >= 5)) fail('tükör side=left: kitöltendő cella nem a jobb oldalon van');
+  const kepX = Number((kepHtml.match(/<svg x="([\d.]+)"[^>]*overflow="hidden"/) || [])[1]);
+  if (!(kepX >= 500)) fail(`tükörkép sideKep=right: megadott fél nem a jobb oldalon van (x=${kepX})`);
+}
+
+/* ── kétkezes nyolcas: a szint növeli a füzérek (és kanyarok) számát (1/2/3) ── */
+{
+  const eights = (level) => {
     const html = task('ketkez').build(new Rng(`eight|${level}`), level, { family: 'eight' }).body(false);
     const d = (html.match(/<path d="([^"]+)"/) || [])[1];
     const pts = [...d.matchAll(/([-\d.]+) ([-\d.]+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
     for (const p of pts) {
       if (p.x < 40 || p.x > 960 || p.y < 40 || p.y > 600) fail(`kétkezes eight L${level}: kilóg`);
     }
-    let len = 0;
-    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    return len;
+    const turns = (k) => {
+      let t = 0, prev = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const dv = pts[i][k] - pts[i - 1][k];
+        if (Math.abs(dv) < 0.05) continue;
+        const s = Math.sign(dv);
+        if (prev && s !== prev) t++;
+        prev = s;
+      }
+      return t;
+    };
+    return Math.max(turns('x'), turns('y'));
   };
-  const l1 = pathLen(1), l2 = pathLen(2), l3 = pathLen(3);
-  if (!(l1 < l2 && l2 < l3)) fail(`kétkezes eight: a szint nem növeli a nyolcasok számát (${Math.round(l1)} → ${Math.round(l2)} → ${Math.round(l3)})`);
+  const l1 = eights(1), l2 = eights(2), l3 = eights(3);
+  if (!(l1 < l2 && l2 < l3)) fail(`kétkezes eight: a szint nem növeli a nyolcasok számát (${l1} → ${l2} → ${l3})`);
 }
 
 /* ── jelkód: saját titkos üzenet ── */
