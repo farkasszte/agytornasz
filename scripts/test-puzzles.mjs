@@ -11,6 +11,7 @@ import { solutions as countKereszt } from '../src/tasks/kereszt.js';
 import { solveMagic } from '../src/tasks/buvos.js';
 import { solvePairing } from '../src/tasks/nyomozas.js';
 import { solveMap } from '../src/tasks/terkep.js';
+import { findPatternMatches } from '../src/tasks/szinminta.js';
 import { qrMatrix, qrSVG } from '../src/qr.js';
 
 const task = (id) => TASK_LIST.find((t) => t.id === id);
@@ -622,7 +623,7 @@ for (const id of ['trail', 'trail-letter']) {
 
 /* ── az új típusok determinizmusa és szerkezeti ellenőrzései ── */
 {
-  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt', 'tukor-atlo', 'kulonbseg', 'buvos', 'nyomozas', 'terkep'];
+  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt', 'tukor-atlo', 'kulonbseg', 'buvos', 'nyomozas', 'terkep', 'szinminta'];
 
   // 1) determinizmus: ugyanaz a seed kétszer ugyanazt a lapot adja
   for (const id of NEW) {
@@ -926,6 +927,27 @@ for (const id of ['trail', 'trail-letter']) {
       for (const mt of html.matchAll(/ y="([\d.]+)"/g)) {
         if (+mt[1] > 630) fail(`terkep L${level}/${seed}: kifut a lapról (y=${mt[1]})`);
       }
+    }
+  }
+}
+
+/* ── színminta-kereső: minden 2×2-es kártya szigorúan egy helyen szerepel ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = task('szinminta').build(new Rng(`szm|${seed}|${level}`), level);
+      const m = b.model;
+      for (const card of m.cards) {
+        const hits = findPatternMatches(m.grid, card.shown, m.allowRotate);
+        if (hits.length !== 1 || hits[0][0] !== card.r || hits[0][1] !== card.c) {
+          fail(`szinminta L${level}/${seed}/${card.label}: ${hits.length} találat (${JSON.stringify(hits)})`);
+        }
+      }
+      const html = b.body(false);
+      const verts = (html.match(/data-sm-vertex="/g) || []).length;
+      if (verts !== (m.n - 1) * (m.n - 1)) fail(`szinminta L${level}/${seed}: ${verts} sarokpont`);
+      const bw = task('szinminta').build(new Rng(`szm|${seed}|${level}`), level, { color: false }).body(false);
+      if (!bw.includes('data-sm-card=')) fail(`szinminta L${level}/${seed}: fekete-fehér nézet hibás`);
     }
   }
 }

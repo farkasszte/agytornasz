@@ -152,7 +152,7 @@ try {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
   const stateParam = encodeURIComponent(JSON.stringify({
-    i: ['kodolt', 'jelkod', 'nonogram', 'forgatas', 'kakukk', 'arnyek', 'kulonbseg', 'buvos', 'nyomozas', 'terkep', 'tukor-kep'],
+    i: ['kodolt', 'jelkod', 'nonogram', 'forgatas', 'kakukk', 'arnyek', 'kulonbseg', 'buvos', 'nyomozas', 'terkep', 'szinminta', 'tukor-kep'],
     a: 0,
   }));
   const url = `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${stateParam}`;
@@ -201,6 +201,7 @@ try {
       nyomozas: Boolean(mid('[data-kind="nyomozas"] [data-pz-cell]')?.hasAttribute('data-pz-cell')),
       terkepCell: Boolean(mid('[data-kind="terkep"] [data-map-cell]')?.hasAttribute('data-map-cell')),
       terkepBtn: Boolean(mid('[data-kind="terkep"] [data-map-check]')?.closest?.('[data-map-check]')),
+      szinminta: Boolean(mid('[data-kind="szinminta"] [data-sm-vertex]')?.hasAttribute('data-sm-vertex')),
     };
   });
   for (const [k, ok] of Object.entries(hits)) assert(ok, `elementFromPoint elakadt ennél: ${k}`);
@@ -293,6 +294,11 @@ try {
   const mMsg = await cdp.eval(() => document.querySelector('#previewStage [data-kind="terkep"] [data-map-label]')?.textContent);
   assert(mMsg?.includes('1 próba'), `térkép ellenőrzés váratlan üzenet: ${mMsg}`);
 
+  // 7c) Színminta-kereső: 2×2-es minta jelölése sarokpontra kattintva
+  const smPt = await centerOf('[data-kind="szinminta"] [data-sm-vertex]');
+  await cdp.mouseClick(smPt.x, smPt.y);
+  assert(await cdp.eval(() => Boolean(document.querySelector('#previewStage [data-kind="szinminta"] [data-sm-mark]'))), 'színminta kattintás nem jelölt');
+
   // 8) Szabadkézi vonal + kitöltött nyomtatás + helyi mentés F5 után
   const cBox = await centerOf('[data-kind="tukor-shape"] canvas.ink-task');
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cBox.x - 30, y: cBox.y });
@@ -349,7 +355,7 @@ try {
   );
 
   ws.close();
-  console.log('UI füstteszt rendben (11 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
+  console.log('UI füstteszt rendben (12 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
 } finally {
   try { browser?.kill(); } catch {}
   try { preview.kill(); } catch {}

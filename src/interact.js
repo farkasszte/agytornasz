@@ -94,8 +94,8 @@ export class Interactions {
       c.setAttribute('stroke', 'none');
       c.setAttribute('stroke-width', '0');
     });
-    // nonogram, kakukk, különbség, térkép és jelkód jelölések törlése
-    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark]').forEach((el) => el.remove());
+    // nonogram, kakukk, különbség, térkép, színminta és jelkód jelölések törlése
+    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover]').forEach((el) => el.remove());
     root.querySelectorAll('[data-blank],[data-jblank]').forEach((el) => el.classList.remove('is-peer', 'is-active-blank'));
     root.querySelectorAll('[data-jblank] i').forEach((el) => {
       el.textContent = '';
@@ -151,6 +151,7 @@ export class Interactions {
       else if (kind === 'kulonbseg') this._kulonbseg(task);
       else if (kind === 'nyomozas') this._nyomozas(task);
       else if (kind === 'terkep') this._terkep(task);
+      else if (kind === 'szinminta') this._szinminta(task);
       else if (kind === 'jelkod') this._jelkod(task);
       this._blanks(task); // a szám- és betűbeírós mezők (számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék, bűvös)
       this._bindA11y(task); // billentyűzetes fókusz és Enter/Space aktiválás
@@ -1389,10 +1390,194 @@ export class Interactions {
     );
   }
 
+  /* ── színminta-kereső: a 2×2-es mintablokk középpontjára kattintva jelöl ── */
+  _szinminta(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const gx = Number(svg.dataset.gx), gy = Number(svg.dataset.gy), cs = Number(svg.dataset.cs);
+    const cards = [...svg.querySelectorAll('[data-sm-card]')];
+    const vertices = [...svg.querySelectorAll('circle[data-sm-vertex]')];
+    if (!cards.length || !vertices.length || !cs) return;
+
+    let activeIdx = 0;
+    const placements = new Map(); // cardIdx -> "r,c"
+
+    const drawBox = (r, c, color, label, attrName, idxVal) => {
+      const x = gx + c * cs;
+      const y = gy + r * cs;
+      const w = cs * 2;
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute(attrName, String(idxVal));
+      g.setAttribute('pointer-events', 'none');
+
+      const halo = document.createElementNS(NS, 'rect');
+      halo.setAttribute('x', String(x + 2));
+      halo.setAttribute('y', String(y + 2));
+      halo.setAttribute('width', String(w - 4));
+      halo.setAttribute('height', String(w - 4));
+      halo.setAttribute('rx', '5');
+      halo.setAttribute('fill', 'none');
+      halo.setAttribute('stroke', '#ffffff');
+      halo.setAttribute('stroke-width', '6');
+
+      const inner = document.createElementNS(NS, 'rect');
+      inner.setAttribute('x', String(x + 2));
+      inner.setAttribute('y', String(y + 2));
+      inner.setAttribute('width', String(w - 4));
+      inner.setAttribute('height', String(w - 4));
+      inner.setAttribute('rx', '5');
+      inner.setAttribute('fill', 'none');
+      inner.setAttribute('stroke', color);
+      inner.setAttribute('stroke-width', '3.4');
+
+      const badge = document.createElementNS(NS, 'circle');
+      badge.setAttribute('cx', String(x + cs));
+      badge.setAttribute('cy', String(y + cs));
+      badge.setAttribute('r', '15');
+      badge.setAttribute('fill', color);
+      badge.setAttribute('stroke', '#ffffff');
+      badge.setAttribute('stroke-width', '2');
+
+      const txt = document.createElementNS(NS, 'text');
+      txt.setAttribute('x', String(x + cs));
+      txt.setAttribute('y', String(y + cs + 1));
+      txt.setAttribute('text-anchor', 'middle');
+      txt.setAttribute('dominant-baseline', 'central');
+      txt.setAttribute('font-size', '16');
+      txt.setAttribute('font-weight', '700');
+      txt.setAttribute('style', 'fill:#ffffff');
+      txt.textContent = label;
+
+      g.append(halo, inner, badge, txt);
+      return g;
+    };
+
+    const refresh = () => {
+      svg.querySelectorAll('[data-sm-mark]').forEach((el) => el.remove());
+      const complete = placements.size === cards.length;
+
+      cards.forEach((card, idx) => {
+        const chosen = placements.get(idx) || null;
+        const ok = chosen === card.dataset.ans;
+        const isAct = idx === activeIdx;
+        const statusEl = svg.querySelector(`[data-sm-status="${idx}"]`);
+        const badgeEl = svg.querySelector(`[data-sm-badge="${idx}"]`);
+
+        let stroke = isAct ? INK : '#cfd5cd';
+        let fill = isAct ? '#eef3ff' : '#f8f9f5';
+        let badgeFill = isAct ? '#dbe7ff' : '#e8ece4';
+        let status = isAct ? 'Keresd a táblán!' : 'Kattints a választáshoz';
+        let statusCol = isAct ? INK : '#59625f';
+
+        if (chosen) {
+          if (complete) {
+            stroke = ok ? OK : BAD;
+            fill = ok ? '#e7f5eb' : '#fdecea';
+            badgeFill = ok ? '#cfead6' : '#f8d0cc';
+            status = ok ? 'Helyes!' : 'Nem ide illik';
+            statusCol = stroke;
+          } else {
+            stroke = isAct ? INK : '#9aa3a0';
+            fill = isAct ? '#eef3ff' : '#f3f5f0';
+            status = 'Megjelölve (módosítható)';
+            statusCol = isAct ? INK : '#454e4b';
+          }
+          const [r, c] = chosen.split(',').map(Number);
+          const frameCol = complete ? (ok ? OK : BAD) : INK;
+          svg.appendChild(drawBox(r, c, frameCol, card.dataset.label || '', 'data-sm-mark', idx));
+        }
+
+        card.setAttribute('stroke', stroke);
+        card.setAttribute('stroke-width', isAct || complete ? '2.4' : '1.6');
+        card.setAttribute('fill', fill);
+        if (badgeEl) badgeEl.setAttribute('fill', badgeFill);
+        if (statusEl) {
+          statusEl.textContent = status;
+          statusEl.setAttribute('style', `fill:${statusCol}`);
+        }
+      });
+    };
+
+    const showHover = (r, c) => {
+      svg.querySelectorAll('[data-sm-hover]').forEach((el) => el.remove());
+      if (!this.active) return;
+      const g = drawBox(r, c, INK, cards[activeIdx]?.dataset.label || '', 'data-sm-hover', 1);
+      g.setAttribute('opacity', '0.6');
+      svg.appendChild(g);
+    };
+
+    svg.addEventListener('pointerleave', () => {
+      svg.querySelectorAll('[data-sm-hover]').forEach((el) => el.remove());
+    });
+
+    this._resetters.push(() => {
+      activeIdx = 0;
+      placements.clear();
+      refresh();
+    });
+    refresh();
+
+    cards.forEach((card, idx) => {
+      card.addEventListener('click', () => {
+        if (!this.active) return;
+        activeIdx = idx;
+        refresh();
+      });
+    });
+
+    const applySnapshot = (snap) => {
+      placements.clear();
+      for (const [k, v] of Object.entries(snap.map)) placements.set(Number(k), v);
+      activeIdx = snap.activeIdx;
+      refresh();
+    };
+
+    const snapshot = () => ({
+      map: Object.fromEntries(placements),
+      activeIdx,
+    });
+
+    vertices.forEach((v) => {
+      v.addEventListener('pointerenter', () => {
+        const [r, c] = v.dataset.smVertex.split(',').map(Number);
+        showHover(r, c);
+      });
+      v.addEventListener('click', () => {
+        if (!this.active) return;
+        const coord = v.dataset.smVertex;
+        const prev = snapshot();
+
+        if (placements.get(activeIdx) === coord) {
+          placements.delete(activeIdx);
+        } else {
+          for (const [k, val] of placements) {
+            if (val === coord && k !== activeIdx) placements.delete(k);
+          }
+          placements.set(activeIdx, coord);
+          const nextFree = cards.findIndex((_, i) => !placements.has(i));
+          if (nextFree >= 0) activeIdx = nextFree;
+        }
+        svg.querySelectorAll('[data-sm-hover]').forEach((el) => el.remove());
+        refresh();
+        this._pushUndo(() => applySnapshot(prev));
+      });
+    });
+
+    this._reg(
+      task,
+      () => (placements.size ? snapshot() : null),
+      (st) => {
+        if (!st || typeof st !== 'object' || !st.map) return;
+        applySnapshot(st);
+      }
+    );
+  }
+
   /* ── billentyűzetes fókusz és Enter/Space aktiválás ── */
   _bindA11y(task) {
     const targets = task.querySelectorAll(
-      'rect[data-cell]:not([data-given="1"]), [data-blank], [data-jblank], [data-hole], [data-fg-check], [data-kakukk-row], [data-diff-cell], [data-pz-cell], [data-map-cell], [data-map-check], .seq__blank'
+      'rect[data-cell]:not([data-given="1"]), [data-blank], [data-jblank], [data-hole], [data-fg-check], [data-kakukk-row], [data-diff-cell], [data-pz-cell], [data-map-cell], [data-map-check], [data-sm-vertex], [data-sm-card], .seq__blank'
     );
     for (const el of targets) {
       if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');

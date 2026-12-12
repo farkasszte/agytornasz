@@ -506,6 +506,7 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="buvos"] canvas.ink-task,
 .preview.ink-on .task[data-kind="nyomozas"] canvas.ink-task,
 .preview.ink-on .task[data-kind="terkep"] canvas.ink-task,
+.preview.ink-on .task[data-kind="szinminta"] canvas.ink-task,
 .preview.ink-on .task[data-kind="jelkod"] canvas.ink-task,
 .preview.ink-on .task[data-kind="sudoku"] canvas.ink-task{ pointer-events:none }
 /* a nonogram cellái fill:none-nal készülnek: a belsejük is legyen találat */
@@ -535,7 +536,9 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="kulonbseg"] [data-diff-cell],
 .preview.ink-on .task[data-kind="nyomozas"] [data-pz-cell],
 .preview.ink-on .task[data-kind="terkep"] [data-map-cell],
-.preview.ink-on .task[data-kind="terkep"] [data-map-check]{ cursor:pointer }
+.preview.ink-on .task[data-kind="terkep"] [data-map-check],
+.preview.ink-on .task[data-kind="szinminta"] [data-sm-vertex],
+.preview.ink-on .task[data-kind="szinminta"] [data-sm-card]{ cursor:pointer }
 .preview.ink-on .task [tabindex="0"]:focus-visible{ outline:2px solid #1f4fbf; outline-offset:2px }
 .task .fg-ui{ display:none }
 .preview.ink-on .task[data-kind="forgatas"] .fg-ui,
