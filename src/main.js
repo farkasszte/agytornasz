@@ -136,6 +136,10 @@ function encodeState(s) {
   if (cm) obj.cm = cm;
 
   // Kompakt, szabad szemmel nem olvasható URL-kódolás (UTF-8 → maszkolt bájtfolyam → base64url)
+  return packToken(obj);
+}
+
+function packToken(obj) {
   const rawJson = JSON.stringify(obj);
   const bytes = new TextEncoder().encode(rawJson);
   const salt = hash32(rawJson) & 0xff;
@@ -158,6 +162,17 @@ function parseStateToken(raw) {
   const plain = new Uint8Array(buf.length - 1);
   for (let i = 0; i < plain.length; i++) plain[i] = buf[i + 1] ^ ((prng() * 256) | 0);
   return JSON.parse(new TextDecoder().decode(plain));
+}
+
+function downloadJson(filename, data) {
+  const payload = JSON.stringify(data, null, 2);
+  const blob = new Blob([payload], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function normalizeItems(rawItems) {
@@ -210,15 +225,8 @@ const PRESETS = {
   ],
 };
 
-function decodeState() {
+function decodeStateFromRaw(raw) {
   try {
-    const params = new URLSearchParams(location.search);
-    const preset = params.get('p');
-    if (preset && PRESETS[preset]) {
-      return { ...structuredClone(DEFAULT), items: structuredClone(PRESETS[preset]) };
-    }
-    let raw = params.get('s') || '';
-    if (!raw && location.hash.startsWith('#s=')) raw = decodeURIComponent(location.hash.slice(3));
     if (!raw) return null;
     const o = parseStateToken(raw);
     const known = (id) => Boolean(TASKS[id]);
@@ -301,11 +309,48 @@ function decodeState() {
   }
 }
 
+function decodeState() {
+  try {
+    const params = new URLSearchParams(location.search);
+    const preset = params.get('p');
+    if (preset && PRESETS[preset]) {
+      return { ...structuredClone(DEFAULT), items: structuredClone(PRESETS[preset]) };
+    }
+    let raw = params.get('s') || '';
+    if (!raw && location.hash.startsWith('#s=')) raw = decodeURIComponent(location.hash.slice(3));
+    return decodeStateFromRaw(raw);
+  } catch {
+    return null;
+  }
+}
+
+function decodeWorkParam() {
+  try {
+    const raw = new URLSearchParams(location.search).get('w') || '';
+    if (!raw) return null;
+    const w = parseStateToken(raw);
+    if (!w || typeof w !== 'object') return null;
+    return w;
+  } catch {
+    return null;
+  }
+}
+
 const state = decodeState() || structuredClone(DEFAULT);
 const isStudent = new URLSearchParams(location.search).get('m') === 'lap';
+let pendingWork = !isStudent ? decodeWorkParam() : null;
+const openedReviewWork = Boolean(pendingWork);
+if (pendingWork?.head && typeof pendingWork.head === 'object') {
+  state.head = {
+    name: String(pendingWork.head.name || '').slice(0, 48),
+    date: String(pendingWork.head.date || '').slice(0, 48),
+    group: String(pendingWork.head.group || '').slice(0, 48),
+  };
+}
 if (isStudent) {
   state.answers = false;
   document.body.classList.add('student-mode');
+  if ($('studentActions')) $('studentActions').hidden = false;
 } else {
   const savedKep = loadSavedImage();
   if (savedKep) {
@@ -808,13 +853,22 @@ function render() {
   const isFirst = lastGenKey === null;
   let restoreInter = null;
   if (isFirst) {
-    const saved = loadSavedWork();
-    if (saved && saved.key === workKeyOf()) {
-      if (saved.ink && typeof saved.ink === 'object') {
+    if (pendingWork) {
+      if (pendingWork.ink && typeof pendingWork.ink === 'object') {
         ink.strokes.clear();
-        for (const [k, v] of Object.entries(saved.ink)) if (Array.isArray(v) && v.length) ink.strokes.set(k, v);
+        for (const [k, v] of Object.entries(pendingWork.ink)) if (Array.isArray(v) && v.length) ink.strokes.set(k, v);
       }
-      restoreInter = saved.inter || null;
+      restoreInter = pendingWork.inter || null;
+      pendingWork = null;
+    } else {
+      const saved = loadSavedWork();
+      if (saved && saved.key === workKeyOf()) {
+        if (saved.ink && typeof saved.ink === 'object') {
+          ink.strokes.clear();
+          for (const [k, v] of Object.entries(saved.ink)) if (Array.isArray(v) && v.length) ink.strokes.set(k, v);
+        }
+        restoreInter = saved.inter || null;
+      }
     }
   } else if (genKey !== lastGenKey) {
     ink.clear();
@@ -835,7 +889,8 @@ function render() {
   ink.attach();
   interactions.attach();
   if (restoreInter) interactions.importState(restoreInter);
-  syncPrintRoot(qrUrl);
+  // a #printRoot rejtve van nyomtatásig — szerkesztéskor csak töröljük a régit, nyomtatáskor épül újra
+  $('printRoot').innerHTML = '';
   measureBase();
   refreshUndo();
 
@@ -1007,14 +1062,7 @@ function bind() {
         ? saved
         : (state.items.length ? [{ name: 'Jelenlegi lap', level: state.level, airy: Boolean(state.airy), items: structuredClone(state.items) }] : []);
       if (!sets.length) return;
-      const payload = JSON.stringify({ app: 'agytornasz', v: 1, exportedAt: new Date().toISOString().slice(0, 10), sets }, null, 2);
-      const blob = new Blob([payload], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'agytornasz-osszeallitasok.json';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadJson('agytornasz-osszeallitasok.json', { app: 'agytornasz', v: 1, exportedAt: new Date().toISOString().slice(0, 10), sets });
       renderSavedSets(`${sets.length} összeállítás exportálva.`);
       return;
     }
@@ -1055,6 +1103,29 @@ function bind() {
       if (!file) return;
       try {
         const parsed = JSON.parse(await file.text());
+        if (parsed?.kind === 'work' && typeof parsed.state === 'string') {
+          const decoded = decodeStateFromRaw(parsed.state);
+          if (!decoded) {
+            renderSavedSets('Érvénytelen diák-megoldás fájl.');
+            return;
+          }
+          Object.assign(state, decoded);
+          if (parsed.head && typeof parsed.head === 'object') {
+            state.head = {
+              name: String(parsed.head.name || '').slice(0, 48),
+              date: String(parsed.head.date || '').slice(0, 48),
+              group: String(parsed.head.group || '').slice(0, 48),
+            };
+          }
+          pendingWork = { head: state.head, inter: parsed.inter || null, ink: parsed.ink || null };
+          lastGenKey = null;
+          syncForm();
+          render();
+          if (!ink.active) $('inkBtn')?.click();
+          const who = state.head.name || state.head.group || 'tanuló';
+          renderSavedSets(`Megoldás betöltve (${who}).`);
+          return;
+        }
         const rawList = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.sets) ? parsed.sets : [parsed];
         const imported = rawList.map(sanitizeTemplate).filter(Boolean);
         if (!imported.length) {
@@ -1227,6 +1298,61 @@ function bind() {
     copyWithFeedback($('copyStudentLink'), location.origin + location.pathname + '?s=' + encodeState({ ...state, answers: false }) + '&m=lap')
   );
 
+  // diák megoldásának exportálása / megosztása tanári ellenőrzésre
+  const buildWorkPayload = () => {
+    const inter = interactions.exportState();
+    const inkObj = {};
+    for (const [k, v] of ink.strokes) if (Array.isArray(v) && v.length) inkObj[k] = v;
+    const out = {};
+    if (state.head?.name || state.head?.date || state.head?.group) out.head = state.head;
+    if (Object.keys(inter).length) out.inter = inter;
+    if (Object.keys(inkObj).length) out.ink = inkObj;
+    return out;
+  };
+  const workFileName = () => {
+    const raw = (state.head?.name || state.head?.group || 'diak')
+      .toLocaleLowerCase('hu-HU')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    return `${raw || 'diak'}-megoldas.json`;
+  };
+  const downloadWorkFile = () => {
+    const w = buildWorkPayload();
+    downloadJson(workFileName(), {
+      app: 'agytornasz',
+      kind: 'work',
+      v: 1,
+      savedAt: new Date().toISOString().slice(0, 10),
+      summary: interactions.getSummary(),
+      state: encodeState({ ...state, answers: true }),
+      head: state.head,
+      inter: w.inter || {},
+      ink: w.ink || {},
+    });
+  };
+  $('exportWorkBtn')?.addEventListener('click', () => {
+    downloadWorkFile();
+    const btn = $('exportWorkBtn');
+    const old = btn.textContent;
+    btn.textContent = 'Letöltve';
+    setTimeout(() => { btn.textContent = old; }, 1800);
+  });
+  $('copyWorkLinkBtn')?.addEventListener('click', () => {
+    const w = buildWorkPayload();
+    const url = `${location.origin}${location.pathname}?s=${encodeState({ ...state, answers: true })}&w=${packToken(w)}`;
+    if (url.length > 6000) {
+      downloadWorkFile();
+      const btn = $('copyWorkLinkBtn');
+      const old = btn.textContent;
+      btn.textContent = 'Fájl letöltve';
+      setTimeout(() => { btn.textContent = old; }, 2000);
+      return;
+    }
+    copyWithFeedback($('copyWorkLinkBtn'), url);
+  });
+
   // nagyítás
   $('zoomIn').addEventListener('click', () => setZoom(zoom + 0.2));
   $('zoomOut').addEventListener('click', () => setZoom(zoom - 0.2));
@@ -1276,11 +1402,12 @@ function bind() {
     ink.clear();
     interactions.reset();
     try { localStorage.removeItem(WORK_KEY); } catch { /* tiltva */ }
-    syncPrintRoot();
+    $('printRoot').innerHTML = '';
     refreshUndo();
   });
   ink.onChange = onWorkChange;
-  if (isStudent) setInkMode(true);
+  if (isStudent || openedReviewWork) setInkMode(true);
+  if (openedReviewWork) scheduleSaveWork();
   refreshUndo();
 
   let rid = null;

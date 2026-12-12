@@ -1,10 +1,10 @@
 import { Rng } from './rng.js';
 import { TASKS, TASK_LIST } from './tasks/index.js';
 import { PALETTE } from './palette.js';
-import { esc } from './svg.js';
 import { qrSVG } from './qr.js';
+import { LEVELS, renderPageHTML } from './page-render.js';
 
-export const LEVELS = { 1: 'könnyű', 2: 'közepes', 3: 'nehéz' };
+export { LEVELS };
 
 /* Típusonkénti darabszám: a lap összeállítása a `counts` térképből indul,
    típusonként legfeljebb 10 feladattal, összesen legfeljebb MAX_TASKS-szal
@@ -139,62 +139,9 @@ export function buildSheet(cfg) {
   return { pages };
 }
 
-function field(label, value, { key, editable, answer } = {}) {
-  if (editable && !answer) {
-    return `<span class="sheet-field"><b>${label}</b><input type="text" class="sheet-field__input" data-head="${key}" value="${esc(value || '')}" placeholder="…" aria-label="${label}" maxlength="48"></span>`;
-  }
-  return `<span class="sheet-field"><b>${label}</b><i data-head-out="${key}">${esc(value || '')}</i></span>`;
-}
-
 function pageHTML(page, { cfg, index, total, answer, totalJobs }) {
-  const tasks = page
-    .map((u) => {
-      const solo = page.length === 1 && u.weight === 1;
-      const tools = cfg.editable && !answer && Number.isInteger(u.jobIndex)
-        ? `<div class="task__tools" aria-label="Feladat műveletei">
-            <button type="button" class="task__tool" data-task-act="up" data-idx="${u.jobIndex}" ${u.jobIndex === 0 ? 'disabled' : ''} title="Feljebb" aria-label="Feljebb">↑</button>
-            <button type="button" class="task__tool" data-task-act="down" data-idx="${u.jobIndex}" ${u.jobIndex >= totalJobs - 1 ? 'disabled' : ''} title="Lejjebb" aria-label="Lejjebb">↓</button>
-            <button type="button" class="task__tool" data-task-act="regen" data-idx="${u.jobIndex}" title="Új változat" aria-label="Új változat">↻</button>
-            <button type="button" class="task__tool" data-task-act="del" data-idx="${u.jobIndex}" title="Eltávolítás" aria-label="Eltávolítás">×</button>
-          </div>`
-        : '';
-      return `<section class="task${solo ? ' task--solo' : ''}" data-kind="${u.kind || u.id}" data-uid="${esc(u.uid || u.id)}">
-        <div class="task__head">
-          <span class="task__no">${u.no}.</span>
-          <div class="task__meta">
-            <h2 class="task__title">${esc(u.title)}${u.tag ? `<span class="task__tag">${esc(u.tag)}</span>` : ''}${u.customLevel ? `<span class="task__tag">${esc(LEVELS[u.jobLevel])}</span>` : ''}</h2>
-            <p class="task__instr">${esc(u.instruction)}</p>
-          </div>
-          ${tools}
-        </div>
-        <div class="task__body">${u.body(answer)}</div>
-      </section>`;
-    })
-    .join('');
-
-  const brand = answer ? 'megoldókulcs' : 'feladatlap';
-  const mono = cfg.color === false ? ' page--mono' : '';
-  const airy = cfg.airy ? ' page--airy' : '';
   const qrHtml = !answer && index === 1 && cfg.qrUrl ? qrSVG(cfg.qrUrl, { margin: 1 }) : '';
-  const qrBlock = qrHtml ? `<div class="sheet-qr">${qrHtml}<span>Kulcs</span></div>` : '';
-
-  return `<div class="page-stage"><div class="page${answer ? ' page--answer' : ''}${mono}${airy}">
-    <header class="sheet-head">
-      <div class="sheet-brand">agytornász<small>${brand} · ${LEVELS[cfg.level]}</small></div>
-      <div class="sheet-fields">
-        ${field('Név', cfg.head.name, { key: 'name', editable: cfg.headEditable ?? cfg.editable, answer })}
-        ${field('Dátum', cfg.head.date, { key: 'date', editable: cfg.headEditable ?? cfg.editable, answer })}
-        ${field('Csoport', cfg.head.group, { key: 'group', editable: cfg.headEditable ?? cfg.editable, answer })}
-      </div>
-    </header>
-    <div class="sheet-body">${tasks}</div>
-    <footer class="sheet-foot${qrBlock ? ' sheet-foot--qr' : ''}">
-      <span>agytornász — feladatlap-műhely</span>
-      <span>változat ${esc(String(cfg.seed))}</span>
-      <span>${index} / ${total}</span>
-      ${qrBlock}
-    </footer>
-  </div></div>`;
+  return renderPageHTML(page, { cfg, index, total, answer, totalJobs, qrHtml });
 }
 
 /* Üres lap: nincs mit nyomtatni, de a felület ne tűnjön el és mondja meg, mit kell tenni. */
@@ -205,9 +152,9 @@ function emptySheetHTML(cfg) {
     <header class="sheet-head">
       <div class="sheet-brand">agytornász<small>feladatlap · ${LEVELS[cfg.level]}</small></div>
       <div class="sheet-fields">
-        ${field('Név', cfg.head.name, { key: 'name', editable: cfg.editable, answer: false })}
-        ${field('Dátum', cfg.head.date, { key: 'date', editable: cfg.editable, answer: false })}
-        ${field('Csoport', cfg.head.group, { key: 'group', editable: cfg.editable, answer: false })}
+        <span class="sheet-field"><b>Név</b><i data-head-out="name"></i></span>
+        <span class="sheet-field"><b>Dátum</b><i data-head-out="date"></i></span>
+        <span class="sheet-field"><b>Csoport</b><i data-head-out="group"></i></span>
       </div>
     </header>
     <div class="sheet-body sheet-body--empty">

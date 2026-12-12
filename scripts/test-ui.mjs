@@ -393,6 +393,7 @@ try {
     i0.value = ''; i0.dispatchEvent(new Event('change', { bubbles: true }));
     i1.value = ''; i1.dispatchEvent(new Event('change', { bubbles: true }));
   });
+  await Bun.sleep(100);
 
   // 7g) Analóg óra: perc mezőbe 5 beírása -> 05 formátum
   const oPt = await centerOf('[data-kind="ora"] [data-blank][data-pad="2"]');
@@ -514,6 +515,30 @@ try {
     await cdp.eval(() => document.querySelector('#previewStage [data-kind="kodolt"] text[data-user="1"]')?.textContent) === 'M',
     'tanulói módban nem működik a közvetlen kitöltés'
   );
+  const stActions = await cdp.eval(() => ({
+    shown: !document.getElementById('studentActions')?.hidden,
+    hasLink: Boolean(document.getElementById('copyWorkLinkBtn')),
+    hasExport: Boolean(document.getElementById('exportWorkBtn')),
+  }));
+  assert(stActions.shown && stActions.hasLink && stActions.hasExport, `tanulói export gombok hiányoznak: ${JSON.stringify(stActions)}`);
+
+  // tanári ?w=... ellenőrző link: visszaállítja a diák nevét és válaszát megoldókulccsal együtt
+  const reviewUrl = `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['kodolt'], a: 1 }))}&w=${encodeURIComponent(JSON.stringify({ head: { name: 'Kiss Peti' }, inter: { 'kodolt-0-0': ['M'] } }))}`;
+  await cdp.send('Page.navigate', { url: reviewUrl });
+  await Bun.sleep(700);
+  const reviewed = await cdp.eval(() => ({
+    name: document.querySelector('#previewStage input[data-head="name"]')?.value,
+    val: document.querySelector('#previewStage [data-kind="kodolt"] text[data-user="1"]')?.textContent,
+    inkOn: document.querySelector('.preview')?.classList.contains('ink-on'),
+    ansPages: document.querySelectorAll('#previewStage .page--answer').length,
+  }));
+  assert(reviewed.name === 'Kiss Peti' && reviewed.val === 'M' && reviewed.inkOn && reviewed.ansPages === 1, `tanári ellenőrző link hibás: ${JSON.stringify(reviewed)}`);
+
+  // nyitólap (#heroStage) két mintafeladata hiba nélkül kirajzolódik
+  await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PREVIEW_PORT}/` });
+  await Bun.sleep(600);
+  const landingTasks = await cdp.eval(() => document.querySelectorAll('#heroStage .task').length);
+  assert(landingTasks === 2, `nyitólap hero minta hibás (${landingTasks} feladat)`);
 
   // 10) URL elfedés: az egyedi üzenet nem olvasható ki szabad szemmel a ?s=... paraméterből, de visszafejtődik
   await cdp.send('Page.navigate', {

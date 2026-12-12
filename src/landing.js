@@ -1,4 +1,8 @@
-import { sheetHTML } from './sheet.js';
+import { renderPageHTML } from './page-render.js';
+import { Rng } from './rng.js';
+import { PALETTE } from './palette.js';
+import { sudokuMini } from './tasks/sudoku.js';
+import trail from './tasks/trail.js';
 import { inject } from '@vercel/analytics';
 
 const frame = document.getElementById('heroStage');
@@ -23,13 +27,17 @@ function measure() {
 }
 
 if (frame) {
-  const html = sheetHTML({
-    counts: { sudoku: 1, trail: 1 },
-    variants: {},
-    level: 2,
-    seed: 417,
-    answers: false,
-    head: { name: '', date: '', group: '' },
+  const opts = { color: true, palette: PALETTE };
+  const units = [
+    { ...sudokuMini.build(new Rng('417|sudoku|0|0|2'), 2, opts), id: 'sudoku', uid: 'sudoku-0-0', no: 1 },
+    { ...trail.build(new Rng('417|trail|0|0|2'), 2, opts), id: 'trail', uid: 'trail-0-0', no: 2 },
+  ];
+  const html = renderPageHTML(units, {
+    cfg: { level: 2, seed: 417, color: true, head: { name: '', date: '', group: '' } },
+    index: 1,
+    total: 1,
+    answer: false,
+    totalJobs: 2,
   });
   const tmp = document.createElement('div');
   tmp.innerHTML = html;

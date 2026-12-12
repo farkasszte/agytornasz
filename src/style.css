@@ -592,6 +592,8 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .workprog.is-ok .workprog__bar i{ background:#157a43 }
 .workprog.is-bad{ background:#fbe9e7; border-color:#bd3a2b; color:#9c2c20 }
 .workprog.is-bad .workprog__bar i{ background:#bd3a2b }
+.student-actions{ display:flex; align-items:center; gap:6px }
+.student-actions[hidden]{ display:none }
 .preview.ink-on .task[data-task-status="ok"] .task__title::after,
 .preview.ink-on .task[data-task-status="bad"] .task__title::after{
   display:inline-flex; align-items:center; justify-content:center;

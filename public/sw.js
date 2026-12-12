@@ -1,4 +1,16 @@
-const CACHE = 'agytornasz-v2';
+const CACHE = 'agytornasz-v3';
+
+async function fetchAndPut(cache, url) {
+  if (await cache.match(url)) return null;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    await cache.put(url, res.clone());
+    return res;
+  } catch {
+    return null;
+  }
+}
 
 async function cachePageAndAssets(cache, pageUrl) {
   const res = await fetch(pageUrl, { cache: 'no-cache' });
@@ -13,32 +25,27 @@ async function cachePageAndAssets(cache, pageUrl) {
   for (const m of html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)) {
     live.add(new URL(m[1], self.location.origin).href);
   }
-  for (const url of live) {
-    let aRes = await cache.match(url);
-    if (!aRes) {
-      try {
-        const fetched = await fetch(url);
-        if (!fetched.ok) continue;
-        await cache.put(url, fetched.clone());
-        aRes = fetched;
-      } catch { continue; }
-    }
-    if (url.endsWith('.css') && aRes) {
-      try {
-        const css = await aRes.text();
-        for (const fm of css.matchAll(/url\(([^)]+\.woff2)\)/g)) {
-          const fontPath = fm[1].replace(/^["']|["']$/g, '');
-          const fontUrl = new URL(fontPath, url).href;
+  const assetUrls = [...live];
+  const fetched = await Promise.all(assetUrls.map(async (url) => {
+    const aRes = (await cache.match(url)) || (await fetchAndPut(cache, url));
+    return { url, aRes };
+  }));
+  const fontUrls = [];
+  for (const { url, aRes } of fetched) {
+    if (!url.endsWith('.css') || !aRes) continue;
+    try {
+      const css = await aRes.text();
+      for (const fm of css.matchAll(/url\(([^)]+\.woff2)\)/g)) {
+        const fontPath = fm[1].replace(/^["']|["']$/g, '');
+        const fontUrl = new URL(fontPath, url).href;
+        if (!live.has(fontUrl)) {
           live.add(fontUrl);
-          if (await cache.match(fontUrl)) continue;
-          try {
-            const fRes = await fetch(fontUrl);
-            if (fRes.ok) await cache.put(fontUrl, fRes);
-          } catch { /* egyes fontok figyelmen kívül hagyása */ }
+          fontUrls.push(fontUrl);
         }
-      } catch { /* css olvasási hiba */ }
-    }
+      }
+    } catch { /* css olvasási hiba */ }
   }
+  await Promise.allSettled(fontUrls.map((fontUrl) => fetchAndPut(cache, fontUrl)));
   return live;
 }
 
