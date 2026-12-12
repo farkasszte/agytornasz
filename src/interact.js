@@ -4,7 +4,7 @@
 
 import { closeNumberPad, openNumberPad } from './numpad.js';
 import { closeLetterPad, openLetterPad } from './letterpad.js';
-import { INK_BLUE, INK_GREEN, INK_RED } from './palette.js';
+import { INK_BLUE, INK_GREEN, INK_RED, PALETTE } from './palette.js';
 
 const OK = INK_GREEN;
 const BAD = INK_RED;
@@ -94,8 +94,8 @@ export class Interactions {
       c.setAttribute('stroke', 'none');
       c.setAttribute('stroke-width', '0');
     });
-    // nonogram, kakukk, különbség, térkép, színminta, színkéz és jelkód jelölések törlése
-    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover],[data-sk-mark]').forEach((el) => el.remove());
+    // nonogram, kakukk, különbség, térkép, színminta, színkéz, shikaku, kockaháló és jelkód jelölések törlése
+    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover],[data-sk-mark],[data-shikaku-mark],[data-shikaku-preview],[data-kocka-mark]').forEach((el) => el.remove());
     root.querySelectorAll('[data-blank],[data-jblank]').forEach((el) => el.classList.remove('is-peer', 'is-active-blank'));
     root.querySelectorAll('[data-jblank] i').forEach((el) => {
       el.textContent = '';
@@ -152,7 +152,10 @@ export class Interactions {
       else if (kind === 'nyomozas') this._nyomozas(task);
       else if (kind === 'terkep') this._terkep(task);
       else if (kind === 'szinminta') this._szinminta(task);
-      else if (kind === 'szinkez') this._szinkez(task);
+      else if (kind === 'szinkez' || kind === 'iranykez') this._bimanual(task);
+      else if (kind === 'shikaku') this._shikaku(task);
+      else if (kind === 'kocka') this._kocka(task);
+      else if (kind === 'kepes') this._kepes(task);
       else if (kind === 'jelkod') this._jelkod(task);
       this._blanks(task); // a szám- és betűbeírós mezők (számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék, bűvös)
       this._bindA11y(task); // billentyűzetes fókusz és Enter/Space aktiválás
@@ -1577,11 +1580,14 @@ export class Interactions {
     );
   }
 
-  /* ── szín és forma: kétkezes szín + forma párosítás lépésről lépésre ── */
-  _szinkez(task) {
+  /* ── kétkezes párosító (Szín és forma + Irány–jel): bal+jobb együttes választás ── */
+  _bimanual(task) {
     const svg = task.querySelector('svg');
     if (!svg) return;
     const NS = 'http://www.w3.org/2000/svg';
+    const tx = Number(svg.dataset.tx) || 446;
+    const tw = Number(svg.dataset.tw) || 108;
+    const noun = task.dataset.kind === 'iranykez' ? 'egy irányt és egy számot' : 'egy színt és egy formát';
     const steps = [...svg.querySelectorAll('[data-sk-step]')];
     const lefts = [...svg.querySelectorAll('[data-sk-left]')];
     const rights = [...svg.querySelectorAll('[data-sk-right]')];
@@ -1616,7 +1622,7 @@ export class Interactions {
         if (idx < doneCount) {
           st.setAttribute('opacity', '0.45');
           const chk = document.createElementNS(NS, 'path');
-          chk.setAttribute('d', `M458 ${(cy + 1).toFixed(1)} l5 5 l10 -11`);
+          chk.setAttribute('d', `M${tx + 10} ${(cy + 1).toFixed(1)} l5 5 l10 -11`);
           chk.setAttribute('fill', 'none');
           chk.setAttribute('stroke', OK);
           chk.setAttribute('stroke-width', '3');
@@ -1629,9 +1635,9 @@ export class Interactions {
           st.removeAttribute('opacity');
           if (idx === doneCount) {
             const box = document.createElementNS(NS, 'rect');
-            box.setAttribute('x', '452');
+            box.setAttribute('x', String(tx + 6));
             box.setAttribute('y', String((cy - rowH * 0.45).toFixed(1)));
-            box.setAttribute('width', '96');
+            box.setAttribute('width', String(tw - 12));
             box.setAttribute('height', String((rowH * 0.9).toFixed(1)));
             box.setAttribute('rx', '10');
             box.setAttribute('fill', 'none');
@@ -1669,7 +1675,7 @@ export class Interactions {
           pill.setAttribute('fill', '#eef3ff');
           pill.setAttribute('stroke', INK);
           msg.setAttribute('style', `fill:${INK}`);
-          msg.textContent = `${doneCount + 1}. lépés: válassz egy színt és egy formát!`;
+          msg.textContent = `${doneCount + 1}. lépés: válassz ${noun}!`;
         }
       }
     };
@@ -1722,15 +1728,352 @@ export class Interactions {
     );
   }
 
+  /* ── shikaku (téglalap-felosztás): húzással téglalap, koppintással törlés ── */
+  _shikaku(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const gx = Number(svg.dataset.gx), gy = Number(svg.dataset.gy);
+    const cs = Number(svg.dataset.cs), n = Number(svg.dataset.n);
+    const cells = [...svg.querySelectorAll('rect[data-cell]')];
+    if (!cs || !n || !cells.length) return;
+
+    const clues = cells
+      .filter((c) => c.dataset.v != null)
+      .map((c) => {
+        const [r, col] = c.dataset.cell.split(',').map(Number);
+        return { r, c: col, v: Number(c.dataset.v) };
+      });
+
+    let boxes = [];
+    let dragStart = null;
+
+    const overlaps = (a, b) => !(a.r + a.h <= b.r || b.r + b.h <= a.r || a.c + a.w <= b.c || b.c + b.w <= a.c);
+    const inBox = (r, c, b) => r >= b.r && r < b.r + b.h && c >= b.c && c < b.c + b.w;
+
+    const drawBox = (b, fill, stroke, op, attr) => {
+      const el = document.createElementNS(NS, 'rect');
+      el.setAttribute('x', String(gx + b.c * cs + 2));
+      el.setAttribute('y', String(gy + b.r * cs + 2));
+      el.setAttribute('width', String(b.w * cs - 4));
+      el.setAttribute('height', String(b.h * cs - 4));
+      el.setAttribute('rx', '4');
+      el.setAttribute('fill', fill);
+      el.setAttribute('fill-opacity', String(op));
+      el.setAttribute('stroke', stroke);
+      el.setAttribute('stroke-width', '2.6');
+      el.setAttribute('pointer-events', 'none');
+      el.setAttribute(attr, '1');
+      return el;
+    };
+
+    const renderBoxes = () => {
+      svg.querySelectorAll('[data-shikaku-mark]').forEach((el) => el.remove());
+      const covered = boxes.reduce((s, b) => s + b.w * b.h, 0);
+      const complete = covered === n * n;
+
+      boxes.forEach((b, idx) => {
+        const inside = clues.filter((cl) => inBox(cl.r, cl.c, b));
+        const ok = inside.length === 1 && inside[0].v === b.w * b.h;
+        const p = PALETTE[idx % PALETTE.length];
+        const fill = complete ? (ok ? '#d1f0dc' : '#ffd9d3') : p.tint;
+        const stroke = complete ? (ok ? OK : BAD) : p.ink;
+        svg.appendChild(drawBox(b, fill, stroke, complete ? 0.52 : 0.45, 'data-shikaku-mark'));
+      });
+    };
+
+    const cellAt = (e) => {
+      const el = e.target?.closest?.('rect[data-cell]') ||
+        document.elementFromPoint(e.clientX, e.clientY)?.closest?.('rect[data-cell]');
+      if (!el) return null;
+      return el.dataset.cell.split(',').map(Number);
+    };
+
+    const boxBetween = (a, b) => {
+      const r = Math.min(a[0], b[0]), c = Math.min(a[1], b[1]);
+      return { r, c, h: Math.abs(a[0] - b[0]) + 1, w: Math.abs(a[1] - b[1]) + 1 };
+    };
+
+    const clearPreview = () => svg.querySelectorAll('[data-shikaku-preview]').forEach((el) => el.remove());
+
+    svg.addEventListener('pointerdown', (e) => {
+      if (!this.active) return;
+      const rc = cellAt(e);
+      if (!rc) return;
+      e.preventDefault();
+      dragStart = rc;
+      clearPreview();
+      svg.appendChild(drawBox(boxBetween(rc, rc), '#d8e4ff', INK, 0.45, 'data-shikaku-preview'));
+    });
+
+    svg.addEventListener('pointermove', (e) => {
+      if (!this.active || !dragStart) return;
+      const rc = cellAt(e);
+      if (!rc) return;
+      clearPreview();
+      const b = boxBetween(dragStart, rc);
+      const blocked = boxes.some((o) => overlaps(o, b));
+      svg.appendChild(drawBox(b, blocked ? '#ffd9d3' : '#d8e4ff', blocked ? BAD : INK, 0.45, 'data-shikaku-preview'));
+    });
+
+    const abort = () => { dragStart = null; clearPreview(); };
+    svg.addEventListener('pointerleave', abort);
+    svg.addEventListener('pointercancel', abort);
+
+    svg.addEventListener('pointerup', (e) => {
+      if (!this.active || !dragStart) return;
+      const rc = cellAt(e);
+      const from = dragStart;
+      dragStart = null;
+      clearPreview();
+      if (!rc) return;
+      const b = boxBetween(from, rc);
+      const prev = boxes.map((x) => ({ ...x }));
+
+      if (b.w === 1 && b.h === 1) {
+        const hit = boxes.findIndex((o) => inBox(b.r, b.c, o));
+        if (hit < 0) return;
+        boxes.splice(hit, 1);
+      } else {
+        if (boxes.some((o) => overlaps(o, b))) return;
+        boxes.push(b);
+      }
+      renderBoxes();
+      this._pushUndo(() => { boxes = prev; renderBoxes(); });
+    });
+
+    this._resetters.push(() => { boxes = []; clearPreview(); renderBoxes(); });
+    this._reg(
+      task,
+      () => (boxes.length ? boxes : null),
+      (arr) => {
+        if (!Array.isArray(arr)) return;
+        boxes = arr.filter((b) => b && b.w >= 1 && b.h >= 1);
+        renderBoxes();
+      }
+    );
+  }
+
+  /* ── kockaháló: soronként egy kockakártya kiválasztása ── */
+  _kocka(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const cards = [...svg.querySelectorAll('[data-kocka-row]')];
+    if (!cards.length) return;
+    const rows = new Set(cards.map((c) => c.dataset.kockaRow)).size;
+    const picked = new Map();
+
+    const refresh = () => {
+      svg.querySelectorAll('[data-kocka-mark]').forEach((el) => el.remove());
+      const complete = picked.size === rows;
+      for (const [r, el] of picked) {
+        const rectEl = document.createElementNS(NS, 'rect');
+        rectEl.setAttribute('x', el.getAttribute('x'));
+        rectEl.setAttribute('y', el.getAttribute('y'));
+        rectEl.setAttribute('width', el.getAttribute('width'));
+        rectEl.setAttribute('height', el.getAttribute('height'));
+        rectEl.setAttribute('rx', '10');
+        rectEl.setAttribute('fill', 'none');
+        rectEl.setAttribute('stroke', complete ? (el.dataset.ans === '1' ? OK : BAD) : INK);
+        rectEl.setAttribute('stroke-width', '3.8');
+        rectEl.setAttribute('pointer-events', 'none');
+        rectEl.setAttribute('data-kocka-mark', r);
+        svg.appendChild(rectEl);
+      }
+    };
+
+    const setPick = (r, el) => {
+      if (!el) picked.delete(r);
+      else picked.set(r, el);
+      refresh();
+    };
+
+    this._resetters.push(() => { picked.clear(); refresh(); });
+
+    cards.forEach((el) => {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', () => {
+        if (!this.active) return;
+        const r = el.dataset.kockaRow;
+        const prev = picked.get(r) || null;
+        const next = prev === el ? null : el;
+        setPick(r, next);
+        this._pushUndo(() => setPick(r, prev));
+      });
+    });
+
+    this._reg(
+      task,
+      () => {
+        const obj = {};
+        for (const [r, el] of picked) obj[r] = el.dataset.kockaCol;
+        return Object.keys(obj).length ? obj : null;
+      },
+      (obj) => {
+        if (!obj || typeof obj !== 'object') return;
+        picked.clear();
+        for (const [r, col] of Object.entries(obj)) {
+          const el = cards.find((c) => c.dataset.kockaRow === r && c.dataset.kockaCol === String(col));
+          if (el) picked.set(r, el);
+        }
+        refresh();
+      }
+    );
+  }
+
+  /* ── képes keresztrejtvény: betűbeírás szóirányban haladva ── */
+  _kepes(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const cells = [...svg.querySelectorAll('[data-kp-cell]')];
+    if (!cells.length) return;
+
+    const valEl = (id) => svg.querySelector(`text[data-kp-user="${id}"]`);
+
+    const paint = (el, v) => {
+      const id = el.dataset.kpCell;
+      const cur = valEl(id);
+      if (!v) { cur?.remove(); return; }
+      const x = Number(el.getAttribute('x')), y = Number(el.getAttribute('y'));
+      const w = Number(el.getAttribute('width')), h = Number(el.getAttribute('height'));
+      const node = cur || document.createElementNS(NS, 'text');
+      node.setAttribute('x', String(x + w / 2));
+      node.setAttribute('y', String(y + h / 2 + 2));
+      node.setAttribute('text-anchor', 'middle');
+      node.setAttribute('dominant-baseline', 'central');
+      node.setAttribute('font-size', String(Math.round(w * 0.5)));
+      node.setAttribute('font-weight', '700');
+      node.setAttribute('pointer-events', 'none');
+      node.setAttribute('data-user', '1');
+      node.setAttribute('data-kp-user', id);
+      node.textContent = String(v).toUpperCase();
+      if (!cur) svg.appendChild(node);
+    };
+
+    const check = () => {
+      const full = cells.every((c) => Boolean(valEl(c.dataset.kpCell)?.textContent));
+      for (const c of cells) {
+        const t = valEl(c.dataset.kpCell);
+        if (!t) continue;
+        if (full) t.setAttribute('style', `fill:${t.textContent.toUpperCase() === c.dataset.v ? OK : BAD}`);
+        else t.setAttribute('style', `fill:${INK}`);
+      }
+    };
+
+    const wordsOf = (el) => (el.dataset.words || '').split(',').filter(Boolean).map((tok) => {
+      const [wi, pos] = tok.split(':').map(Number);
+      return { wi, pos };
+    });
+
+    const cellsInWord = (wi) => cells
+      .map((c) => ({ c, hit: wordsOf(c).find((w) => w.wi === wi) }))
+      .filter((x) => x.hit)
+      .sort((a, b) => a.hit.pos - b.hit.pos)
+      .map((x) => x.c);
+
+    let activeWord = null;
+
+    const findNext = (el) => {
+      const ws = wordsOf(el);
+      if (activeWord == null || !ws.some((w) => w.wi === activeWord)) activeWord = ws[0]?.wi ?? null;
+      if (activeWord != null) {
+        const seq = cellsInWord(activeWord);
+        const idx = seq.indexOf(el);
+        for (let k = idx + 1; k < seq.length; k++) {
+          if (!valEl(seq[k].dataset.kpCell)?.textContent) return seq[k];
+        }
+      }
+      const gi = cells.indexOf(el);
+      for (let k = 1; k < cells.length; k++) {
+        const cand = cells[(gi + k) % cells.length];
+        if (!valEl(cand.dataset.kpCell)?.textContent) return cand;
+      }
+      return null;
+    };
+
+    const findPrev = (el) => {
+      if (activeWord != null) {
+        const seq = cellsInWord(activeWord);
+        const idx = seq.indexOf(el);
+        if (idx > 0) return seq[idx - 1];
+      }
+      const gi = cells.indexOf(el);
+      return gi > 0 ? cells[gi - 1] : null;
+    };
+
+    const setHighlight = (el) => {
+      for (const c of cells) {
+        c.setAttribute('stroke', c === el ? INK : '#14181a');
+        c.setAttribute('stroke-width', c === el ? '2.8' : '1.8');
+      }
+    };
+
+    const openCell = (el) => {
+      if (!this.active) return;
+      const ws = wordsOf(el);
+      if (activeWord == null || !ws.some((w) => w.wi === activeWord)) activeWord = ws[0]?.wi ?? null;
+      const curText = valEl(el.dataset.kpCell)?.textContent || '';
+      const apply = (v) => {
+        const prev = valEl(el.dataset.kpCell)?.textContent || null;
+        if (String(v ?? '') === String(prev ?? '')) return;
+        paint(el, v);
+        check();
+        this._pushUndo(() => { paint(el, prev); check(); });
+      };
+      setHighlight(el);
+      openLetterPad(el, {
+        value: curText,
+        minSize: 22,
+        pinTop: true,
+        onCommit: apply,
+        onNext: () => { const nx = findNext(el); if (nx) openCell(nx); },
+        onPrev: () => { const pr = findPrev(el); if (pr) openCell(pr); },
+        onClose: () => setHighlight(null),
+      });
+    };
+
+    cells.forEach((c) => {
+      c.style.cursor = 'text';
+      c.addEventListener('click', () => openCell(c));
+    });
+
+    this._resetters.push(() => { setHighlight(null); check(); });
+    this._reg(
+      task,
+      () => {
+        const obj = {};
+        for (const c of cells) {
+          const t = valEl(c.dataset.kpCell)?.textContent;
+          if (t) obj[c.dataset.kpCell] = t;
+        }
+        return Object.keys(obj).length ? obj : null;
+      },
+      (obj) => {
+        if (!obj || typeof obj !== 'object') return;
+        for (const c of cells) paint(c, obj[c.dataset.kpCell] || null);
+        check();
+      }
+    );
+  }
+
   /* ── billentyűzetes fókusz és Enter/Space aktiválás ── */
   _bindA11y(task) {
     const targets = task.querySelectorAll(
-      'rect[data-cell]:not([data-given="1"]), [data-blank], [data-jblank], [data-hole], [data-fg-check], [data-kakukk-row], [data-diff-cell], [data-pz-cell], [data-map-cell], [data-map-check], [data-sm-vertex], [data-sm-card], [data-sk-left], [data-sk-right], .seq__blank'
+      'rect[data-cell]:not([data-given="1"]), [data-blank], [data-jblank], [data-hole], [data-fg-check], [data-kakukk-row], [data-diff-cell], [data-pz-cell], [data-map-cell], [data-map-check], [data-sm-vertex], [data-sm-card], [data-sk-left], [data-sk-right], [data-kocka-row], [data-kp-cell], .seq__blank'
     );
     for (const el of targets) {
       if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
       if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
-      if (el.matches('rect[data-cell]') && task.dataset.kind === 'nonogram') continue;
+      if (el.matches('rect[data-cell]') && (task.dataset.kind === 'nonogram' || task.dataset.kind === 'shikaku')) continue;
+      if (el instanceof SVGElement) {
+        el.addEventListener('mousedown', (e) => {
+          if (!this.active) return;
+          e.preventDefault();
+          el.focus({ preventScroll: true });
+        });
+      }
       el.addEventListener('keydown', (e) => {
         if (!this.active || (e.key !== 'Enter' && e.key !== ' ')) return;
         e.preventDefault();

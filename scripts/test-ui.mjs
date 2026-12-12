@@ -152,7 +152,7 @@ try {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
   const stateParam = encodeURIComponent(JSON.stringify({
-    i: ['kodolt', 'jelkod', 'nonogram', 'forgatas', 'kakukk', 'arnyek', 'kulonbseg', 'buvos', 'nyomozas', 'terkep', 'szinminta', 'szinkez', 'ora', 'tukor-kep'],
+    i: ['kodolt', 'jelkod', 'nonogram', 'forgatas', 'kakukk', 'arnyek', 'kulonbseg', 'buvos', 'nyomozas', 'terkep', 'szinminta', 'szinkez', 'ora', 'shikaku', 'kocka', 'kepes', 'iranykez', 'tukor-kep'],
     a: 0,
   }));
   const url = `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${stateParam}`;
@@ -205,6 +205,11 @@ try {
       szinkezL: Boolean(mid('[data-kind="szinkez"] [data-sk-left]')?.hasAttribute('data-sk-left')),
       szinkezR: Boolean(mid('[data-kind="szinkez"] [data-sk-right]')?.hasAttribute('data-sk-right')),
       ora: Boolean(mid('[data-kind="ora"] [data-blank]')?.hasAttribute('data-blank')),
+      shikaku: Boolean(mid('[data-kind="shikaku"] rect[data-cell]')?.hasAttribute('data-cell')),
+      kocka: Boolean(mid('[data-kind="kocka"] [data-kocka-row]')?.hasAttribute('data-kocka-row')),
+      kepes: Boolean(mid('[data-kind="kepes"] [data-kp-cell]')?.hasAttribute('data-kp-cell')),
+      iranykezL: Boolean(mid('[data-kind="iranykez"] [data-sk-left]')?.closest?.('[data-sk-left]')),
+      iranykezR: Boolean(mid('[data-kind="iranykez"] [data-sk-right]')?.closest?.('[data-sk-right]')),
     };
   });
   for (const [k, ok] of Object.entries(hits)) assert(ok, `elementFromPoint elakadt ennél: ${k}`);
@@ -397,6 +402,41 @@ try {
   const oVal = await cdp.eval(() => document.querySelector('#previewStage [data-kind="ora"] text[data-user="1"]')?.textContent);
   assert(oVal === '05', `analóg óra percformázás hibás: ${oVal}`);
 
+  // 7h) Téglalap-felosztás (Shikaku): 2 cella áthúzása létrehozza a téglalapot
+  const shPts = await cdp.eval(() => [0, 1].map((c) => {
+    const el = document.querySelector(`#previewStage [data-kind="shikaku"] rect[data-cell="0,${c}"]`);
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }));
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: shPts[0].x, y: shPts[0].y });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: shPts[0].x, y: shPts[0].y, button: 'left', clickCount: 1 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: shPts[1].x, y: shPts[1].y });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: shPts[1].x, y: shPts[1].y, button: 'left', clickCount: 1 });
+  assert(await cdp.eval(() => document.querySelectorAll('#previewStage [data-kind="shikaku"] [data-shikaku-mark]').length) === 1, 'shikaku téglalap húzása nem rajzolt');
+
+  // 7i) Kockaháló + Képes keresztrejtvény + Kétkezes irány–jel
+  const koPt = await centerOf('[data-kind="kocka"] [data-kocka-row="0"]');
+  await cdp.mouseClick(koPt.x, koPt.y);
+  assert(await cdp.eval(() => Boolean(document.querySelector('#previewStage [data-kind="kocka"] [data-kocka-mark="0"]'))), 'kockaháló kattintás nem jelölt');
+
+  const kpPt = await centerOf('[data-kind="kepes"] [data-kp-cell]');
+  await cdp.mouseClick(kpPt.x, kpPt.y);
+  await cdp.keyChar('a');
+  await cdp.keyCode('Enter', 'Enter', 13);
+  assert(await cdp.eval(() => document.querySelector('#previewStage [data-kind="kepes"] text[data-kp-user]')?.textContent) === 'A', 'képes keresztrejtvény bevitel hibás');
+
+  const irPair = await cdp.eval(() => {
+    const s0 = document.querySelector('#previewStage [data-kind="iranykez"] [data-sk-step="0"]');
+    return { c: s0.dataset.c, s: s0.dataset.s };
+  });
+  const irLPt = await centerOf(`[data-kind="iranykez"] [data-sk-left="${irPair.c}"]`);
+  await cdp.mouseClick(irLPt.x, irLPt.y);
+  const irRPt = await centerOf(`[data-kind="iranykez"] [data-sk-right="${irPair.s}"]`);
+  await cdp.mouseClick(irRPt.x, irRPt.y);
+  const irMsg = await cdp.eval(() => document.querySelector('#previewStage [data-kind="iranykez"] [data-sk-msg]')?.textContent);
+  assert(irMsg?.includes('2. lépés'), `irány–jel 1. lépés nem lépett tovább: ${irMsg}`);
+
   // 8) Szabadkézi vonal + kitöltött nyomtatás + helyi mentés F5 után
   const cBox = await centerOf('[data-kind="tukor-shape"] canvas.ink-task');
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cBox.x - 30, y: cBox.y });
@@ -471,7 +511,7 @@ try {
   assert(decodedMsg === 'TITKOS ÜZENET', `z-kódolt URL visszafejtés hibás: ${decodedMsg}`);
 
   ws.close();
-  console.log('UI füstteszt rendben (14 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
+  console.log('UI füstteszt rendben (18 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
 } finally {
   try { browser?.kill(); } catch {}
   try { preview.kill(); } catch {}

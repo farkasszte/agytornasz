@@ -12,6 +12,8 @@ import { solveMagic } from '../src/tasks/buvos.js';
 import { solvePairing } from '../src/tasks/nyomozas.js';
 import { solveMap } from '../src/tasks/terkep.js';
 import { findPatternMatches } from '../src/tasks/szinminta.js';
+import { solveShikaku } from '../src/tasks/shikaku.js';
+import { validCubeViews } from '../src/tasks/kocka.js';
 import { qrMatrix, qrSVG } from '../src/qr.js';
 
 const task = (id) => TASK_LIST.find((t) => t.id === id);
@@ -623,7 +625,7 @@ for (const id of ['trail', 'trail-letter']) {
 
 /* ── az új típusok determinizmusa és szerkezeti ellenőrzései ── */
 {
-  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt', 'tukor-atlo', 'kulonbseg', 'buvos', 'nyomozas', 'terkep', 'szinminta', 'szinkez', 'ora'];
+  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt', 'tukor-atlo', 'kulonbseg', 'buvos', 'nyomozas', 'terkep', 'szinminta', 'szinkez', 'ora', 'shikaku', 'kocka', 'kepes', 'iranykez'];
 
   // 1) determinizmus: ugyanaz a seed kétszer ugyanazt a lapot adja
   for (const id of NEW) {
@@ -1095,6 +1097,77 @@ for (const id of ['trail', 'trail-letter']) {
       for (const mt of html.matchAll(/ y="([\d.]+)"/g)) {
         if (+mt[1] > 630) fail(`óra L${level}/${seed}: kifut a lapról (y=${mt[1]})`);
       }
+    }
+  }
+}
+
+/* ── shikaku (téglalap-felosztás): teljes lefedés + szigorúan egyedi megoldás ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = task('shikaku').build(new Rng(`shk|${seed}|${level}`), level);
+      const m = b.model;
+      const areaSum = m.boxes.reduce((a, x) => a + x.w * x.h, 0);
+      if (areaSum !== m.n * m.n) fail(`shikaku L${level}/${seed}: területösszeg ${areaSum} != ${m.n * m.n}`);
+      if (solveShikaku(m.n, m.clues, 2) !== 1) fail(`shikaku L${level}/${seed}: nem egyedi megoldás`);
+      const html = b.body(false);
+      if ((html.match(/data-cell="/g) || []).length !== m.n * m.n) fail(`shikaku L${level}/${seed}: hibás cellaszám`);
+    }
+  }
+}
+
+/* ── kockaháló: szigorúan 1 érvényes kocka a 4 jelölt közül ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = task('kocka').build(new Rng(`kck|${seed}|${level}`), level);
+      const m = b.model;
+      for (const [r, row] of m.rows.entries()) {
+        const validSet = new Set(validCubeViews(row.cells, row.marks).map((v) => v.join('|')));
+        const valids = row.options.map((o, i) => (validSet.has(o.join('|')) ? i : -1)).filter((i) => i >= 0);
+        if (valids.length !== 1 || valids[0] !== row.answerIdx) {
+          fail(`kocka L${level}/${seed}/${r}: érvényes jelöltek ${JSON.stringify(valids)} (várt: ${row.answerIdx})`);
+        }
+      }
+      const html = b.body(false);
+      if ((html.match(/data-kocka-row="/g) || []).length !== m.rows.length * 4) fail(`kocka L${level}/${seed}: hibás jelöltszám`);
+    }
+  }
+}
+
+/* ── képes keresztrejtvény: kereszteződő szavak és egyező rácsbetűk ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = task('kepes').build(new Rng(`kps|${seed}|${level}`), level);
+      const m = b.model;
+      const words = m.placed.map((p) => p.word);
+      if (new Set(words).size !== words.length) fail(`kepes L${level}/${seed}: ismétlődő szó`);
+      for (const p of m.placed) {
+        const dr = p.dir === 'V' ? 1 : 0, dc = p.dir === 'H' ? 1 : 0;
+        const chars = [...p.word];
+        for (let i = 0; i < chars.length; i++) {
+          if (m.board[p.r + i * dr][p.c + i * dc] !== chars[i]) fail(`kepes L${level}/${seed}: betűeltérés (${p.word})`);
+        }
+      }
+      const expectedCells = m.board.flat().filter(Boolean).length;
+      const html = b.body(false);
+      if ((html.match(/data-kp-cell="/g) || []).length !== expectedCells) fail(`kepes L${level}/${seed}: hibás mezőszám`);
+    }
+  }
+}
+
+/* ── kétkezes irány–jel: minden lépés iránya és száma megvan ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = task('iranykez').build(new Rng(`irk|${seed}|${level}`), level);
+      const m = b.model;
+      const lSet = new Set(m.leftOrder), rSet = new Set(m.rightOrder);
+      for (const st of m.steps) {
+        if (!lSet.has(st.c) || !rSet.has(st.s)) fail(`iranykez L${level}/${seed}: hiányzó elem`);
+      }
+      if ((b.body(false).match(/data-sk-step="/g) || []).length !== m.stepCount) fail(`iranykez L${level}/${seed}: lépésszám eltér`);
     }
   }
 }
