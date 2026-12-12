@@ -109,32 +109,32 @@
             <button type="button" class="btn btn--primary btn--block" id="printBtn">Nyomtatás / mentés PDF-be</button>
             <div class="panel__minor">
               <button type="button" class="btn btn--ghost btn--sm" id="copyLink">Link másolása</button>
-              <span class="panel__note" id="printHint">A fejléc mezői közvetlenül a lapon írhatók át.</span>
+              <button type="button" class="btn btn--ghost btn--sm" id="copyStudentLink" title="Csak a kitölthető feladatlap nyílik meg rajz módban, szerkesztő nélkül (osztálynak továbbításhoz)">Osztály-link</button>
             </div>
+            <span class="panel__note" id="printHint">A fejléc mezői közvetlenül a lapon írhatók át.</span>
           </div>
         </div>
       </form>
 
-      <section class="sheetbar" id="sheetBar" aria-label="Lap fő beállításai">
-        <div class="sheetbar__group">
-          <span class="sheetbar__label">Nehézség</span>
-          <div class="seg seg--compact" role="radiogroup" aria-label="Nehézség">
-            <label><input type="radio" name="level" value="1"><span>Könnyű<small>6–8 év</small></span></label>
-            <label><input type="radio" name="level" value="2"><span>Közepes<small>9–11 év</small></span></label>
-            <label><input type="radio" name="level" value="3"><span>Nehéz<small>12+</small></span></label>
+      <section class="sheetbar" id="sheetBar" aria-label="Lap és előnézet beállításai">
+        <div class="sheetbar__left">
+          <div class="sheetbar__group">
+            <span class="sheetbar__label">Nehézség</span>
+            <div class="seg seg--compact" role="radiogroup" aria-label="Nehézség">
+              <label><input type="radio" name="level" value="1"><span>Könnyű<small>6–8 év</small></span></label>
+              <label><input type="radio" name="level" value="2"><span>Közepes<small>9–11 év</small></span></label>
+              <label><input type="radio" name="level" value="3"><span>Nehéz<small>12+</small></span></label>
+            </div>
+          </div>
+          <div class="sheetbar__group">
+            <label class="sheetbar__label" for="variant">Változat</label>
+            <div class="seedbox seedbox--compact">
+              <input id="variant" class="input input--mono input--sm" inputmode="numeric" value="1842" aria-label="Változat száma">
+              <button type="button" class="btn btn--ghost btn--sm btn--icon-sm" id="reroll" title="Új változat" aria-label="Új változat">↻</button>
+            </div>
           </div>
         </div>
-        <div class="sheetbar__group">
-          <label class="sheetbar__label" for="variant">Változat</label>
-          <div class="seedbox seedbox--compact">
-            <input id="variant" class="input input--mono input--sm" inputmode="numeric" value="1842" aria-label="Változat száma">
-            <button type="button" class="btn btn--ghost btn--sm btn--icon-sm" id="reroll" title="Új változat" aria-label="Új változat">↻</button>
-          </div>
-        </div>
-      </section>
-
-      <div class="preview preview--app">
-        <div class="preview__bar">
+        <div class="sheetbar__right">
           <span class="preview__meta" id="pageInfo">—</span>
           <div class="preview__buttons">
             <div class="zoombar" role="group" aria-label="Nagyítás">
@@ -150,6 +150,9 @@
             </span>
           </div>
         </div>
+      </section>
+
+      <div class="preview preview--app">
         <div class="page-stack" id="previewStage"></div>
         <p class="preview__hint" id="inkHint" hidden>Rajzolj ujjal vagy tollal a lapra. A vonalak nem kerülnek a nyomtatott lapra.</p>
       </div>

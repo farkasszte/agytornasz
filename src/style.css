@@ -167,40 +167,27 @@ body.workspace{ background:var(--band); height:100vh; overflow:hidden }
 .app{ flex:1; min-height:0 }
 .app__grid{
   display:grid;
-  grid-template-columns:416px minmax(0,1fr);
+  grid-template-columns:392px minmax(0,1fr);
   grid-template-rows:auto minmax(0,1fr);
   height:100%;
 }
-.panel--app{
-  grid-column:1; grid-row:1 / span 2;
-  position:static; max-height:none; height:100%;
-  border:0; border-right:1px solid var(--line); border-radius:0;
-  padding:16px 20px;
-  gap:12px;
-  overflow:hidden;
-}
-.panel__top{ flex:0 0 auto }
-.panel__scroll{ flex:1; min-height:0; overflow-y:auto; scrollbar-width:thin; padding-right:2px }
-.panel__bottom{
-  flex:0 0 auto; display:flex; flex-direction:column; gap:12px;
-  padding-top:12px; border-top:1px solid var(--line);
-}
-.panel__toggles{ display:flex; flex-direction:column; gap:4px }
-.panel--app .panel__actions{ border-top:0; padding-top:0 }
 
 .sheetbar{
   grid-column:2; grid-row:1;
-  display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
-  padding:8px 16px;
+  display:flex; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap;
+  padding:7px 16px;
   background:var(--panel); border-bottom:1px solid var(--line);
 }
-.sheetbar__group{ display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.sheetbar__left,
+.sheetbar__right{ display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.sheetbar__right{ margin-left:auto; font-size:12.5px; color:var(--muted) }
+.sheetbar__group{ display:flex; align-items:center; gap:7px; flex-wrap:wrap }
 .sheetbar__label{ font-size:12px; color:var(--muted); font-weight:500 }
-.seg--compact span{ flex-direction:row; gap:5px; padding:6px 10px; font-size:13px }
-.seg--compact span small{ font-size:12px }
-.seedbox--compact{ align-items:center }
-.seedbox--compact .input--sm{ width:92px }
-.btn--icon-sm{ width:34px; height:34px; padding:0; font-size:15px }
+.seg.seg--compact span{ flex-direction:column; gap:0; padding:3px 9px; font-size:12.5px; line-height:1.15 }
+.seg.seg--compact span small{ font-size:12px }
+.seedbox--compact{ align-items:center; gap:4px }
+.seedbox--compact .input--sm{ width:70px; height:32px; padding:0 8px }
+.btn--icon-sm{ width:32px; height:32px; padding:0; font-size:15px }
 
 .preview--app{
   grid-column:2; grid-row:2;
@@ -208,6 +195,17 @@ body.workspace{ background:var(--band); height:100vh; overflow:hidden }
   border:0; border-radius:0;
 }
 .preview--app .page-stack{ flex:1; min-height:0; max-height:none }
+
+/* tanulói mód (?m=lap): csak a kitölthető lap rajz módban, szerkesztő nélkül */
+body.student-mode .panel--app,
+body.student-mode .mobtabs,
+body.student-mode .topbar--app .nav,
+body.student-mode .sheetbar__left,
+body.student-mode #inkBtn{ display:none !important }
+body.student-mode .app__grid{ grid-template-columns:minmax(0,1fr) }
+body.student-mode .sheetbar{ grid-column:1 }
+body.student-mode .sheetbar__right{ display:flex !important; margin-left:0; width:100%; justify-content:space-between }
+body.student-mode .preview--app{ grid-column:1; display:flex !important }
 
 /* ── generátor ────────────────────────────────────────────── */
 .gen{ background:var(--band); border-bottom:1px solid var(--line); padding:76px 0 88px }
@@ -225,6 +223,22 @@ body.workspace{ background:var(--band); height:100vh; overflow:hidden }
   overflow:auto;
   scrollbar-width:thin;
 }
+.panel--app{
+  grid-column:1; grid-row:1 / span 2;
+  position:static; top:auto; max-height:none; height:100%;
+  border:0; border-right:1px solid var(--line); border-radius:0;
+  padding:16px 20px;
+  gap:12px;
+  overflow:hidden;
+}
+.panel__top{ flex:0 0 auto }
+.panel__scroll{ flex:1; min-height:0; overflow-y:auto; scrollbar-width:thin; padding-right:2px }
+.panel__bottom{
+  flex:0 0 auto; display:flex; flex-direction:column; gap:12px;
+  padding-top:12px; border-top:1px solid var(--line);
+}
+.panel__toggles{ display:flex; flex-direction:column; gap:4px }
+.panel--app .panel__actions{ border-top:0; padding-top:0 }
 .field{ border:0; margin:0; padding:0; min-width:0 }
 .field__label{
   display:block; padding:0; margin-bottom:10px;
@@ -408,8 +422,8 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .check{ display:flex; align-items:center; gap:10px; font-size:14px; cursor:pointer; padding:2px 0 }
 .check input{ width:17px; height:17px; accent-color:var(--ink) }
 
-.panel__actions{ display:flex; flex-direction:column; gap:12px; border-top:1px solid var(--line); padding-top:18px }
-.panel__minor{ display:flex; align-items:flex-start; gap:12px }
+.panel__actions{ display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--line); padding-top:18px }
+.panel__minor{ display:flex; align-items:center; gap:8px; flex-wrap:wrap }
 .panel__note{ font-size:12px; color:var(--muted); line-height:1.4 }
 
 /* ── előnézet ─────────────────────────────────────────────── */
@@ -884,6 +898,8 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
   .preview--app{ grid-column:1; grid-row:2 }
   .app[data-mobview="catalog"] .preview--app,
   .app[data-mobview="order"] .preview--app{ display:none }
+  .app[data-mobview="catalog"] .sheetbar__right,
+  .app[data-mobview="order"] .sheetbar__right{ display:none }
   .app[data-mobview="preview"] .panel--app{ display:none }
   .app[data-mobview="preview"] .preview--app{ min-height:calc(100vh - 160px) }
   .hero__grid{ grid-template-columns:1fr; gap:48px; padding:56px var(--pad) 64px }

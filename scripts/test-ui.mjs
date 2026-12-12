@@ -159,9 +159,22 @@ try {
   await cdp.send('Page.navigate', { url });
   await Bun.sleep(900);
 
-  // 1) QR-kód és Rajz mód bekapcsolása
-  const qrPresent = await cdp.eval(() => Boolean(document.querySelector('#previewStage .sheet-foot--qr .sheet-qr__svg')));
-  assert(qrPresent, 'hiányzik a QR-kód a lap láblécéből');
+  // 1) QR-kód, elrendezés (2 fejléc, nincs gap az oldalsáv fölött) és Rajz mód bekapcsolása
+  const layout = await cdp.eval(() => {
+    const top = document.querySelector('.topbar--app')?.getBoundingClientRect();
+    const panel = document.querySelector('.panel--app')?.getBoundingClientRect();
+    const bar = document.querySelector('.sheetbar')?.getBoundingClientRect();
+    return {
+      panelGap: panel && top ? Math.round(panel.top - top.bottom) : -1,
+      barGap: bar && top ? Math.round(bar.top - top.bottom) : -1,
+      barH: bar ? Math.round(bar.height) : -1,
+      hasThirdBar: Boolean(document.querySelector('.preview__bar')),
+      hasQr: Boolean(document.querySelector('#previewStage .sheet-foot--qr .sheet-qr__svg')),
+    };
+  });
+  assert(layout.panelGap === 0, `rés az oldalsáv fölött: ${layout.panelGap}px`);
+  assert(layout.barGap === 0 && !layout.hasThirdBar && layout.barH <= 64, `fejléc-elrendezés hibás: ${JSON.stringify(layout)}`);
+  assert(layout.hasQr, 'hiányzik a QR-kód a lap láblécéből');
 
   await cdp.eval(() => { document.getElementById('inkBtn').click(); });
   await Bun.sleep(100);
@@ -291,8 +304,33 @@ try {
   }));
   assert(restored.kodolt === 2 && restored.nonogram === 3 && !restored.clearDisabled, `munkamentés visszatöltése hibás: ${JSON.stringify(restored)}`);
 
+  // 9) Osztály-link (?m=lap): szerkesztő rejtve, rajz mód automatikusan bekapcsolva, nincs kulcs/QR
+  const studentUrl = `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['kodolt'], a: 1 }))}&m=lap`;
+  await cdp.send('Page.navigate', { url: studentUrl });
+  await Bun.sleep(900);
+  const student = await cdp.eval(() => ({
+    cls: document.body.classList.contains('student-mode'),
+    panelHidden: document.querySelector('.panel--app')?.offsetParent === null,
+    tools: document.querySelectorAll('.task__tool').length,
+    inkOn: document.querySelector('.preview')?.classList.contains('ink-on'),
+    qrCount: document.querySelectorAll('#previewStage .sheet-qr__svg').length,
+    ansPages: document.querySelectorAll('#previewStage .page--answer').length,
+  }));
+  assert(
+    student.cls && student.panelHidden && student.tools === 0 && student.inkOn && student.qrCount === 0 && student.ansPages === 0,
+    `tanulói mód hibás: ${JSON.stringify(student)}`
+  );
+  const skPt = await centerOf('[data-kind="kodolt"] [data-blank]');
+  await cdp.mouseClick(skPt.x, skPt.y);
+  await cdp.keyChar('m');
+  await cdp.keyCode('Enter', 'Enter', 13);
+  assert(
+    await cdp.eval(() => document.querySelector('#previewStage [data-kind="kodolt"] text[data-user="1"]')?.textContent) === 'M',
+    'tanulói módban nem működik a közvetlen kitöltés'
+  );
+
   ws.close();
-  console.log('UI füstteszt rendben (9 feladattípus, QR, helyi mentés, kitöltött nyomtatás).');
+  console.log('UI füstteszt rendben (9 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
 } finally {
   try { browser?.kill(); } catch {}
   try { preview.kill(); } catch {}

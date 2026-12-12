@@ -158,9 +158,9 @@ function pageHTML(page, { cfg, index, total, answer, totalJobs }) {
     <header class="sheet-head">
       <div class="sheet-brand">agytornász<small>${brand} · ${LEVELS[cfg.level]}</small></div>
       <div class="sheet-fields">
-        ${field('Név', cfg.head.name, { key: 'name', editable: cfg.editable, answer })}
-        ${field('Dátum', cfg.head.date, { key: 'date', editable: cfg.editable, answer })}
-        ${field('Csoport', cfg.head.group, { key: 'group', editable: cfg.editable, answer })}
+        ${field('Név', cfg.head.name, { key: 'name', editable: cfg.headEditable ?? cfg.editable, answer })}
+        ${field('Dátum', cfg.head.date, { key: 'date', editable: cfg.headEditable ?? cfg.editable, answer })}
+        ${field('Csoport', cfg.head.group, { key: 'group', editable: cfg.headEditable ?? cfg.editable, answer })}
       </div>
     </header>
     <div class="sheet-body">${tasks}</div>

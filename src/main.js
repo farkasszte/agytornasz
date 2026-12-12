@@ -169,6 +169,11 @@ function decodeState() {
 }
 
 const state = decodeState() || structuredClone(DEFAULT);
+const isStudent = new URLSearchParams(location.search).get('m') === 'lap';
+if (isStudent) {
+  state.answers = false;
+  document.body.classList.add('student-mode');
+}
 
 /* ── panel nézet állapot ──────────────────────────────────── */
 let activeTab = 'catalog';
@@ -551,13 +556,17 @@ function scheduleSaveWork() {
 }
 
 function qrUrlForState() {
-  if (!location.origin || location.origin === 'null') return '';
+  if (isStudent || !location.origin || location.origin === 'null') return '';
   return `${location.origin}${location.pathname}?s=${encodeState({ ...state, answers: true })}`;
 }
 
+function queryForState() {
+  return `?s=${encodeState(state)}${isStudent ? '&m=lap' : ''}${location.hash.startsWith('#s=') ? '' : location.hash}`;
+}
+
 function syncPrintRoot(qrUrl = qrUrlForState()) {
-  $('printRoot').innerHTML = sheetHTML({ ...state, qrUrl });
-  if (!$('printWork')?.checked) return;
+  $('printRoot').innerHTML = sheetHTML({ ...state, answers: isStudent ? false : state.answers, qrUrl });
+  if (!$('printWork')?.checked && !isStudent) return;
   const pi = new Interactions($('printRoot'));
   pi.attach();
   pi.importState(interactions.exportState());
@@ -595,7 +604,13 @@ function render() {
   lastGenKey = genKey;
 
   const qrUrl = qrUrlForState();
-  $('previewStage').innerHTML = sheetHTML({ ...state, editable: true, qrUrl });
+  $('previewStage').innerHTML = sheetHTML({
+    ...state,
+    editable: !isStudent,
+    headEditable: true,
+    answers: isStudent ? false : state.answers,
+    qrUrl,
+  });
 
   ink.attach();
   interactions.attach();
@@ -622,7 +637,7 @@ function render() {
     ansBtn.title = total === 0 ? 'Nincs mit megoldókulcsozni' : '';
   }
 
-  history.replaceState(null, '', '?s=' + encodeState(state) + (location.hash.startsWith('#s=') ? '' : location.hash));
+  history.replaceState(null, '', queryForState());
   fitAll();
   requestAnimationFrame(fitAll);
 }
@@ -851,7 +866,7 @@ function bind() {
     document.querySelectorAll(`[data-head-out="${key}"]`).forEach((el) => {
       el.textContent = state.head[key];
     });
-    history.replaceState(null, '', '?s=' + encodeState(state) + (location.hash.startsWith('#s=') ? '' : location.hash));
+    history.replaceState(null, '', queryForState());
   });
 
   $('reroll').addEventListener('click', () => {
@@ -870,18 +885,22 @@ function bind() {
   $('topPrintBtn')?.addEventListener('click', doPrint);
   $('printBtn')?.addEventListener('click', doPrint);
 
-  $('copyLink').addEventListener('click', async () => {
-    const url = location.origin + location.pathname + '?s=' + encodeState(state);
+  const copyWithFeedback = async (btn, url) => {
     try {
       await navigator.clipboard.writeText(url);
-      const b = $('copyLink');
-      const old = b.textContent;
-      b.textContent = 'Link a vágólapon';
-      setTimeout(() => { b.textContent = old; }, 1800);
+      const old = btn.textContent;
+      btn.textContent = 'Vágólapon';
+      setTimeout(() => { btn.textContent = old; }, 1800);
     } catch {
       $('printHint').textContent = 'A böngésző nem engedte a vágólapot — másold ki a címsorból.';
     }
-  });
+  };
+  $('copyLink').addEventListener('click', () =>
+    copyWithFeedback($('copyLink'), location.origin + location.pathname + '?s=' + encodeState(state))
+  );
+  $('copyStudentLink')?.addEventListener('click', () =>
+    copyWithFeedback($('copyStudentLink'), location.origin + location.pathname + '?s=' + encodeState({ ...state, answers: false }) + '&m=lap')
+  );
 
   // nagyítás
   $('zoomIn').addEventListener('click', () => setZoom(zoom + 0.2));
@@ -889,15 +908,16 @@ function bind() {
   $('zoomFit').addEventListener('click', () => setZoom(1));
 
   // érintőképernyős rajz mód
-  $('inkBtn').addEventListener('click', () => {
-    const on = ink.setActive(!ink.active);
-    interactions.setActive(on);
-    $('inkBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
-    $('inkBtn').classList.toggle('is-on', on);
-    document.querySelector('.preview').classList.toggle('ink-on', on);
-    $('inkTools').hidden = !on;
-    if (on) $('inkHint').hidden = false;
-  });
+  const setInkMode = (on) => {
+    const active = ink.setActive(on);
+    interactions.setActive(active);
+    $('inkBtn').setAttribute('aria-pressed', active ? 'true' : 'false');
+    $('inkBtn').classList.toggle('is-on', active);
+    document.querySelector('.preview').classList.toggle('ink-on', active);
+    $('inkTools').hidden = !active;
+    if (active) $('inkHint').hidden = false;
+  };
+  $('inkBtn').addEventListener('click', () => setInkMode(!ink.active));
   refreshUndo = () => {
     const hasInter = Object.keys(interactions.exportState()).length > 0;
     $('inkUndo').disabled = !interactions.hasUndo;
@@ -918,6 +938,7 @@ function bind() {
     refreshUndo();
   });
   ink.onChange = onWorkChange;
+  if (isStudent) setInkMode(true);
   refreshUndo();
 
   let rid = null;
