@@ -111,7 +111,7 @@ export default {
               .map((ch) =>
                 ch === ' '
                   ? '<div class="codemsg__space"></div>'
-                  : `<div class="codemsg__cell">${symbol(symbols.get(ch))}<i>${answers ? ch : ''}</i></div>`
+                  : `<div class="codemsg__cell"${answers ? '' : ` data-jblank="1" data-sym="${symbols.get(ch)}" data-v="${ch}"`}>${symbol(symbols.get(ch))}<i>${answers ? ch : ''}</i></div>`
               )
               .join('')}</div>`
         )

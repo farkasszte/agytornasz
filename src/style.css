@@ -488,6 +488,9 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="arnyek"] canvas.ink-task,
 .preview.ink-on .task[data-kind="forgatas"] canvas.ink-task,
 .preview.ink-on .task[data-kind="kakukk"] canvas.ink-task,
+.preview.ink-on .task[data-kind="kulonbseg"] canvas.ink-task,
+.preview.ink-on .task[data-kind="buvos"] canvas.ink-task,
+.preview.ink-on .task[data-kind="jelkod"] canvas.ink-task,
 .preview.ink-on .task[data-kind="sudoku"] canvas.ink-task{ pointer-events:none }
 /* a nonogram cellái fill:none-nal készülnek: a belsejük is legyen találat */
 .preview.ink-on .task[data-kind="nonogram"] rect[data-cell]{ pointer-events:all }
@@ -500,13 +503,21 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="kereszt"] [data-blank],
 .preview.ink-on .task[data-kind="utvonal"] [data-blank],
 .preview.ink-on .task[data-kind="arnyek"] [data-blank],
+.preview.ink-on .task[data-kind="buvos"] [data-blank],
 .preview.ink-on .task[data-kind="kodolt"] [data-blank]{ cursor:pointer }
 .preview.ink-on .task[data-kind="kodolt"] [data-blank]{ cursor:text }
 .preview.ink-on .task[data-kind="kodolt"] [data-blank].is-peer{ fill:#eef3ff; stroke:#1f4fbf; stroke-width:1.8 }
 .preview.ink-on .task[data-kind="kodolt"] [data-blank].is-active-blank{ stroke:#1f4fbf; stroke-width:2.4 }
+.preview.ink-on .task[data-kind="jelkod"] .codemsg__cell[data-jblank]{ cursor:text; border-radius:3px }
+.preview.ink-on .task[data-kind="jelkod"] .codemsg__cell.is-peer{ background:#eef3ff; box-shadow:0 0 0 1px #1f4fbf }
+.preview.ink-on .task[data-kind="jelkod"] .codemsg__cell.is-active-blank{ box-shadow:0 0 0 2px #1f4fbf }
+.codemsg__cell i.is-ok{ color:#157a43; border-bottom-color:#157a43 }
+.codemsg__cell i.is-bad{ color:#bd3a2b; border-bottom-color:#bd3a2b }
 .preview.ink-on .task[data-kind="forgatas"] [data-hole],
 .preview.ink-on .task[data-kind="forgatas"] [data-fg-check],
-.preview.ink-on .task[data-kind="kakukk"] [data-kakukk-row]{ cursor:pointer }
+.preview.ink-on .task[data-kind="kakukk"] [data-kakukk-row],
+.preview.ink-on .task[data-kind="kulonbseg"] [data-diff-cell]{ cursor:pointer }
+.preview.ink-on .task [tabindex="0"]:focus-visible{ outline:2px solid #1f4fbf; outline-offset:2px }
 .task .fg-ui{ display:none }
 .preview.ink-on .task[data-kind="forgatas"] .fg-ui{ display:inline }
 @media print{ .fg-ui{ display:none !important } }
@@ -596,10 +607,15 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .task__body > .fill{ width:100% }
 
 .sheet-foot{
-  display:flex; justify-content:space-between; gap:4mm;
+  display:flex; align-items:flex-end; justify-content:space-between; gap:4mm;
   margin-top:1.5mm; padding-top:1.2mm; border-top:.5pt solid #dde1d9;
   font-size:6.8pt; color:#7d8580;
 }
+.sheet-foot--qr{ align-items:center }
+.sheet-qr{ display:flex; align-items:center; gap:1.4mm; flex:0 0 auto; color:#59625f }
+.sheet-qr__svg{ width:11.5mm; height:11.5mm; display:block; border:.35pt solid #cfd5cd }
+.sheet-qr span{ font-size:5.8pt; letter-spacing:.02em; text-transform:uppercase }
+.ink-print{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:4 }
 
 /* SVG belső tipográfia */
 .tsk-num{ font-family:var(--text); font-weight:500; fill:#14181a }
@@ -685,7 +701,10 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .codemsg__line{ display:flex; gap:.9mm; flex-wrap:wrap; justify-content:center }
 .codemsg__cell{ display:flex; flex-direction:column; align-items:center; gap:.3mm }
 .codemsg__cell svg{ width:4.4mm; height:4.4mm }
-.codemsg__cell i{ display:block; width:4.4mm; height:4mm; border-bottom:.5pt solid #b6bdb6 }
+.codemsg__cell i{
+  display:block; width:4.4mm; height:4mm; border-bottom:.5pt solid #b6bdb6;
+  font-style:normal; text-align:center; font-size:8.6pt; font-weight:600; line-height:4mm; color:#14181a;
+}
 .codemsg__space{ width:3mm }
 
 /* ── kutatás ──────────────────────────────────────────────── */

@@ -4,22 +4,22 @@
 import { svgWrap, text, rect, line } from '../svg.js';
 
 const W = 1000, H = 640;
-const ABC = 'AÁBCDEÉFGHIÍJKLMNOÓÖŐPQRSTUÚÜŰVZ'.split('');
+const ABC = 'AÁBCDEÉFGHIÍJKLMNOÓÖŐPQRSTUÚÜŰVWXYZ'.split('');
 
 const MESSAGES = [
   [
     'A NAP SÜT', 'A VÍZ HIDEG', 'MA JÓ NAP VAN', 'A KERT SZÉP',
     'KÉK AZ ÉG', 'SÜT A HOLD', 'FRISS A SZÉL', 'ZÖLD A FŰ',
-    'SZÉP A REGGEL', 'PIROS AZ ALMA', 'VAN EGY KUTYA', 'FA ALATT HŰS VAN',
+    'SZÉP A REGGEL', 'PIROS AZ ALMA', 'VAN EGY KUTYA', 'MÉLY A TÓ',
   ],
   [
     'OLVASS EGY KÖNYVET', 'A MACSKA ALSZIK', 'ÜLJ LE EGY KICSIT', 'SZÉP A TÁJ',
-    'SZÁLL A MADÁR', 'KÉSZ A REGGELI', 'CSENDES AZ ERDŐ', 'MELEG A TEA',
+    'SZÁLL A MADÁR', 'MOSOLYOG A NAP', 'CSENDES AZ ERDŐ', 'MELEG A TEA',
     'FÚJ A SZÉL A HEGYEN', 'RAJZOLJ EGY HÁZAT', 'NYÁRON SÜT A NAP', 'TÉLEN ESIK A HÓ',
   ],
   [
     'SÉTÁLJUNK A PARKBAN', 'A VONAT KÉSIK', 'MINDEN NAP TANULUNK', 'A MADÁR ÉNEKEL',
-    'TÜRELEMMEL SOKAT ÉRSZ', 'KERESSÜK MEG A NYOMOT', 'OKOSAN LÉPJ ELŐRE', 'KÖZÖS JÁTÉK ÖRÖM',
+    'TÜRELEMMEL SOKAT ÉRSZ', 'KERESSÜK MEG A NYOMOT', 'OKOSAN LÉPJ ELŐRE', 'ZSIRÁF ÁLL A RÉTEN',
     'KIS LÉPÉS IS HALADÁS', 'NÉZZ KÖRÜL ALAPOSAN', 'JÓ KEDVVEL KÖNNYEBB', 'FIGYELD A MINTÁT JÓL',
   ],
 ];
@@ -60,12 +60,12 @@ export default {
 
     const body = (answers) => {
       let s = '';
-      // szabály + a TELJES használt ábécé kulcsa (két sorban)
+      // szabály + a TELJES használt 35 betűs ábécé kulcsa (két sorban: 18 + 17)
       s += text(40, 24, `A szám = a betű ábécé-sorszáma + ${shift}. A sorszámok a kulcsban:`, { size: 16, anchor: 'start', fill: '#3b4344' });
       const keyPerLine = 18, keyW = 50, keyH = 44;
       ABC.forEach((ch, i) => {
-        const line = Math.floor(i / keyPerLine), col = i % keyPerLine;
-        const x = 50 + col * keyW, y = 34 + line * (keyH + 6);
+        const ln = Math.floor(i / keyPerLine), col = i % keyPerLine;
+        const x = 50 + col * keyW, y = 34 + ln * (keyH + 6);
         s += rect(x, y, keyW - 4, keyH, { stroke: '#d6dbd3', width: 1, rx: 3, fill: '#f7f8f5' });
         s += text(x + (keyW - 4) / 2, y + 14, ch, { size: 15, weight: 600 });
         s += text(x + (keyW - 4) / 2, y + 32, String(i + 1), { size: 14, fill: '#59625f' });

@@ -45,7 +45,7 @@ async function cachePageAndAssets(cache, pageUrl) {
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(['/manifest.webmanifest', '/icon.svg']);
+    await cache.addAll(['/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png']);
     try {
       const a = await cachePageAndAssets(cache, '/');
       const b = await cachePageAndAssets(cache, '/muhely/');

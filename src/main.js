@@ -516,17 +516,91 @@ function measureBase() {
 }
 
 let lastGenKey = null;
+const WORK_KEY = 'agytornasz.work.v1';
+const workKeyOf = () => [
+  state.level, state.seed, state.side, state.sideKep,
+  state.customWords, state.customMsg,
+  state.items.map((it) => `${it.id}:${Number(it.v) || 0}`).join(','),
+].join('|');
+
+function loadSavedWork() {
+  try {
+    const raw = localStorage.getItem(WORK_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+let saveTimer = null;
+function scheduleSaveWork() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const inter = interactions.exportState();
+      const hasInk = ink.hasInk;
+      if (!hasInk && !Object.keys(inter).length) {
+        localStorage.removeItem(WORK_KEY);
+        return;
+      }
+      localStorage.setItem(WORK_KEY, JSON.stringify({
+        key: workKeyOf(),
+        ink: Object.fromEntries(ink.strokes),
+        inter,
+      }));
+    } catch { /* tárhely megtelt vagy tiltva */ }
+  }, 150);
+}
+
+function qrUrlForState() {
+  if (!location.origin || location.origin === 'null') return '';
+  return `${location.origin}${location.pathname}?s=${encodeState({ ...state, answers: true })}`;
+}
+
+function syncPrintRoot(qrUrl = qrUrlForState()) {
+  $('printRoot').innerHTML = sheetHTML({ ...state, qrUrl });
+  if (!$('printWork')?.checked) return;
+  const pi = new Interactions($('printRoot'));
+  pi.attach();
+  pi.importState(interactions.exportState());
+  for (const c of $('previewStage').querySelectorAll('.page:not(.page--answer) canvas.ink-task')) {
+    const key = c.dataset.task;
+    if (!key || !(ink.strokes.get(key)?.length)) continue;
+    const targetBody = [...$('printRoot').querySelectorAll('.page:not(.page--answer) .task[data-uid]')].find((t) => t.dataset.uid === key)?.querySelector('.task__body');
+    if (!targetBody) continue;
+    const img = document.createElement('img');
+    img.className = 'ink-print';
+    img.src = c.toDataURL('image/png');
+    img.alt = '';
+    targetBody.appendChild(img);
+  }
+}
 
 function render() {
   const genKey = [state.level, state.seed, state.side, state.sideKep, state.customWords, state.customMsg].join('|');
-  if (lastGenKey !== null && genKey !== lastGenKey) ink.clear();
+  const isFirst = lastGenKey === null;
+  let restoreInter = null;
+  if (isFirst) {
+    const saved = loadSavedWork();
+    if (saved && saved.key === workKeyOf()) {
+      if (saved.ink && typeof saved.ink === 'object') {
+        ink.strokes.clear();
+        for (const [k, v] of Object.entries(saved.ink)) if (Array.isArray(v) && v.length) ink.strokes.set(k, v);
+      }
+      restoreInter = saved.inter || null;
+    }
+  } else if (genKey !== lastGenKey) {
+    ink.clear();
+  } else {
+    restoreInter = interactions.exportState();
+  }
   lastGenKey = genKey;
 
-  $('previewStage').innerHTML = sheetHTML({ ...state, editable: true });
-  $('printRoot').innerHTML = sheetHTML(state);
+  const qrUrl = qrUrlForState();
+  $('previewStage').innerHTML = sheetHTML({ ...state, editable: true, qrUrl });
 
   ink.attach();
   interactions.attach();
+  if (restoreInter) interactions.importState(restoreInter);
+  syncPrintRoot(qrUrl);
   measureBase();
   refreshUndo();
 
@@ -703,6 +777,7 @@ function bind() {
 
   $('controls').addEventListener('change', (e) => {
     if (e.target.id === 'typeSearch' || e.target.id === 'saveName') return;
+    if (e.target.id === 'printWork') { syncPrintRoot(); return; }
     readForm();
     render();
   });
@@ -791,7 +866,7 @@ function bind() {
     btn.addEventListener('click', () => setMobView(btn.dataset.mobview));
   });
 
-  const doPrint = () => window.print();
+  const doPrint = () => { syncPrintRoot(); window.print(); };
   $('topPrintBtn')?.addEventListener('click', doPrint);
   $('printBtn')?.addEventListener('click', doPrint);
 
@@ -824,17 +899,26 @@ function bind() {
     if (on) $('inkHint').hidden = false;
   });
   refreshUndo = () => {
+    const hasInter = Object.keys(interactions.exportState()).length > 0;
     $('inkUndo').disabled = !interactions.hasUndo;
-    $('inkClear').disabled = !(ink.hasInk || interactions.hasUndo);
+    $('inkClear').disabled = !(ink.hasInk || interactions.hasUndo || hasInter);
   };
-  interactions.onChange = refreshUndo;
+  const onWorkChange = () => { refreshUndo(); scheduleSaveWork(); };
+  interactions.onChange = onWorkChange;
   ink.onStroke = (idx, stroke) => {
     interactions.pushUndo(() => ink.removeStroke(idx, stroke));
-    refreshUndo();
+    onWorkChange();
   };
-  $('inkUndo').addEventListener('click', () => { interactions.undo(); refreshUndo(); });
-  $('inkClear').addEventListener('click', () => { ink.clear(); interactions.reset(); refreshUndo(); });
-  ink.onChange = () => refreshUndo();
+  $('inkUndo').addEventListener('click', () => { interactions.undo(); onWorkChange(); });
+  $('inkClear').addEventListener('click', () => {
+    ink.clear();
+    interactions.reset();
+    try { localStorage.removeItem(WORK_KEY); } catch { /* tiltva */ }
+    syncPrintRoot();
+    refreshUndo();
+  });
+  ink.onChange = onWorkChange;
+  refreshUndo();
 
   let rid = null;
   const ro = new ResizeObserver(() => {
@@ -844,7 +928,7 @@ function bind() {
   ro.observe(document.querySelector('.page-stack'));
   window.addEventListener('resize', () => { measureBase(); fitAll(); });
 
-  window.addEventListener('beforeprint', fitAll);
+  window.addEventListener('beforeprint', () => { syncPrintRoot(); fitAll(); });
 }
 
 /* ── indítás ─────────────────────────────────────────────── */

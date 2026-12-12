@@ -9,7 +9,8 @@
     "dev": "vite --port 3210 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 3211 --strictPort",
-    "test": "bun scripts/test-tasks.mjs && bun scripts/test-puzzles.mjs"
+    "test": "bun scripts/test-tasks.mjs && bun scripts/test-puzzles.mjs",
+    "test:ui": "bun run build && bun scripts/test-ui.mjs"
   },
   "devDependencies": {
     "vite": "^8.4.2"

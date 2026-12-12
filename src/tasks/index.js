@@ -16,6 +16,8 @@ import kodolt from './kodolt.js';
 import nonogram from './nonogram.js';
 import merleg from './merleg.js';
 import kereszt from './kereszt.js';
+import kulonbseg from './kulonbseg.js';
+import buvos from './buvos.js';
 
 /* A szám–betű vonal két külön típus (a sorrend nem beállítás, hanem a
    feladat természete), és a tükörrajz is kettévált: négyzetek tükrözése
@@ -104,6 +106,8 @@ export const TASK_LIST = [
   { ...nonogram, cat: 'logika', weight: 1 },
   { ...merleg, cat: 'logika', weight: 1 },
   { ...kereszt, cat: 'logika', weight: 1 },
+  { ...kulonbseg, cat: 'eszleles', weight: 1 },
+  { ...buvos, cat: 'logika', weight: 1 },
 ];
 
 export const TASKS = Object.fromEntries(TASK_LIST.map((t) => [t.id, t]));
@@ -157,4 +161,8 @@ export const ICONS = {
     '<path d="M3 21L21 3" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M4 4h7v7H4z" fill="currentColor"/><path d="M13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1.6"/>',
   'sudoku-9':
     '<path d="M3 3h18v18H3z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke="currentColor" stroke-width="1.2"/><rect x="4" y="4" width="4" height="4" fill="currentColor"/><rect x="10" y="16" width="4" height="4" fill="currentColor"/>',
+  kulonbseg:
+    '<rect x="2.5" y="5" width="8" height="14" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="13.5" y="5" width="8" height="14" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6.5" cy="10" r="1.3" fill="currentColor"/><circle cx="17.5" cy="14" r="1.4" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+  buvos:
+    '<rect x="4" y="4" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16" stroke="currentColor" stroke-width="1.2"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>',
 };

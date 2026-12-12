@@ -2,6 +2,7 @@ import { Rng } from './rng.js';
 import { TASKS, TASK_LIST } from './tasks/index.js';
 import { PALETTE } from './palette.js';
 import { esc } from './svg.js';
+import { qrSVG } from './qr.js';
 
 export const LEVELS = { 1: 'könnyű', 2: 'közepes', 3: 'nehéz' };
 
@@ -150,6 +151,8 @@ function pageHTML(page, { cfg, index, total, answer, totalJobs }) {
 
   const brand = answer ? 'megoldókulcs' : 'feladatlap';
   const mono = cfg.color === false ? ' page--mono' : '';
+  const qrHtml = !answer && index === 1 && cfg.qrUrl ? qrSVG(cfg.qrUrl, { margin: 1 }) : '';
+  const qrBlock = qrHtml ? `<div class="sheet-qr">${qrHtml}<span>Kulcs</span></div>` : '';
 
   return `<div class="page-stage"><div class="page${answer ? ' page--answer' : ''}${mono}">
     <header class="sheet-head">
@@ -161,10 +164,11 @@ function pageHTML(page, { cfg, index, total, answer, totalJobs }) {
       </div>
     </header>
     <div class="sheet-body">${tasks}</div>
-    <footer class="sheet-foot">
+    <footer class="sheet-foot${qrBlock ? ' sheet-foot--qr' : ''}">
       <span>agytornász — feladatlap-műhely</span>
       <span>változat ${esc(String(cfg.seed))}</span>
       <span>${index} / ${total}</span>
+      ${qrBlock}
     </footer>
   </div></div>`;
 }

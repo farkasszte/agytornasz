@@ -21,6 +21,39 @@ export class Interactions {
     this._applying = false;
     this.onChange = null; // a Vissza gomb állapotának frissítéséhez
     this._resetters = []; // feladatonkénti saját állapot (pl. megtalált szavak)
+    this._exporters = [];
+    this._importers = new Map();
+  }
+
+  _reg(task, exportFn, importFn) {
+    const uid = task?.dataset?.uid;
+    if (!uid) return;
+    if (exportFn) this._exporters.push(() => ({ uid, data: exportFn() }));
+    if (importFn) this._importers.set(uid, importFn);
+  }
+
+  exportState() {
+    const out = {};
+    for (const fn of this._exporters) {
+      const { uid, data } = fn();
+      if (data == null) continue;
+      if (Array.isArray(data) && !data.length) continue;
+      if (typeof data === 'object' && !Array.isArray(data) && !Object.keys(data).length) continue;
+      out[uid] = data;
+    }
+    return out;
+  }
+
+  importState(map) {
+    if (!map || typeof map !== 'object') return;
+    this._applying = true;
+    try {
+      for (const [uid, data] of Object.entries(map)) {
+        this._importers.get(uid)?.(data);
+      }
+    } finally {
+      this._applying = false;
+    }
   }
 
   _pushUndo(fn) {
@@ -61,9 +94,13 @@ export class Interactions {
       c.setAttribute('stroke', 'none');
       c.setAttribute('stroke-width', '0');
     });
-    // nonogram: a jelölések, az állapotok és a visszajelző színek törlődnek
-    root.querySelectorAll('[data-nmark],[data-kakukk-mark]').forEach((el) => el.remove());
-    root.querySelectorAll('[data-blank]').forEach((el) => el.classList.remove('is-peer', 'is-active-blank'));
+    // nonogram, kakukk, különbség és jelkód jelölések törlése
+    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark]').forEach((el) => el.remove());
+    root.querySelectorAll('[data-blank],[data-jblank]').forEach((el) => el.classList.remove('is-peer', 'is-active-blank'));
+    root.querySelectorAll('[data-jblank] i').forEach((el) => {
+      el.textContent = '';
+      el.classList.remove('is-ok', 'is-bad');
+    });
     root.querySelectorAll('rect[data-cell][data-state]').forEach((c) => {
       delete c.dataset.state;
       c.setAttribute('stroke', '#c9cfc6');
@@ -99,6 +136,8 @@ export class Interactions {
     closeLetterPad();
     this.undoStack = [];
     this._resetters = [];
+    this._exporters = [];
+    this._importers = new Map();
     this.root.querySelectorAll('.task[data-kind]').forEach((task) => {
       const kind = task.dataset.kind;
       if (kind === 'tukor') this._tukor(task);
@@ -109,7 +148,10 @@ export class Interactions {
       else if (kind === 'nonogram') this._nonogram(task);
       else if (kind === 'forgatas') this._forgatas(task);
       else if (kind === 'kakukk') this._kakukk(task);
-      this._blanks(task); // a szám- és betűbeírós mezők (számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék)
+      else if (kind === 'kulonbseg') this._kulonbseg(task);
+      else if (kind === 'jelkod') this._jelkod(task);
+      this._blanks(task); // a szám- és betűbeírós mezők (számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék, bűvös)
+      this._bindA11y(task); // billentyűzetes fókusz és Enter/Space aktiválás
     });
   }
 
@@ -151,40 +193,50 @@ export class Interactions {
         this._pushUndo(() => paint(cell, was));
       });
     });
+
+    this._reg(
+      task,
+      () => cells.filter((c) => c.dataset.mark === '1').map((c) => c.dataset.cell),
+      (arr) => {
+        if (!Array.isArray(arr)) return;
+        const want = new Set(arr);
+        for (const c of cells) c.dataset.mark = want.has(c.dataset.cell) ? '1' : '0';
+        refresh();
+      }
+    );
   }
 
   /* ── számsorozat: a hiányzó helyre koppintva kompakt számbeíró nyílik ── */
   _sorozat(task) {
-    task.querySelectorAll('.seq__blank').forEach((span) => {
+    const spans = [...task.querySelectorAll('.seq__blank')];
+    const applyTo = (span, v) => {
+      if (v == null || v === '') {
+        span.dataset.answer = '';
+        span.textContent = '';
+      } else {
+        span.dataset.answer = String(v);
+        span.textContent = String(v);
+      }
+      const row = span.closest('.seq__row');
+      const blanks = row ? [...row.querySelectorAll('.seq__blank')] : [span];
+      const full = blanks.every((b) => String(b.dataset.answer || '').trim() !== '');
+      for (const b of blanks) {
+        b.classList.remove('is-ok', 'is-bad');
+        if (!full) continue;
+        const ok = Number(b.dataset.answer) === Number(b.dataset.v);
+        b.classList.add(ok ? 'is-ok' : 'is-bad');
+      }
+    };
+
+    spans.forEach((span) => {
       span.addEventListener('click', () => {
         if (!this.active) return;
-        // kezdőérték: a korábbi beírás, különben a sor utolsó látható száma
-        // (sosem a megoldás, mert az elárulná a választ)
         let start = Number(span.dataset.answer);
         if (!Number.isFinite(start) || span.dataset.answer === '') {
           const row = span.closest('.seq__row');
           const shown = row ? [...row.querySelectorAll('.seq__val')] : [];
           start = Number(shown[shown.length - 1]?.textContent) || 0;
         }
-        const apply = (v) => {
-          if (v == null) {
-            span.dataset.answer = '';
-            span.textContent = '';
-          } else {
-            span.dataset.answer = String(v);
-            span.textContent = String(v);
-          }
-          // amíg a sor nincs teljesen kitöltve, nincs helyesség-visszajelzés
-          const row = span.closest('.seq__row');
-          const blanks = row ? [...row.querySelectorAll('.seq__blank')] : [span];
-          const full = blanks.every((b) => String(b.dataset.answer || '').trim() !== '');
-          for (const b of blanks) {
-            b.classList.remove('is-ok', 'is-bad');
-            if (!full) continue;
-            const ok = Number(b.dataset.answer) === Number(b.dataset.v);
-            b.classList.add(ok ? 'is-ok' : 'is-bad');
-          }
-        };
         openNumberPad(span, {
           min: 0,
           max: 999,
@@ -192,12 +244,24 @@ export class Interactions {
           title: 'Hiányzó szám',
           onCommit: (v) => {
             const prev = span.dataset.answer === '' || span.dataset.answer == null ? null : Number(span.dataset.answer);
-            apply(v);
-            this._pushUndo(() => apply(prev));
+            applyTo(span, v);
+            this._pushUndo(() => applyTo(span, prev));
           },
         });
       });
     });
+
+    this._reg(
+      task,
+      () => {
+        const vals = spans.map((s) => s.dataset.answer || '');
+        return vals.some(Boolean) ? vals : null;
+      },
+      (vals) => {
+        if (!Array.isArray(vals)) return;
+        spans.forEach((s, i) => applyTo(s, vals[i] ?? ''));
+      }
+    );
   }
 
   /* ── minisudoku: cellára koppintva a számbeíró 1…n között léptet ── */
@@ -303,6 +367,26 @@ export class Interactions {
         });
       });
     }
+
+    this._reg(
+      task,
+      () => {
+        const obj = {};
+        for (const c of editable) {
+          const [r, col] = c.dataset.cell.split(',').map(Number);
+          const t = userText(r, col);
+          if (t && t.textContent) obj[c.dataset.cell] = t.textContent;
+        }
+        return obj;
+      },
+      (obj) => {
+        if (!obj || typeof obj !== 'object') return;
+        for (const [k, v] of Object.entries(obj)) {
+          const [r, col] = k.split(',').map(Number);
+          if (Number.isFinite(r) && Number.isFinite(col)) writeCell(r, col, v);
+        }
+      }
+    );
   }
 
   /* ── számkereső: húzás a rácson, a kijelölt számot ellenőrzi ── */
@@ -620,6 +704,37 @@ export class Interactions {
     };
     svg.addEventListener('pointerup', endDrag);
     svg.addEventListener('pointercancel', endDrag);
+
+    // billentyűzettel is kapcsolható egy-egy cella
+    for (const cell of cells) {
+      cell.addEventListener('keydown', (e) => {
+        if (!this.active || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        const prev = cell.dataset.state || '';
+        const mode = prev === '' ? 'fill' : prev === 'fill' ? 'x' : '';
+        cell.dataset.state = mode;
+        markOf(cell, mode);
+        check();
+        this._pushUndo(() => { cell.dataset.state = prev; markOf(cell, prev); check(); });
+      });
+    }
+
+    this._reg(
+      task,
+      () => {
+        const obj = {};
+        for (const c of cells) if (c.dataset.state) obj[c.dataset.cell] = c.dataset.state;
+        return obj;
+      },
+      (obj) => {
+        if (!obj || typeof obj !== 'object') return;
+        for (const c of cells) {
+          const st = obj[c.dataset.cell] || '';
+          if (st) { c.dataset.state = st; markOf(c, st); }
+        }
+        check();
+      }
+    );
   }
 
   /* ── forgatás-rács: elforgatások kiválasztása + korlátozott számú ellenőrzés ── */
@@ -740,6 +855,7 @@ export class Interactions {
         statusMsg = '';
         groups.forEach(renderGroup);
         updateBtn();
+        this.onChange?.(this);
         return;
       }
       triesLeft--;
@@ -750,7 +866,35 @@ export class Interactions {
         statusMsg = `Hibás — még ${triesLeft} próba (ellenőrizd újra!)`;
       }
       updateBtn();
+      this.onChange?.(this);
     });
+
+    this._reg(
+      task,
+      () => {
+        const holes = {};
+        groups.forEach((g) => {
+          const v = choice.get(g);
+          if (v != null) holes[g.dataset.holeGroup] = v;
+        });
+        if (!Object.keys(holes).length && triesLeft === MAX_TRIES && !solved && !locked) return null;
+        return { holes, triesLeft, solved, locked, statusMsg };
+      },
+      (st) => {
+        if (!st || typeof st !== 'object') return;
+        triesLeft = Number.isFinite(st.triesLeft) ? st.triesLeft : MAX_TRIES;
+        solved = !!st.solved;
+        locked = !!st.locked;
+        statusMsg = st.statusMsg || '';
+        choice.clear();
+        for (const g of groups) {
+          const v = st.holes?.[g.dataset.holeGroup];
+          if (v != null) choice.set(g, Number(v));
+          renderGroup(g);
+        }
+        updateBtn();
+      }
+    );
   }
 
   /* ── kakukktojás: soronként egy jelvény bekarikázása ── */
@@ -799,6 +943,189 @@ export class Interactions {
         this._pushUndo(() => setPick(r, prev));
       });
     });
+
+    this._reg(
+      task,
+      () => {
+        const obj = {};
+        for (const [r, el] of picked) obj[r] = el.dataset.kakukkCol;
+        return obj;
+      },
+      (obj) => {
+        if (!obj || typeof obj !== 'object') return;
+        picked.clear();
+        for (const [r, col] of Object.entries(obj)) {
+          const el = glyphs.find((g) => g.dataset.kakukkRow === r && g.dataset.kakukkCol === String(col));
+          if (el) picked.set(r, el);
+        }
+        refresh();
+      }
+    );
+  }
+
+  /* ── különbségkereső: jobb oldali rácson az eltérések bekarikázása ── */
+  _kulonbseg(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const cells = [...svg.querySelectorAll('[data-diff-cell]')];
+    if (!cells.length) return;
+    const targetCount = cells.filter((c) => c.dataset.diff === '1').length;
+    const marked = new Set();
+
+    const refresh = () => {
+      svg.querySelectorAll('[data-diff-mark]').forEach((el) => el.remove());
+      const complete = targetCount > 0 && marked.size >= targetCount;
+      for (const el of cells) {
+        if (!marked.has(el)) continue;
+        const c = document.createElementNS(NS, 'circle');
+        c.setAttribute('cx', el.dataset.cx);
+        c.setAttribute('cy', el.dataset.cy);
+        c.setAttribute('r', el.dataset.r);
+        c.setAttribute('fill', 'none');
+        c.setAttribute('stroke', complete ? (el.dataset.diff === '1' ? OK : BAD) : INK);
+        c.setAttribute('stroke-width', '3');
+        c.setAttribute('pointer-events', 'none');
+        c.setAttribute('data-diff-mark', el.dataset.diffCell);
+        svg.appendChild(c);
+      }
+    };
+
+    const setMark = (el, on) => {
+      if (on) marked.add(el);
+      else marked.delete(el);
+      refresh();
+    };
+
+    this._resetters.push(() => { marked.clear(); refresh(); });
+
+    cells.forEach((el) => {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', () => {
+        if (!this.active) return;
+        const was = marked.has(el);
+        setMark(el, !was);
+        this._pushUndo(() => setMark(el, was));
+      });
+    });
+
+    this._reg(
+      task,
+      () => [...marked].map((el) => el.dataset.diffCell),
+      (arr) => {
+        if (!Array.isArray(arr)) return;
+        const want = new Set(arr);
+        marked.clear();
+        for (const el of cells) if (want.has(el.dataset.diffCell)) marked.add(el);
+        refresh();
+      }
+    );
+  }
+
+  /* ── jelkód: gyors betűbeírás HTML cellákba automatikus továbblépéssel ── */
+  _jelkod(task) {
+    const cells = [...task.querySelectorAll('[data-jblank]')];
+    if (!cells.length) return;
+    cells.forEach((el, i) => { el.dataset.jelIdx = String(i); });
+
+    const check = () => {
+      const full = cells.every((c) => (c.querySelector('i')?.textContent || '').trim() !== '');
+      for (const c of cells) {
+        const iEl = c.querySelector('i');
+        if (!iEl) continue;
+        iEl.classList.remove('is-ok', 'is-bad');
+        if (!full) continue;
+        const ok = iEl.textContent.trim().toUpperCase() === String(c.dataset.v).toUpperCase();
+        iEl.classList.add(ok ? 'is-ok' : 'is-bad');
+      }
+    };
+
+    const paint = (el, v) => {
+      const iEl = el.querySelector('i');
+      if (!iEl) return;
+      iEl.textContent = v || '';
+    };
+
+    const findNextEmpty = (fromEl) => {
+      const idx = cells.indexOf(fromEl);
+      if (idx < 0 || cells.length <= 1) return null;
+      for (let k = 1; k < cells.length; k++) {
+        const cand = cells[(idx + k) % cells.length];
+        if (!cand.querySelector('i')?.textContent) return cand;
+      }
+      return null;
+    };
+    const findPrev = (fromEl) => {
+      const idx = cells.indexOf(fromEl);
+      return idx > 0 ? cells[idx - 1] : null;
+    };
+    const setPeers = (sym, activeEl) => {
+      for (const c of cells) {
+        c.classList.toggle('is-active-blank', c === activeEl);
+        c.classList.toggle('is-peer', Boolean(sym !== '' && sym != null) && c !== activeEl && c.dataset.sym === sym);
+      }
+    };
+
+    const openCell = (el) => {
+      if (!this.active) return;
+      const iEl = el.querySelector('i');
+      const apply = (v) => {
+        const prev = iEl?.textContent || null;
+        if (String(v ?? '') === String(prev ?? '')) return;
+        paint(el, v);
+        check();
+        this._pushUndo(() => { paint(el, prev); check(); });
+      };
+      setPeers(el.dataset.sym ?? '', el);
+      openLetterPad(el, {
+        value: iEl?.textContent || '',
+        onCommit: apply,
+        onNext: () => {
+          const next = findNextEmpty(el);
+          if (next) openCell(next);
+        },
+        onPrev: () => {
+          const prevEl = findPrev(el);
+          if (prevEl) openCell(prevEl);
+        },
+        onClose: () => setPeers('', null),
+      });
+    };
+
+    for (const el of cells) {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', () => openCell(el));
+    }
+
+    this._reg(
+      task,
+      () => {
+        const vals = cells.map((c) => c.querySelector('i')?.textContent || '');
+        return vals.some(Boolean) ? vals : null;
+      },
+      (vals) => {
+        if (!Array.isArray(vals)) return;
+        cells.forEach((c, i) => paint(c, vals[i] || ''));
+        check();
+      }
+    );
+  }
+
+  /* ── billentyűzetes fókusz és Enter/Space aktiválás ── */
+  _bindA11y(task) {
+    const targets = task.querySelectorAll(
+      'rect[data-cell]:not([data-given="1"]), [data-blank], [data-jblank], [data-hole], [data-fg-check], [data-kakukk-row], [data-diff-cell], .seq__blank'
+    );
+    for (const el of targets) {
+      if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+      if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
+      if (el.matches('rect[data-cell]') && task.dataset.kind === 'nonogram') continue;
+      el.addEventListener('keydown', (e) => {
+        if (!this.active || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        el.click();
+      });
+    }
   }
 
   /* ── szám- és betűbeírós mezők: számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék ── */
@@ -908,6 +1235,19 @@ export class Interactions {
       el.style.cursor = 'pointer';
       el.addEventListener('click', () => openBlank(el));
     }
+
+    this._reg(
+      task,
+      () => {
+        const vals = blanks.map((b) => svg.querySelector(`text[data-blank-for="${b.dataset.blankId}"]`)?.textContent || '');
+        return vals.some(Boolean) ? vals : null;
+      },
+      (vals) => {
+        if (!Array.isArray(vals)) return;
+        blanks.forEach((b, i) => paint(b, vals[i] || null));
+        check();
+      }
+    );
   }
 
   /* ── labirintus: húzás a járatban, falérzékenységgel ── */

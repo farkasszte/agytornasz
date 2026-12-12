@@ -8,6 +8,8 @@ import { FAMILY_KEYS } from '../src/tasks/ketkez.js';
 import { buildSheet } from '../src/sheet.js';
 import { solve as solveNonogram } from '../src/tasks/nonogram.js';
 import { solutions as countKereszt } from '../src/tasks/kereszt.js';
+import { solveMagic } from '../src/tasks/buvos.js';
+import { qrMatrix, qrSVG } from '../src/qr.js';
 
 const task = (id) => TASK_LIST.find((t) => t.id === id);
 
@@ -618,7 +620,7 @@ for (const id of ['trail', 'trail-letter']) {
 
 /* ── az új típusok determinizmusa és szerkezeti ellenőrzései ── */
 {
-  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt', 'tukor-atlo'];
+  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt', 'tukor-atlo', 'kulonbseg', 'buvos'];
 
   // 1) determinizmus: ugyanaz a seed kétszer ugyanazt a lapot adja
   for (const id of NEW) {
@@ -692,8 +694,8 @@ for (const id of ['trail', 'trail-letter']) {
     }
   }
 
-  // 6) kódolt üzenet: minden betű benne van az ábécében
-  const ABC = 'AÁBCDEÉFGHIÍJKLMNOÓÖŐPQRSTUÚÜŰVZ';
+  // 6) kódolt üzenet: minden betű benne van az ábécében (W, X, Y is)
+  const ABC = 'AÁBCDEÉFGHIÍJKLMNOÓÖŐPQRSTUÚÜŰVWXYZ';
   for (const level of [1, 2, 3]) {
     for (let seed = 1; seed <= 6; seed++) {
       const b = task('kodolt').build(new Rng(`ko|${seed}|${level}`), level);
@@ -712,6 +714,8 @@ for (const id of ['trail', 'trail-letter']) {
   const cm = task('kodolt').build(new Rng('ko-custom'), 2, { customMsg: 'Saját üzenet' });
   if (cm.model.message !== 'SAJÁT ÜZENET') fail(`kódolt customMsg: ${cm.model.message}`);
   if (!cm.body(false).includes('data-code="')) fail('kódolt: hiányzó data-code');
+  const gyMsg = task('kodolt').build(new Rng('ko-gy'), 2, { customMsg: 'Ülj le egy kicsit, kutya!' });
+  if (gyMsg.model.message !== 'ÜLJ LE EGY KICSIT KUTYA') fail(`kódolt gy/ty/sz csonkolás: ${gyMsg.model.message}`);
 }
 
 /* ── árnyék: egy lapon nincs két azonos sziluett ── */
@@ -841,6 +845,60 @@ for (const id of ['trail', 'trail-letter']) {
     const holes = (html.match(/data-hole="/g) || []).length;
     if (holes !== b.model.expected) fail(`forgatás L${level}: ${holes} interaktív lyuk`);
     if (!html.includes('data-fg-check="1"')) fail(`forgatás L${level}: hiányzó ellenőrző gomb`);
+  }
+}
+
+/* ── különbségkereső: pontosan diffs eltérő mező A és B között ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 10; seed++) {
+      const b = task('kulonbseg').build(new Rng(`kul|${seed}|${level}`), level);
+      const m = b.model;
+      let actual = 0;
+      for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.sigA[r][c] !== m.sigB[r][c]) actual++;
+      if (actual !== m.diffs) fail(`különbségkereső L${level}/${seed}: ${actual} eltérés (${m.diffs} helyett)`);
+      const html = b.body(false);
+      if ((html.match(/data-diff="1"/g) || []).length !== m.diffs) fail(`különbségkereső L${level}/${seed}: hibás DOM jelölés`);
+    }
+  }
+}
+
+/* ── bűvös négyzet: bűvös összeg + egyedi megoldás ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 10; seed++) {
+      const m = task('buvos').build(new Rng(`buv|${seed}|${level}`), level).model;
+      const n = m.n;
+      for (let r = 0; r < n; r++) {
+        if (m.grid[r].reduce((a, b) => a + b, 0) !== m.magicSum) fail(`bűvös L${level}/${seed}: sorösszeg (${r})`);
+        if (m.grid.reduce((a, row) => a + row[r], 0) !== m.magicSum) fail(`bűvös L${level}/${seed}: oszlopösszeg (${r})`);
+      }
+      const d1 = m.grid.reduce((a, row, i) => a + row[i], 0);
+      const d2 = m.grid.reduce((a, row, i) => a + row[n - 1 - i], 0);
+      if (d1 !== m.magicSum || d2 !== m.magicSum) fail(`bűvös L${level}/${seed}: átlóösszeg`);
+      if (new Set(m.grid.flat()).size !== n * n) fail(`bűvös L${level}/${seed}: ismétlődő szám`);
+      if (solveMagic(m.partial, m.pool, m.magicSum, 2) !== 1) fail(`bűvös L${level}/${seed}: nem egyedi megoldás`);
+    }
+  }
+}
+
+/* ── jelkód: interaktív data-jblank és data-sym attribútumok ── */
+{
+  const jh = task('jelkod').build(new Rng('jk1'), 2).body(false);
+  if (!jh.includes('data-jblank="1"') || !jh.includes('data-sym="')) fail('jelkód: hiányzó interaktív attribútumok');
+}
+
+/* ── QR-kód generátor: keresőminták, időzítősor és SVG ── */
+{
+  for (const url of ['https://agytorna.hu/muhely/?s=abc', 'https://agytorna.hu/muhely/?s=' + 'x'.repeat(210)]) {
+    const mat = qrMatrix(url);
+    if (!mat) { fail(`QR: null (${url.length})`); continue; }
+    const n = mat.length;
+    if (mat[0][0] !== 1 || mat[3][3] !== 1 || mat[0][n - 1] !== 1 || mat[n - 1][0] !== 1) fail(`QR: hibás keresőminta`);
+    if (mat[6][8] !== 1 || mat[6][9] !== 0 || mat[8][6] !== 1) fail('QR: hibás időzítő minta');
+    if (mat[n - 8][8] !== 1) fail('QR: hiányzó sötét modul');
+    const svg = qrSVG(url);
+    if (!svg.includes('sheet-qr__svg') || !svg.includes('<path')) fail('QR: hibás SVG');
   }
 }
 
