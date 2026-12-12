@@ -437,6 +437,29 @@ try {
   const irMsg = await cdp.eval(() => document.querySelector('#previewStage [data-kind="iranykez"] [data-sk-msg]')?.textContent);
   assert(irMsg?.includes('2. lépés'), `irány–jel 1. lépés nem lépett tovább: ${irMsg}`);
 
+  // 7b) Mutatórajzolós óra + haladásjelző sáv + billentyűzetes rácsnavigáció
+  const drawDial = await centerOf('[data-kind="ora"] [data-clock-draw]');
+  assert(drawDial.x > 0, 'ora mutatórajzoló dial nem található');
+  await cdp.mouseClick(drawDial.x, drawDial.y - 30);
+  await cdp.keyCode('Enter', 'Enter', 13);
+  await cdp.keyCode('ArrowRight', 'ArrowRight', 39);
+  const oraDraw = await cdp.eval(() => ({
+    userHands: document.querySelectorAll('#previewStage [data-kind="ora"] [data-clock-user]').length,
+    progShown: !document.getElementById('workProgress')?.hidden,
+    progText: document.getElementById('workProgText')?.textContent || '',
+  }));
+  assert(oraDraw.userHands >= 1 && oraDraw.progShown && /\d+\/\d+/.test(oraDraw.progText), `óra mutatórajzolás / haladásjelző hibás: ${JSON.stringify(oraDraw)}`);
+
+  // billentyűzetes nyíl navigáció nonogram cellák között + Space jelölés
+  await cdp.eval(() => document.querySelector('#previewStage [data-kind="nonogram"] rect[data-cell="0,0"]')?.focus());
+  await cdp.keyCode('ArrowRight', 'ArrowRight', 39);
+  await cdp.keyCode(' ', 'Space', 32);
+  const kbNonogram = await cdp.eval(() => ({
+    focusedCell: document.activeElement?.getAttribute('data-cell'),
+    state01: document.querySelector('#previewStage [data-kind="nonogram"] rect[data-cell="0,1"]')?.dataset?.state,
+  }));
+  assert(kbNonogram.focusedCell === '0,1' && kbNonogram.state01 === 'x', `billentyűzetes nonogram navigáció hibás: ${JSON.stringify(kbNonogram)}`);
+
   // 8) Szabadkézi vonal + kitöltött nyomtatás + helyi mentés F5 után
   const cBox = await centerOf('[data-kind="tukor-shape"] canvas.ink-task');
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cBox.x - 30, y: cBox.y });
@@ -509,6 +532,41 @@ try {
   await Bun.sleep(700);
   const decodedMsg = await cdp.eval(() => document.querySelector('[data-item-msg="0"]')?.value);
   assert(decodedMsg === 'TITKOS ÜZENET', `z-kódolt URL visszafejtés hibás: ${decodedMsg}`);
+
+  // 11) Feladatonkénti nehézség, diszlexiabarát szellős mód, export/import gombok és sudoku billentyűzet
+  await cdp.eval(() => {
+    const tabOrd = document.querySelector('[data-tab="order"]');
+    tabOrd?.click();
+    const sel = document.querySelector('[data-item-level="0"]');
+    if (sel) {
+      sel.value = '1';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const airy = document.getElementById('airyOn');
+    if (airy) {
+      airy.checked = true;
+      airy.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  await Bun.sleep(200);
+  const optsCheck = await cdp.eval(() => ({
+    airyPage: document.querySelector('#previewStage .page')?.classList.contains('page--airy'),
+    hasLevelTag: Boolean(document.querySelector('#previewStage .task__tag')),
+    hasExport: Boolean(document.getElementById('exportSetsBtn')),
+    hasImport: Boolean(document.getElementById('importSetsBtn')),
+    urlHasLvl: location.search.includes('?s=z'),
+  }));
+  assert(optsCheck.airyPage && optsCheck.hasLevelTag && optsCheck.hasExport && optsCheck.hasImport && optsCheck.urlHasLvl, `új opciók hibásak: ${JSON.stringify(optsCheck)}`);
+
+  // sudoku közvetlen billentyűzetes számbevitel
+  await cdp.send('Page.navigate', {
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['sudoku-4'] }))}&m=lap`,
+  });
+  await Bun.sleep(700);
+  await cdp.eval(() => document.querySelector('#previewStage [data-kind="sudoku"] rect[data-cell]:not([data-given="1"])')?.focus());
+  await cdp.keyChar('2');
+  const sudTyped = await cdp.eval(() => document.querySelector('#previewStage [data-kind="sudoku"] text[data-user="1"]')?.textContent);
+  assert(sudTyped === '2', `sudoku közvetlen billentyűbevitel hibás: ${sudTyped}`);
 
   ws.close();
   console.log('UI füstteszt rendben (18 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');

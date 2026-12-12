@@ -18,8 +18,10 @@ const DEFAULT = {
   seed: 1842,
   answers: true,
   color: true,
+  airy: false,
   side: 'mix',
   sideKep: 'mix',
+  oraMode: 'mix',
   head: { name: '', date: '', group: '' },
   customWords: '',
   customMsg: '',
@@ -102,9 +104,11 @@ function encodeState(s) {
       const m = typeof it.m === 'string' ? it.m.trim() : '';
       const w = typeof it.w === 'string' ? it.w.trim() : '';
       const v = Number(it.v) || 0;
-      if (!m && !w) return v ? `${it.id}~${v}` : it.id;
+      const l = [1, 2, 3].includes(Number(it.l)) ? Number(it.l) : 0;
+      if (!m && !w && !l) return v ? `${it.id}~${v}` : it.id;
       const entry = { id: it.id };
       if (v) entry.v = v;
+      if (l) entry.l = l;
       if (m) entry.m = m;
       if (w) entry.w = w;
       return entry;
@@ -115,8 +119,10 @@ function encodeState(s) {
   if (s.seed !== DEFAULT.seed) obj.s = s.seed;
   if (!s.answers) obj.a = 0;
   if (s.color === false) obj.k = 0;
+  if (s.airy) obj.dy = 1;
   if (s.side === 'left' || s.side === 'right') obj.f = s.side;
   if (s.sideKep === 'left' || s.sideKep === 'right') obj.fk = s.sideKep;
+  if (s.oraMode === 'read' || s.oraMode === 'draw') obj.om = s.oraMode === 'read' ? 'r' : 'd';
 
   const h = {};
   if (s.head?.name) h.name = s.head.name;
@@ -163,6 +169,7 @@ function normalizeItems(rawItems) {
     if (c >= MAX_PER_TYPE) continue;
     perKind[it.id] = c + 1;
     const norm = { id: it.id, v: Math.max(0, Math.round(Number(it.v) || 0)) };
+    if ([1, 2, 3].includes(Number(it.l))) norm.l = Number(it.l);
     if (typeof it.m === 'string' && it.m.trim()) norm.m = it.m.trim().slice(0, 140);
     if (typeof it.w === 'string' && it.w.trim()) norm.w = it.w.trim().slice(0, 300);
     out.push(norm);
@@ -226,6 +233,7 @@ function decodeState() {
           items.push({
             id: tok.id,
             v: Math.max(0, Math.round(Number(tok.v) || 0)),
+            l: [1, 2, 3].includes(Number(tok.l)) ? Number(tok.l) : 0,
             m: typeof tok.m === 'string' ? tok.m.slice(0, 140) : '',
             w: typeof tok.w === 'string' ? tok.w.slice(0, 300) : '',
           });
@@ -271,14 +279,17 @@ function decodeState() {
 
     const side = o.f === 'left' ? 'left' : o.f === 'right' ? 'right' : 'mix';
     const sideKep = o.fk === 'left' ? 'left' : o.fk === 'right' ? 'right' : (o.fk === 'mix' ? 'mix' : side);
+    const oraMode = o.om === 'r' ? 'read' : o.om === 'd' ? 'draw' : 'mix';
     return {
       items,
       level: [1, 2, 3].includes(o.l) ? o.l : 2,
       seed: Number.isFinite(o.s) ? o.s : 1842,
       answers: o.a !== 0,
       color: o.k !== 0,
+      airy: o.dy === 1,
       side,
       sideKep,
+      oraMode,
       head: { name: o.h?.name || '', date: o.h?.date || '', group: o.h?.group || '' },
       customWords: '',
       customMsg: '',
@@ -411,6 +422,16 @@ function renderActiveOpts() {
       </div>`);
     }
   });
+  if (present.has('ora')) {
+    blocks.push(`<div class="typeopt">
+      <label class="typeopt__label" for="oraMode">Analóg óra — feladat</label>
+      <select id="oraMode" class="typeopt__select" data-opt="oraMode" name="oraMode">
+        <option value="mix">leolvasás + mutatórajzolás</option>
+        <option value="draw">csak mutatórajzolás</option>
+        <option value="read">csak óra leolvasása</option>
+      </select>
+    </div>`);
+  }
   if (present.has('tukor')) {
     blocks.push(`<div class="typeopt">
       <label class="typeopt__label" for="tukorSide">Tükörrajz — megadott fél</label>
@@ -448,6 +469,7 @@ function renderActiveOpts() {
   }
 
   $('activeOpts').innerHTML = blocks.join('');
+  if ($('oraMode')) $('oraMode').value = state.oraMode || 'mix';
   if ($('tukorSide')) $('tukorSide').value = state.side || 'mix';
   if ($('tukorKepSide')) $('tukorKepSide').value = state.sideKep || 'mix';
 }
@@ -484,6 +506,13 @@ function renderOrderList() {
       const vLabel = item.v ? ` · #${item.v + 1}` : '';
       const preview = itemPreviewText(item);
       const atMax = total >= MAX_TASKS || (countById()[item.id] || 0) >= MAX_PER_TYPE;
+      const itemLvl = [1, 2, 3].includes(Number(item.l)) ? Number(item.l) : 0;
+      const lvlOpts = [
+        `<option value="0"${itemLvl === 0 ? ' selected' : ''}>Alap</option>`,
+        `<option value="1"${itemLvl === 1 ? ' selected' : ''}>Könnyű</option>`,
+        `<option value="2"${itemLvl === 2 ? ' selected' : ''}>Közepes</option>`,
+        `<option value="3"${itemLvl === 3 ? ' selected' : ''}>Nehéz</option>`,
+      ].join('');
       html.push(`<div class="orderitem" data-idx="${idx}">
         <button type="button" class="orderitem__drag" data-drag-handle="${idx}" title="Húzd átrendezéshez" aria-label="${task.name} áthelyezése">⋮⋮</button>
         <span class="orderitem__no">${idx + 1}.</span>
@@ -492,6 +521,7 @@ function renderOrderList() {
           <span class="orderitem__meta">${sizeLabel}${vLabel}<span data-item-preview="${idx}">${escHtml(preview)}</span></span>
         </div>
         <div class="orderitem__acts">
+          <select class="orderitem__lvl${itemLvl ? ' is-custom' : ''}" data-item-level="${idx}" title="Feladatonkénti nehézség (Alap: ${LEVELS[state.level]})" aria-label="${task.name} nehézsége">${lvlOpts}</select>
           <button type="button" class="orderitem__btn" data-item-act="up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Feljebb" aria-label="Feljebb">↑</button>
           <button type="button" class="orderitem__btn" data-item-act="down" data-idx="${idx}" ${idx >= total - 1 ? 'disabled' : ''} title="Lejjebb" aria-label="Lejjebb">↓</button>
           <button type="button" class="orderitem__btn" data-item-act="regen" data-idx="${idx}" title="Új változat ebből" aria-label="Új változat">↻</button>
@@ -519,25 +549,48 @@ function loadSavedSets() {
 }
 
 function writeSavedSets(arr) {
-  try { localStorage.setItem(TEMPLATES_KEY, JSON.stringify(arr.slice(0, 6))); } catch { /* tároló tiltva */ }
+  try { localStorage.setItem(TEMPLATES_KEY, JSON.stringify(arr.slice(0, 12))); } catch { /* tároló tiltva */ }
 }
 
-function renderSavedSets() {
+function sanitizeTemplate(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const items = normalizeItems(Array.isArray(raw.items) ? raw.items : []);
+  if (!items.length) return null;
+  const name = (typeof raw.name === 'string' ? raw.name : '').trim().slice(0, 28) || `Sablon (${items.length})`;
+  const out = {
+    name,
+    level: [1, 2, 3].includes(Number(raw.level)) ? Number(raw.level) : 2,
+    items,
+  };
+  if (typeof raw.airy === 'boolean') out.airy = raw.airy;
+  return out;
+}
+
+function renderSavedSets(note = '') {
   const host = $('savedSets');
   if (!host) return;
   const saved = loadSavedSets();
+  const canExport = saved.length > 0 || state.items.length > 0;
   const chips = saved.map((tpl, i) => `
     <span class="savedchip">
       <button type="button" class="savedchip__load" data-load-tpl="${i}" title="Összeállítás betöltése">${escHtml(tpl.name)}<small>${tpl.items.length}</small></button>
       <button type="button" class="savedchip__del" data-del-tpl="${i}" title="Törlés" aria-label="Mentett sablon törlése">×</button>
     </span>`).join('');
   host.innerHTML = `
-    <span class="savedsets__head">Mentett összeállítások</span>
+    <div class="savedsets__top">
+      <span class="savedsets__head">Mentett összeállítások</span>
+      <div class="savedsets__io">
+        <button type="button" class="linkbtn" id="exportSetsBtn" title="Mentett összeállítások (vagy a jelenlegi lap) exportálása JSON fájlba" ${canExport ? '' : 'disabled'}>Export</button>
+        <button type="button" class="linkbtn" id="importSetsBtn" title="Összeállítások importálása JSON fájlból">Import</button>
+        <input type="file" id="importSetsFile" accept="application/json,.json" hidden>
+      </div>
+    </div>
     <div class="savedsets__form">
       <input type="text" id="saveName" class="input" placeholder="Sablon neve…" maxlength="28" aria-label="Sablon neve">
       <button type="button" class="btn btn--ghost btn--sm" id="saveTplBtn" ${state.items.length ? '' : 'disabled'}>Mentés</button>
     </div>
-    ${chips ? `<div class="savedsets__list">${chips}</div>` : ''}`;
+    ${chips ? `<div class="savedsets__list">${chips}</div>` : ''}
+    ${note ? `<span class="field__hint" id="savedSetsHint">${escHtml(note)}</span>` : ''}`;
 }
 
 function renderBuilder() {
@@ -589,7 +642,9 @@ function dupItem(idx) {
   const it = state.items[idx];
   if (!it || state.items.length >= MAX_TASKS) return;
   if ((countById()[it.id] || 0) >= MAX_PER_TYPE) return;
-  state.items.splice(idx + 1, 0, { id: it.id, v: it.v });
+  const copy = { id: it.id, v: it.v };
+  if ([1, 2, 3].includes(Number(it.l))) copy.l = Number(it.l);
+  state.items.splice(idx + 1, 0, copy);
   renderBuilder();
   render();
 }
@@ -638,6 +693,7 @@ function syncForm() {
   $('variant').value = String(state.seed);
   $('answers').checked = state.answers;
   $('colorOn').checked = state.color !== false;
+  if ($('airyOn')) $('airyOn').checked = Boolean(state.airy);
 }
 
 function readForm() {
@@ -646,6 +702,11 @@ function readForm() {
   state.seed = Number.isFinite(seed) ? Math.min(999999, Math.max(1, seed)) : 1842;
   state.answers = $('answers').checked;
   state.color = $('colorOn').checked;
+  state.airy = Boolean($('airyOn')?.checked);
+  if ($('oraMode')) {
+    const om = $('oraMode').value;
+    state.oraMode = ['read', 'draw', 'mix'].includes(om) ? om : 'mix';
+  }
   if ($('tukorSide')) {
     const s1 = $('tukorSide').value;
     state.side = ['left', 'right', 'mix'].includes(s1) ? s1 : 'mix';
@@ -682,9 +743,9 @@ const imgTagOf = () => (state.customImage
   ? `${state.customImage.w}x${state.customImage.h}:${state.customImage.src.length}:${state.customImage.src.slice(-24)}`
   : '');
 const workKeyOf = () => [
-  state.level, state.seed, state.side, state.sideKep,
+  state.level, state.seed, state.side, state.sideKep, state.oraMode,
   state.customWords, state.customMsg, imgTagOf(),
-  state.items.map((it) => `${it.id}:${Number(it.v) || 0}:${it.m || ''}:${it.w || ''}`).join(','),
+  state.items.map((it) => `${it.id}:${Number(it.v) || 0}:${Number(it.l) || 0}:${it.m || ''}:${it.w || ''}`).join(','),
 ].join('|');
 
 function loadSavedWork() {
@@ -743,7 +804,7 @@ function syncPrintRoot(qrUrl = qrUrlForState()) {
 }
 
 function render() {
-  const genKey = [state.level, state.seed, state.side, state.sideKep, state.customWords, state.customMsg].join('|');
+  const genKey = [state.level, state.seed, state.side, state.sideKep, state.oraMode, state.customWords, state.customMsg].join('|');
   const isFirst = lastGenKey === null;
   let restoreInter = null;
   if (isFirst) {
@@ -921,7 +982,7 @@ function bind() {
     if (e.target.id === 'saveTplBtn') {
       if (!state.items.length) return;
       const name = ($('saveName')?.value || '').trim() || `Lap (${state.items.length} feladat)`;
-      const next = [{ name: name.slice(0, 28), level: state.level, items: structuredClone(state.items) }, ...loadSavedSets().filter((x) => x.name !== name)];
+      const next = [{ name: name.slice(0, 28), level: state.level, airy: Boolean(state.airy), items: structuredClone(state.items) }, ...loadSavedSets().filter((x) => x.name !== name)];
       writeSavedSets(next);
       renderSavedSets();
       return;
@@ -934,8 +995,32 @@ function bind() {
       ink.clear();
       state.items = normalizeItems(tpl.items);
       if ([1, 2, 3].includes(Number(tpl.level))) state.level = Number(tpl.level);
+      if (typeof tpl.airy === 'boolean') state.airy = tpl.airy;
       syncForm();
       render();
+      return;
+    }
+
+    if (e.target.id === 'exportSetsBtn') {
+      const saved = loadSavedSets();
+      const sets = saved.length
+        ? saved
+        : (state.items.length ? [{ name: 'Jelenlegi lap', level: state.level, airy: Boolean(state.airy), items: structuredClone(state.items) }] : []);
+      if (!sets.length) return;
+      const payload = JSON.stringify({ app: 'agytornasz', v: 1, exportedAt: new Date().toISOString().slice(0, 10), sets }, null, 2);
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'agytornasz-osszeallitasok.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      renderSavedSets(`${sets.length} összeállítás exportálva.`);
+      return;
+    }
+
+    if (e.target.id === 'importSetsBtn') {
+      $('importSetsFile')?.click();
       return;
     }
 
@@ -964,6 +1049,36 @@ function bind() {
 
   $('controls').addEventListener('change', async (e) => {
     if (e.target.id === 'typeSearch' || e.target.id === 'saveName' || e.target.id === 'tukorKepScale') return;
+    if (e.target.id === 'importSetsFile') {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const rawList = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.sets) ? parsed.sets : [parsed];
+        const imported = rawList.map(sanitizeTemplate).filter(Boolean);
+        if (!imported.length) {
+          renderSavedSets('Nem található érvényes összeállítás a fájlban.');
+          return;
+        }
+        const byName = new Set(imported.map((x) => x.name));
+        const merged = [...imported, ...loadSavedSets().filter((x) => !byName.has(x.name))];
+        writeSavedSets(merged);
+        if (!state.items.length || imported.length === 1) {
+          const first = imported[0];
+          ink.clear();
+          state.items = normalizeItems(first.items);
+          state.level = first.level;
+          if (typeof first.airy === 'boolean') state.airy = first.airy;
+          syncForm();
+          render();
+        }
+        renderSavedSets(`${imported.length} összeállítás importálva.`);
+      } catch {
+        renderSavedSets('Érvénytelen vagy hibás JSON fájl.');
+      }
+      return;
+    }
     if (e.target.id === 'tukorKepFile') {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -973,6 +1088,17 @@ function bind() {
         renderActiveOpts();
         render();
       } catch { /* hibás képfájl esetén marad a jelenlegi */ }
+      return;
+    }
+    if (e.target.dataset?.itemLevel != null) {
+      const idx = Number(e.target.dataset.itemLevel);
+      const it = state.items[idx];
+      if (!it) return;
+      const lvl = Number(e.target.value);
+      if ([1, 2, 3].includes(lvl)) it.l = lvl;
+      else delete it.l;
+      e.target.classList.toggle('is-custom', Boolean(it.l));
+      render();
       return;
     }
     if (e.target.id === 'printWork') { syncPrintRoot(); return; }
@@ -1115,12 +1241,29 @@ function bind() {
     document.querySelector('.preview').classList.toggle('ink-on', active);
     $('inkTools').hidden = !active;
     if (active) $('inkHint').hidden = false;
+    refreshUndo();
   };
   $('inkBtn').addEventListener('click', () => setInkMode(!ink.active));
   refreshUndo = () => {
     const hasInter = Object.keys(interactions.exportState()).length > 0;
     $('inkUndo').disabled = !interactions.hasUndo;
     $('inkClear').disabled = !(ink.hasInk || interactions.hasUndo || hasInter);
+    const prog = $('workProgress');
+    if (prog) {
+      const sum = interactions.getSummary();
+      const show = (ink.active || isStudent) && sum.total > 0;
+      prog.hidden = !show;
+      if (show) {
+        const pct = Math.round((sum.done / sum.total) * 100);
+        if ($('workProgFill')) $('workProgFill').style.width = `${pct}%`;
+        prog.classList.toggle('is-ok', sum.done === sum.total && sum.mistakes === 0);
+        prog.classList.toggle('is-bad', sum.mistakes > 0);
+        let txt = `${sum.done}/${sum.total} kész`;
+        if (sum.done === sum.total && sum.mistakes === 0) txt = `Minden kész (${sum.ok}/${sum.total})`;
+        else if (sum.mistakes > 0) txt += ` · ${sum.mistakes} hibás`;
+        if ($('workProgText')) $('workProgText').textContent = txt;
+      }
+    }
   };
   const onWorkChange = () => { refreshUndo(); scheduleSaveWork(); };
   interactions.onChange = onWorkChange;

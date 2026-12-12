@@ -7,7 +7,7 @@ const W = 1000, H = 640;
 
 const pad2 = (n) => (n < 10 ? `0${n}` : String(n));
 
-function clockSVG(cx, cy, R, h, m, level, isColor) {
+function clockSVG(cx, cy, R, h, m, level, isColor, showHands = true) {
   let s = '';
   // számlap külső kör
   s += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="#ffffff" stroke="#14181a" stroke-width="2.4"/>`;
@@ -39,18 +39,20 @@ function clockSVG(cx, cy, R, h, m, level, isColor) {
     s += text(nx, ny, String(n), { size: numSize, weight: 700, fill: '#14181a' });
   }
 
-  // percmutató (hosszabb, vékonyabb) és óramutató (rövidebb, vastagabb, a percekkel együtt halad)
-  const minAng = ((m * 6 - 90) * Math.PI) / 180;
-  const hrAng = ((((h % 12) + m / 60) * 30 - 90) * Math.PI) / 180;
-  const minCol = isColor ? '#1f4fbf' : '#2a3230';
+  if (showHands) {
+    // percmutató (hosszabb, vékonyabb) és óramutató (rövidebb, vastagabb, a percekkel együtt halad)
+    const minAng = ((m * 6 - 90) * Math.PI) / 180;
+    const hrAng = ((((h % 12) + m / 60) * 30 - 90) * Math.PI) / 180;
+    const minCol = isColor ? '#1f4fbf' : '#2a3230';
 
-  const mx = cx + Math.cos(minAng) * (R * 0.8);
-  const my = cy + Math.sin(minAng) * (R * 0.8);
-  const hx = cx + Math.cos(hrAng) * (R * 0.48);
-  const hy = cy + Math.sin(hrAng) * (R * 0.48);
+    const mx = cx + Math.cos(minAng) * (R * 0.8);
+    const my = cy + Math.sin(minAng) * (R * 0.8);
+    const hx = cx + Math.cos(hrAng) * (R * 0.48);
+    const hy = cy + Math.sin(hrAng) * (R * 0.48);
 
-  s += `<line x1="${cx}" y1="${cy}" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="${minCol}" stroke-width="3" stroke-linecap="round"/>`;
-  s += `<line x1="${cx}" y1="${cy}" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#14181a" stroke-width="5.2" stroke-linecap="round"/>`;
+    s += `<line x1="${cx}" y1="${cy}" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="${minCol}" stroke-width="3" stroke-linecap="round"/>`;
+    s += `<line x1="${cx}" y1="${cy}" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#14181a" stroke-width="5.2" stroke-linecap="round"/>`;
+  }
   s += `<circle cx="${cx}" cy="${cy}" r="5.2" fill="#14181a"/>`;
   return s;
 }
@@ -99,11 +101,12 @@ function generateClocks(rng, level) {
 export default {
   id: 'ora',
   name: 'Analóg óra',
-  hint: 'óra és perc leolvasása',
+  hint: 'óra leolvasása és mutatórajzolás',
   build(rng, level, opts = {}) {
     const clocks = generateClocks(rng, level);
+    const mode = ['read', 'draw', 'mix'].includes(opts.oraMode) ? opts.oraMode : 'mix';
+    const readCount = mode === 'read' ? clocks.length : mode === 'draw' ? 0 : Math.ceil(clocks.length / 2);
     const cols = clocks.length === 6 ? 3 : 4;
-    const rows = 2;
     const colW = cols === 3 ? 308 : 236;
     const gx = (W - cols * colW) / 2;
     const gy = 14;
@@ -118,10 +121,8 @@ export default {
         const c = idx % cols;
         const cx = gx + c * colW + colW / 2;
         const cy = gy + r * rowH + (cols === 3 ? 112 : 106);
+        const isDraw = idx >= readCount;
 
-        s += clockSVG(cx, cy, R, h, m, level, isColor);
-
-        // válaszmezők az óra alatt: [ óra ] : [ perc ]
         const boxW = 46;
         const boxH = cols === 3 ? 40 : 38;
         const gap = 14;
@@ -129,38 +130,67 @@ export default {
         const bx = cx - totalW / 2;
         const by = cy + R + 12;
 
-        if (answers) {
-          const ansCol = isColor ? '#c2402a' : '#14181a';
-          s += rect(bx, by, boxW, boxH, { fill: '#fffdf3', stroke: '#c9a227', width: 1.6, rx: 6 });
-          s += text(bx + boxW / 2, by + boxH / 2, String(h), { size: 22, weight: 700, fill: ansCol });
-          s += text(cx, by + boxH / 2, ':', { size: 22, weight: 700, fill: '#14181a' });
-          s += rect(bx + boxW + gap, by, boxW, boxH, { fill: '#fffdf3', stroke: '#c9a227', width: 1.6, rx: 6 });
-          s += text(bx + boxW + gap + boxW / 2, by + boxH / 2, pad2(m), { size: 22, weight: 700, fill: ansCol });
+        if (!isDraw) {
+          s += clockSVG(cx, cy, R, h, m, level, isColor, true);
+          if (answers) {
+            const ansCol = isColor ? '#c2402a' : '#14181a';
+            s += rect(bx, by, boxW, boxH, { fill: '#fffdf3', stroke: '#c9a227', width: 1.6, rx: 6 });
+            s += text(bx + boxW / 2, by + boxH / 2, String(h), { size: 22, weight: 700, fill: ansCol });
+            s += text(cx, by + boxH / 2, ':', { size: 22, weight: 700, fill: '#14181a' });
+            s += rect(bx + boxW + gap, by, boxW, boxH, { fill: '#fffdf3', stroke: '#c9a227', width: 1.6, rx: 6 });
+            s += text(bx + boxW + gap + boxW / 2, by + boxH / 2, pad2(m), { size: 22, weight: 700, fill: ansCol });
+          } else {
+            s += rect(bx, by, boxW, boxH, {
+              fill: '#fffdf3', stroke: '#c9a227', width: 1.6, rx: 6,
+              extra: ` data-blank="1" data-v="${h}" data-min="1" data-max="12" data-title="Óra"`,
+            });
+            s += text(cx, by + boxH / 2, ':', { size: 22, weight: 700, fill: '#14181a' });
+            s += rect(bx + boxW + gap, by, boxW, boxH, {
+              fill: '#fffdf3', stroke: '#c9a227', width: 1.6, rx: 6,
+              extra: ` data-blank="1" data-v="${m}" data-min="0" data-max="59" data-pad="2" data-title="Perc"`,
+            });
+          }
         } else {
-          s += rect(bx, by, boxW, boxH, {
-            fill: '#fffdf3', stroke: '#c9a227', width: 1.6, rx: 6,
-            extra: ` data-blank="1" data-v="${h}" data-min="1" data-max="12" data-title="Óra"`,
-          });
-          s += text(cx, by + boxH / 2, ':', { size: 22, weight: 700, fill: '#14181a' });
-          s += rect(bx + boxW + gap, by, boxW, boxH, {
-            fill: '#fffdf3', stroke: '#c9a227', width: 1.6, rx: 6,
-            extra: ` data-blank="1" data-v="${m}" data-min="0" data-max="59" data-pad="2" data-title="Perc"`,
-          });
+          s += clockSVG(cx, cy, R, h, m, level, isColor, answers);
+          if (!answers) {
+            s += `<g data-clock-draw="${idx}" data-cx="${cx}" data-cy="${cy}" data-r="${R}" data-h="${h}" data-m="${m}" data-level="${level}">`;
+            s += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="transparent" data-clock-dial="${idx}" style="cursor:pointer"/>`;
+            s += `<g class="clock-ui" data-clock-ui="${idx}">`;
+            s += rect(cx - 102, by + 5, 48, 28, { fill: '#ffffff', stroke: '#b9c0b7', width: 1.4, rx: 6, extra: ` data-clock-hand="h" data-clock-idx="${idx}"` });
+            s += text(cx - 78, by + 19, 'Óra', { size: 12.5, weight: 700, fill: '#14181a', extra: ' pointer-events="none"' });
+            s += rect(cx + 54, by + 5, 48, 28, { fill: '#ffffff', stroke: '#b9c0b7', width: 1.4, rx: 6, extra: ` data-clock-hand="m" data-clock-idx="${idx}"` });
+            s += text(cx + 78, by + 19, 'Perc', { size: 12.5, weight: 700, fill: '#14181a', extra: ' pointer-events="none"' });
+            s += `</g></g>`;
+          }
+          const lblW = 94;
+          s += rect(cx - lblW / 2, by, lblW, boxH, { fill: '#f5f6f3', stroke: '#b9c0b7', width: 1.5, rx: 6 });
+          s += text(cx, by + boxH / 2, `${h}:${pad2(m)}`, { size: 22, weight: 700, fill: '#14181a' });
         }
       });
 
-      s += text(W / 2, H - 16, 'Olvasd le a mutatókról az időt, és írd be az óra : perc mezőkbe!', { size: 14.5, fill: '#59625f' });
+      const foot = mode === 'read'
+        ? 'Olvasd le a mutatókról az időt, és írd be az óra : perc mezőkbe!'
+        : mode === 'draw'
+          ? 'Rajzold be a rövidebb óra- és a hosszabb percmutatót a megadott idő szerint!'
+          : 'Felső sor: olvasd le az időt! Alsó sor: rajzold be a mutatókat!';
+      s += text(W / 2, H - 16, foot, { size: 14.5, fill: '#59625f' });
       return svgWrap(W, H, s);
     };
 
-    return {
-      model: { clocks, count: clocks.length },
-      title: 'Analóg óra',
-      instruction: level === 1
+    const instr = mode === 'read'
+      ? (level === 1
         ? 'Olvasd le az órákról, hány óra van (egész és fél órák), és írd be alájuk!'
         : level === 2
-        ? 'Olvasd le a pontos időt 5 perces pontossággal, és írd az órák alá!'
-        : 'Olvasd le percre pontosan az órák állását, és írd be a számokat!',
+          ? 'Olvasd le a pontos időt 5 perces pontossággal, és írd az órák alá!'
+          : 'Olvasd le percre pontosan az órák állását, és írd be a számokat!')
+      : mode === 'draw'
+        ? 'Rajzold be az órákra a megadott időpontokhoz tartozó óra- és percmutatót!'
+        : 'Olvasd le a felső órákról az időt, az alsó órákra pedig rajzold be a mutatókat!';
+
+    return {
+      model: { clocks, count: clocks.length, mode, readCount },
+      title: 'Analóg óra',
+      instruction: instr,
       weight: 1,
       body,
     };

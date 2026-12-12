@@ -25,12 +25,15 @@ function cachedUnit(task, job, cfg, side, key) {
   const hit = unitCache.get(key);
   if (hit) return hit;
   const variant = Number(job.v ?? cfg.variants?.[job.id] ?? 0);
-  const rng = new Rng(`${cfg.seed}|${job.id}|${job.k}|${variant}|${cfg.level}`);
-  const unit = task.build(rng, cfg.level, {
+  const jobLevel = [1, 2, 3].includes(Number(job.l)) ? Number(job.l) : cfg.level;
+  const rng = new Rng(`${cfg.seed}|${job.id}|${job.k}|${variant}|${jobLevel}`);
+  const unit = task.build(rng, jobLevel, {
     color: cfg.color !== false,
+    airy: Boolean(cfg.airy),
+    oraMode: cfg.oraMode || 'mix',
     palette: PALETTE,
     side,
-    deckSeed: `${cfg.seed}|${job.id}|${variant}|${cfg.level}`,
+    deckSeed: `${cfg.seed}|${job.id}|${variant}|${jobLevel}`,
     customWords: job.w || cfg.customWords || '',
     customMsg: job.m || cfg.customMsg || '',
     customImage: cfg.customImage || null,
@@ -60,6 +63,7 @@ export function taskJobs(cfg) {
         id: item.id,
         k,
         v: Math.max(0, Math.round(Number(item.v) || 0)),
+        l: [1, 2, 3].includes(Number(item.l)) ? Number(item.l) : 0,
         m: typeof item.m === 'string' ? item.m.slice(0, 140) : '',
         w: typeof item.w === 'string' ? item.w.slice(0, 300) : '',
       });
@@ -112,10 +116,19 @@ export function buildSheet(cfg) {
       : (job.id === 'jelkod' || job.id === 'kodolt') ? (job.m || cfg.customMsg || '')
       : (job.id === 'tukor-kep' && cfg.customImage)
         ? `${cfg.customImage.w}x${cfg.customImage.h}:${cfg.customImage.src.length}:${cfg.customImage.src.slice(-24)}@${Number(cfg.customImageScale) || 80}`
+      : (job.id === 'ora') ? (cfg.oraMode || 'mix')
       : '';
     const uid = `${job.id}-${job.k}-${variant}`;
-    const key = [cfg.seed, job.id, job.k, variant, cfg.level, cfg.color !== false ? 1 : 0, side, extra].join('|');
-    units.push({ ...cachedUnit(task, job, cfg, side, key), id: job.id, jobIndex: i, uid });
+    const jobLevel = [1, 2, 3].includes(Number(job.l)) ? Number(job.l) : cfg.level;
+    const key = [cfg.seed, job.id, job.k, variant, jobLevel, cfg.color !== false ? 1 : 0, cfg.airy ? 1 : 0, side, extra].join('|');
+    units.push({
+      ...cachedUnit(task, job, cfg, side, key),
+      id: job.id,
+      jobIndex: i,
+      uid,
+      customLevel: Boolean(job.l && job.l !== cfg.level),
+      jobLevel,
+    });
   });
 
   const pages = packPages(units);
@@ -149,7 +162,7 @@ function pageHTML(page, { cfg, index, total, answer, totalJobs }) {
         <div class="task__head">
           <span class="task__no">${u.no}.</span>
           <div class="task__meta">
-            <h2 class="task__title">${esc(u.title)}${u.tag ? `<span class="task__tag">${esc(u.tag)}</span>` : ''}</h2>
+            <h2 class="task__title">${esc(u.title)}${u.tag ? `<span class="task__tag">${esc(u.tag)}</span>` : ''}${u.customLevel ? `<span class="task__tag">${esc(LEVELS[u.jobLevel])}</span>` : ''}</h2>
             <p class="task__instr">${esc(u.instruction)}</p>
           </div>
           ${tools}
@@ -161,10 +174,11 @@ function pageHTML(page, { cfg, index, total, answer, totalJobs }) {
 
   const brand = answer ? 'megoldókulcs' : 'feladatlap';
   const mono = cfg.color === false ? ' page--mono' : '';
+  const airy = cfg.airy ? ' page--airy' : '';
   const qrHtml = !answer && index === 1 && cfg.qrUrl ? qrSVG(cfg.qrUrl, { margin: 1 }) : '';
   const qrBlock = qrHtml ? `<div class="sheet-qr">${qrHtml}<span>Kulcs</span></div>` : '';
 
-  return `<div class="page-stage"><div class="page${answer ? ' page--answer' : ''}${mono}">
+  return `<div class="page-stage"><div class="page${answer ? ' page--answer' : ''}${mono}${airy}">
     <header class="sheet-head">
       <div class="sheet-brand">agytornász<small>${brand} · ${LEVELS[cfg.level]}</small></div>
       <div class="sheet-fields">
@@ -186,7 +200,8 @@ function pageHTML(page, { cfg, index, total, answer, totalJobs }) {
 /* Üres lap: nincs mit nyomtatni, de a felület ne tűnjön el és mondja meg, mit kell tenni. */
 function emptySheetHTML(cfg) {
   const mono = cfg.color === false ? ' page--mono' : '';
-  return `<div class="page-stage"><div class="page${mono}">
+  const airy = cfg.airy ? ' page--airy' : '';
+  return `<div class="page-stage"><div class="page${mono}${airy}">
     <header class="sheet-head">
       <div class="sheet-brand">agytornász<small>feladatlap · ${LEVELS[cfg.level]}</small></div>
       <div class="sheet-fields">

@@ -349,6 +349,12 @@ body.student-mode .preview--app{ grid-column:1; display:flex !important }
 }
 .orderitem__meta{ display:block; font-size:12px; color:var(--muted) }
 .orderitem__acts{ display:flex; align-items:center; gap:2px }
+.orderitem__lvl{
+  height:24px; padding:0 4px; margin-right:2px;
+  font:inherit; font-size:12px; color:var(--ink-2);
+  background:#fff; border:1px solid var(--line); border-radius:3px; cursor:pointer;
+}
+.orderitem__lvl.is-custom{ border-color:var(--ink); background:var(--band); color:var(--ink); font-weight:500 }
 .orderitem__btn{
   width:24px; height:24px; padding:0; display:grid; place-items:center;
   border:1px solid var(--line); border-radius:3px; background:#fff; color:var(--ink-2);
@@ -363,6 +369,8 @@ body.student-mode .preview--app{ grid-column:1; display:flex !important }
 .activeopts{ display:flex; flex-direction:column; gap:10px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line) }
 .activeopts:empty{ display:none }
 .savedsets{ display:flex; flex-direction:column; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line) }
+.savedsets__top{ display:flex; align-items:center; justify-content:space-between; gap:8px }
+.savedsets__io{ display:flex; align-items:center; gap:10px }
 .savedsets__head{ font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em }
 .savedsets__form{ display:flex; gap:6px }
 .savedsets__form .input{ height:34px; font-size:13px }
@@ -565,6 +573,34 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="shikaku"] .task__body > svg{ cursor:crosshair; touch-action:none }
 .seq__blank.is-ok{ background:#d7f0dd; color:#157a43 }
 .seq__blank.is-bad{ background:#f6d7d2; color:#bd3a2b }
+.clock-ui{ display:none }
+.preview.ink-on .clock-ui{ display:block }
+.preview.ink-on [data-clock-hand]{ cursor:pointer }
+.preview.ink-on svg [tabindex="0"]:focus-visible,
+.preview.ink-on .seq__blank:focus-visible,
+.preview.ink-on [data-jblank]:focus-visible{ outline:2.5px solid #1f4fbf; outline-offset:1px }
+.workprog{
+  display:inline-flex; align-items:center; gap:7px;
+  padding:4px 9px; border-radius:99px; border:1px solid var(--line);
+  background:#fff; font-size:12px; font-weight:500; color:var(--ink-2);
+  font-variant-numeric:tabular-nums;
+}
+.workprog[hidden]{ display:none }
+.workprog__bar{ width:42px; height:6px; border-radius:99px; background:var(--line-soft); overflow:hidden }
+.workprog__bar i{ display:block; height:100%; width:0; background:#1f4fbf; transition:width .18s ease, background .18s ease }
+.workprog.is-ok{ background:#e7f5eb; border-color:#157a43; color:#0f5c33 }
+.workprog.is-ok .workprog__bar i{ background:#157a43 }
+.workprog.is-bad{ background:#fbe9e7; border-color:#bd3a2b; color:#9c2c20 }
+.workprog.is-bad .workprog__bar i{ background:#bd3a2b }
+.preview.ink-on .task[data-task-status="ok"] .task__title::after,
+.preview.ink-on .task[data-task-status="bad"] .task__title::after{
+  display:inline-flex; align-items:center; justify-content:center;
+  margin-left:1.8mm; padding:0.4mm 1.6mm; height:4.2mm; border-radius:1mm;
+  font-family:var(--text); font-size:9pt; font-weight:700; vertical-align:middle;
+}
+.preview.ink-on .task[data-task-status="ok"] .task__title::after{ content:"Kész"; background:#d7f0dd; color:#157a43 }
+.preview.ink-on .task[data-task-status="bad"] .task__title::after{ content:"Javítandó"; background:#f6d7d2; color:#bd3a2b }
+@media print{ .clock-ui, .workprog, .task[data-task-status]::after, .task__title::after{ display:none !important } }
 .page-stack{ overscroll-behavior:contain }
 
 /* ── A4 oldal (képernyőn és nyomtatásban is) ──────────────── */
@@ -652,6 +688,27 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .tsk-letter{ font-family:var(--display); font-weight:600; fill:#14181a }
 .tsk-small{ font-family:var(--text); fill:#59625f; font-size:9px }
 .tsk-chip{ font-family:var(--text); font-weight:500; fill:#14181a }
+
+/* diszlexiabarát, szellős és nagyított tipográfia */
+.page--airy .sheet-brand,
+.page--airy .task__no,
+.page--airy .task__title,
+.page--airy .seq__idx,
+.page--airy .tsk-letter{ font-family:var(--text) }
+.page--airy .task__title{ font-size:12pt; letter-spacing:.025em }
+.page--airy .task__no{ font-size:11pt }
+.page--airy .task__instr{ font-size:9.1pt; line-height:1.5; letter-spacing:.02em; word-spacing:.08em; color:#1c2123 }
+.page--airy .task__head{ margin-bottom:2mm }
+.page--airy .sheet-field b,
+.page--airy .sheet-field i,
+.page--airy .sheet-field__input{ font-size:8.5pt; letter-spacing:.015em }
+.page--airy .seq{ gap:3.8mm 10mm }
+.page--airy .seq__row{ font-size:12.2pt; letter-spacing:.04em }
+.page--airy .codekey__cell b{ font-size:7.6pt; letter-spacing:.03em }
+.page--airy .codemsg__cell i{ width:5mm; height:4.6mm; line-height:4.6mm; font-size:9.8pt; letter-spacing:.03em }
+.page--airy .tsk-letter,
+.page--airy .tsk-num{ letter-spacing:.04em }
+.page--airy svg text[data-target]{ letter-spacing:.06em; font-weight:600 }
 
 /* számsorozat / kód / stroop HTML testek */
 .fill{ width:100% }

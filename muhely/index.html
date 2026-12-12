@@ -100,6 +100,10 @@
               <span>Színes feladatok <em class="check__hint">szürkén is olvasható</em></span>
             </label>
             <label class="check">
+              <input type="checkbox" id="airyOn">
+              <span>Szellős, nagyított betűk <em class="check__hint">diszlexiabarát nyomtatás</em></span>
+            </label>
+            <label class="check">
               <input type="checkbox" id="printWork">
               <span>Kitöltött megoldás nyomtatása <em class="check__hint">a lapra írt válaszokkal</em></span>
             </label>
@@ -135,6 +139,10 @@
           </div>
         </div>
         <div class="sheetbar__right">
+          <div class="workprog" id="workProgress" hidden aria-live="polite">
+            <span class="workprog__bar"><i id="workProgFill"></i></span>
+            <span class="workprog__text" id="workProgText"></span>
+          </div>
           <span class="preview__meta" id="pageInfo">—</span>
           <div class="preview__buttons">
             <div class="zoombar" role="group" aria-label="Nagyítás">

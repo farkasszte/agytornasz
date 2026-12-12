@@ -5,7 +5,7 @@ import { Rng } from '../src/rng.js';
 import { ICONS, SIL_SAME } from '../src/icons.js';
 import { pathCrossings } from '../src/route.js';
 import { FAMILY_KEYS } from '../src/tasks/ketkez.js';
-import { buildSheet } from '../src/sheet.js';
+import { buildSheet, sheetHTML } from '../src/sheet.js';
 import { solve as solveNonogram } from '../src/tasks/nonogram.js';
 import { solutions as countKereszt } from '../src/tasks/kereszt.js';
 import { solveMagic } from '../src/tasks/buvos.js';
@@ -1093,7 +1093,12 @@ for (const id of ['trail', 'trail-letter']) {
       if (seen.size !== m.clocks.length) fail(`óra L${level}/${seed}: ismétlődő időpont`);
       const html = b.body(false);
       const blanks = (html.match(/data-blank="1"/g) || []).length;
-      if (blanks !== m.clocks.length * 2) fail(`óra L${level}/${seed}: ${blanks} mező (${m.clocks.length * 2} helyett)`);
+      const draws = (html.match(/data-clock-draw="/g) || []).length;
+      if (blanks + draws * 2 !== m.clocks.length * 2) fail(`óra L${level}/${seed}: ${blanks} mező + ${draws} rajzóra (${m.clocks.length * 2} helyett)`);
+      const bRead = task('ora').build(new Rng(`ora|${seed}|${level}`), level, { oraMode: 'read' });
+      if ((bRead.body(false).match(/data-blank="1"/g) || []).length !== m.clocks.length * 2) fail(`óra read L${level}/${seed}: hibás mezőszám`);
+      const bDraw = task('ora').build(new Rng(`ora|${seed}|${level}`), level, { oraMode: 'draw' });
+      if ((bDraw.body(false).match(/data-clock-draw="/g) || []).length !== m.clocks.length) fail(`óra draw L${level}/${seed}: hibás óraszám`);
       for (const mt of html.matchAll(/ y="([\d.]+)"/g)) {
         if (+mt[1] > 630) fail(`óra L${level}/${seed}: kifut a lapról (y=${mt[1]})`);
       }
@@ -1170,6 +1175,21 @@ for (const id of ['trail', 'trail-letter']) {
       if ((b.body(false).match(/data-sk-step="/g) || []).length !== m.stepCount) fail(`iranykez L${level}/${seed}: lépésszám eltér`);
     }
   }
+}
+
+/* ── feladatonkénti nehézség és diszlexiabarát szellős mód ── */
+{
+  const sh = buildSheet({
+    items: [{ id: 'sudoku', v: 0, l: 1 }, { id: 'sudoku', v: 0, l: 3 }],
+    level: 2,
+    seed: 101,
+  });
+  const units = sh.pages.flat();
+  if (units.length !== 2) fail('feladatonkénti nehézség: hibás darabszám');
+  if (units[0].jobLevel !== 1 || units[1].jobLevel !== 3) fail('feladatonkénti nehézség nem érvényesült');
+  if (!units[0].customLevel || !units[1].customLevel) fail('customLevel jelző hiányzik');
+  const htmlAiry = sheetHTML({ items: [{ id: 'szokereso', v: 0 }], level: 2, seed: 101, airy: true, head: {} });
+  if (!htmlAiry.includes('page--airy')) fail('page--airy osztály hiányzik');
 }
 
 console.log(errors ? `\n${errors} hiba.` : '\nMinden belső ellenőrzés rendben.');

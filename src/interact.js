@@ -23,13 +23,38 @@ export class Interactions {
     this._resetters = []; // feladatonkénti saját állapot (pl. megtalált szavak)
     this._exporters = [];
     this._importers = new Map();
+    this._statusProbes = [];
   }
 
-  _reg(task, exportFn, importFn) {
-    const uid = task?.dataset?.uid;
+  _reg(task, exportFn, importFn, suffix = '') {
+    const uid = task?.dataset?.uid ? `${task.dataset.uid}${suffix}` : '';
     if (!uid) return;
     if (exportFn) this._exporters.push(() => ({ uid, data: exportFn() }));
     if (importFn) this._importers.set(uid, importFn);
+  }
+
+  _regStatus(task, fn) {
+    if (!task || typeof fn !== 'function') return;
+    this._statusProbes.push(() => {
+      const st = fn();
+      if (!st) return null;
+      task.dataset.taskStatus = st.done ? (st.ok ? 'ok' : 'bad') : '';
+      return st;
+    });
+  }
+
+  getSummary() {
+    let total = 0, done = 0, ok = 0;
+    for (const probe of this._statusProbes) {
+      const st = probe();
+      if (!st) continue;
+      total++;
+      if (st.done) {
+        done++;
+        if (st.ok) ok++;
+      }
+    }
+    return { total, done, ok, mistakes: done - ok };
   }
 
   exportState() {
@@ -94,8 +119,9 @@ export class Interactions {
       c.setAttribute('stroke', 'none');
       c.setAttribute('stroke-width', '0');
     });
-    // nonogram, kakukk, különbség, térkép, színminta, színkéz, shikaku, kockaháló és jelkód jelölések törlése
-    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover],[data-sk-mark],[data-shikaku-mark],[data-shikaku-preview],[data-kocka-mark]').forEach((el) => el.remove());
+    // nonogram, kakukk, különbség, térkép, színminta, színkéz, shikaku, kockaháló, óra és jelkód jelölések törlése
+    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover],[data-sk-mark],[data-shikaku-mark],[data-shikaku-preview],[data-kocka-mark],[data-clock-user]').forEach((el) => el.remove());
+    root.querySelectorAll('.task[data-task-status]').forEach((el) => delete el.dataset.taskStatus);
     root.querySelectorAll('[data-blank],[data-jblank]').forEach((el) => el.classList.remove('is-peer', 'is-active-blank'));
     root.querySelectorAll('[data-jblank] i').forEach((el) => {
       el.textContent = '';
@@ -138,7 +164,9 @@ export class Interactions {
     this._resetters = [];
     this._exporters = [];
     this._importers = new Map();
+    this._statusProbes = [];
     this.root.querySelectorAll('.task[data-kind]').forEach((task) => {
+      delete task.dataset.taskStatus;
       const kind = task.dataset.kind;
       if (kind === 'tukor') this._tukor(task);
       else if (kind === 'sorozat') this._sorozat(task);
@@ -157,8 +185,9 @@ export class Interactions {
       else if (kind === 'kocka') this._kocka(task);
       else if (kind === 'kepes') this._kepes(task);
       else if (kind === 'jelkod') this._jelkod(task);
+      else if (kind === 'ora') this._ora(task);
       this._blanks(task); // a szám- és betűbeírós mezők (számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék, bűvös)
-      this._bindA11y(task); // billentyűzetes fókusz és Enter/Space aktiválás
+      this._bindA11y(task); // billentyűzetes fókusz és 2D rácsnavigáció
     });
   }
 
@@ -200,6 +229,15 @@ export class Interactions {
         this._pushUndo(() => paint(cell, was));
       });
     });
+
+    if (cells.length && targetCount > 0) {
+      this._regStatus(task, () => {
+        const marked = cells.filter((c) => c.dataset.mark === '1').length;
+        const done = marked >= targetCount;
+        const ok = done && marked === targetCount && cells.every((c) => (c.dataset.mark === '1') === (c.dataset.v === '1'));
+        return { done, ok };
+      });
+    }
 
     this._reg(
       task,
@@ -257,6 +295,14 @@ export class Interactions {
         });
       });
     });
+
+    if (spans.length) {
+      this._regStatus(task, () => {
+        const done = spans.every((s) => String(s.dataset.answer || '').trim() !== '');
+        const ok = done && spans.every((s) => Number(s.dataset.answer) === Number(s.dataset.v));
+        return { done, ok };
+      });
+    }
 
     this._reg(
       task,
@@ -354,6 +400,29 @@ export class Interactions {
 
     for (const el of cells) {
       el.style.cursor = 'pointer';
+      if (el.dataset.given !== '1') {
+        el.addEventListener('focus', () => {
+          if (this.active) select(el);
+        });
+        el.addEventListener('keydown', (e) => {
+          if (!this.active) return;
+          const [r, c] = el.dataset.cell.split(',').map(Number);
+          if (/^[1-9]$/.test(e.key) && Number(e.key) <= n) {
+            e.preventDefault();
+            const val = Number(e.key);
+            const prev = userText(r, c)?.textContent;
+            if (prev === String(val)) return;
+            writeCell(r, c, val);
+            this._pushUndo(() => writeCell(r, c, prev ? Number(prev) : null));
+          } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+            e.preventDefault();
+            const prev = userText(r, c)?.textContent;
+            if (!prev) return;
+            writeCell(r, c, null);
+            this._pushUndo(() => writeCell(r, c, Number(prev)));
+          }
+        });
+      }
       el.addEventListener('click', () => {
         if (!this.active) return;
         select(el);
@@ -372,6 +441,17 @@ export class Interactions {
             this._pushUndo(() => writeCell(r, c, prev ? Number(prev) : null));
           },
         });
+      });
+    }
+
+    if (editable.length) {
+      this._regStatus(task, () => {
+        const done = isComplete();
+        const ok = done && editable.every((c) => {
+          const [r, col] = c.dataset.cell.split(',').map(Number);
+          return Number(userText(r, col)?.textContent) === Number(c.dataset.v);
+        });
+        return { done, ok };
       });
     }
 
@@ -475,6 +555,13 @@ export class Interactions {
         if (target) target.dataset.struck = '0';
       });
     });
+
+    if (targets.length) {
+      this._regStatus(task, () => ({
+        done: found.size >= targets.length,
+        ok: found.size >= targets.length,
+      }));
+    }
   }
 
   /* Az oldalsávon a megtalált szám/szó áthúzása. */
@@ -712,19 +799,35 @@ export class Interactions {
     svg.addEventListener('pointerup', endDrag);
     svg.addEventListener('pointercancel', endDrag);
 
-    // billentyűzettel is kapcsolható egy-egy cella
+    // billentyűzettel is kapcsolható egy-egy cella (Enter/Space: ciklus, X: X jel, Backspace/Del: törlés)
     for (const cell of cells) {
       cell.addEventListener('keydown', (e) => {
-        if (!this.active || (e.key !== 'Enter' && e.key !== ' ')) return;
+        if (!this.active) return;
+        let next = null;
+        if (e.key === 'Enter' || e.key === ' ') {
+          const prev = cell.dataset.state || '';
+          next = prev === '' ? 'fill' : prev === 'fill' ? 'x' : '';
+        } else if (e.key === 'x' || e.key === 'X') {
+          next = cell.dataset.state === 'x' ? '' : 'x';
+        } else if (e.key === 'Backspace' || e.key === 'Delete') {
+          next = '';
+        }
+        if (next === null) return;
         e.preventDefault();
         const prev = cell.dataset.state || '';
-        const mode = prev === '' ? 'fill' : prev === 'fill' ? 'x' : '';
-        cell.dataset.state = mode;
-        markOf(cell, mode);
+        if (prev === next) return;
+        cell.dataset.state = next;
+        markOf(cell, next);
         check();
         this._pushUndo(() => { cell.dataset.state = prev; markOf(cell, prev); check(); });
       });
     }
+
+    this._regStatus(task, () => {
+      const done = cells.every((c) => Boolean(c.dataset.state));
+      const ok = done && cells.every((c) => (c.dataset.v === '1') === (c.dataset.state === 'fill'));
+      return { done, ok };
+    });
 
     this._reg(
       task,
@@ -876,6 +979,11 @@ export class Interactions {
       this.onChange?.(this);
     });
 
+    this._regStatus(task, () => ({
+      done: solved || locked,
+      ok: solved,
+    }));
+
     this._reg(
       task,
       () => {
@@ -951,6 +1059,12 @@ export class Interactions {
       });
     });
 
+    this._regStatus(task, () => {
+      const done = picked.size === rows;
+      const ok = done && [...picked.values()].every((el) => el.dataset.odd === '1');
+      return { done, ok };
+    });
+
     this._reg(
       task,
       () => {
@@ -1015,6 +1129,14 @@ export class Interactions {
         this._pushUndo(() => setMark(el, was));
       });
     });
+
+    if (targetCount > 0) {
+      this._regStatus(task, () => {
+        const done = marked.size >= targetCount;
+        const ok = done && marked.size === targetCount && [...marked].every((el) => el.dataset.diff === '1');
+        return { done, ok };
+      });
+    }
 
     this._reg(
       task,
@@ -1106,6 +1228,12 @@ export class Interactions {
       el.addEventListener('click', () => openCell(el));
     }
 
+    this._regStatus(task, () => {
+      const done = cells.every((c) => (c.querySelector('i')?.textContent || '').trim() !== '');
+      const ok = done && cells.every((c) => c.querySelector('i')?.textContent.trim().toUpperCase() === String(c.dataset.v).toUpperCase());
+      return { done, ok };
+    });
+
     this._reg(
       task,
       () => {
@@ -1178,6 +1306,20 @@ export class Interactions {
         setVal(c, next);
         this._pushUndo(() => setVal(c, prev));
       });
+      c.addEventListener('keydown', (e) => {
+        if (!this.active || (e.key !== 'Backspace' && e.key !== 'Delete')) return;
+        const prev = chosen.get(c) || '';
+        if (!prev) return;
+        e.preventDefault();
+        setVal(c, '');
+        this._pushUndo(() => setVal(c, prev));
+      });
+    });
+
+    this._regStatus(task, () => {
+      const done = cells.every((c) => Boolean(chosen.get(c)));
+      const ok = done && cells.every((c) => chosen.get(c) === c.dataset.ans);
+      return { done, ok };
     });
 
     this._reg(
@@ -1342,6 +1484,19 @@ export class Interactions {
         setMark(c, next);
         this._pushUndo(() => { if (!solved && !locked) setMark(c, prev); });
       });
+      c.addEventListener('keydown', (e) => {
+        if (!this.active || solved || locked) return;
+        let next = null;
+        if (e.key === 'x' || e.key === 'X') next = marks.get(c) === 'x' ? '' : 'x';
+        else if (e.key === 'k' || e.key === 'K' || e.key === 'o' || e.key === 'O') next = marks.get(c) === 'pick' ? '' : 'pick';
+        else if (e.key === 'Backspace' || e.key === 'Delete') next = '';
+        if (next === null) return;
+        e.preventDefault();
+        const prev = marks.get(c) || '';
+        if (prev === next) return;
+        setMark(c, next);
+        this._pushUndo(() => { if (!solved && !locked) setMark(c, prev); });
+      });
     });
 
     checkBtn.style.cursor = 'pointer';
@@ -1367,6 +1522,11 @@ export class Interactions {
       updateBtn();
       this.onChange?.(this);
     });
+
+    this._regStatus(task, () => ({
+      done: solved || locked,
+      ok: solved,
+    }));
 
     this._reg(
       task,
@@ -1570,6 +1730,12 @@ export class Interactions {
       });
     });
 
+    this._regStatus(task, () => {
+      const done = placements.size === cards.length;
+      const ok = done && cards.every((card, idx) => placements.get(idx) === card.dataset.ans);
+      return { done, ok };
+    });
+
     this._reg(
       task,
       () => (placements.size ? snapshot() : null),
@@ -1721,6 +1887,11 @@ export class Interactions {
     lefts.forEach((el) => el.addEventListener('click', () => onSelect('L', Number(el.dataset.skLeft))));
     rights.forEach((el) => el.addEventListener('click', () => onSelect('R', Number(el.dataset.skRight))));
 
+    this._regStatus(task, () => ({
+      done: doneCount >= steps.length,
+      ok: doneCount >= steps.length,
+    }));
+
     this._reg(
       task,
       () => (doneCount > 0 || pickLeft != null || pickRight != null ? snapshot() : null),
@@ -1842,7 +2013,78 @@ export class Interactions {
       this._pushUndo(() => { boxes = prev; renderBoxes(); });
     });
 
-    this._resetters.push(() => { boxes = []; clearPreview(); renderBoxes(); });
+    this._resetters.push(() => { boxes = []; kbAnchor = null; clearPreview(); renderBoxes(); });
+
+    // billentyűzetes téglalap-kijelölés: Enter/Space kezdi/zárja a téglalapot, Escape megszakítja
+    let kbAnchor = null;
+    for (const cell of cells) {
+      cell.addEventListener('focus', () => {
+        if (!this.active || !kbAnchor) return;
+        const rc = cell.dataset.cell.split(',').map(Number);
+        clearPreview();
+        const b = boxBetween(kbAnchor, rc);
+        const blocked = boxes.some((o) => overlaps(o, b));
+        svg.appendChild(drawBox(b, blocked ? '#ffd9d3' : '#d8e4ff', blocked ? BAD : INK, 0.45, 'data-shikaku-preview'));
+      });
+      cell.addEventListener('keydown', (e) => {
+        if (!this.active) return;
+        const rc = cell.dataset.cell.split(',').map(Number);
+        if (e.key === 'Escape' && kbAnchor) {
+          e.preventDefault();
+          kbAnchor = null;
+          clearPreview();
+          return;
+        }
+        if (e.key === 'Backspace' || e.key === 'Delete') {
+          const hit = boxes.findIndex((o) => inBox(rc[0], rc[1], o));
+          if (hit < 0) return;
+          e.preventDefault();
+          kbAnchor = null;
+          clearPreview();
+          const prev = boxes.map((x) => ({ ...x }));
+          boxes.splice(hit, 1);
+          renderBoxes();
+          this._pushUndo(() => { boxes = prev; renderBoxes(); });
+          return;
+        }
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        if (!kbAnchor) {
+          const hit = boxes.findIndex((o) => inBox(rc[0], rc[1], o));
+          if (hit >= 0) {
+            const prev = boxes.map((x) => ({ ...x }));
+            boxes.splice(hit, 1);
+            renderBoxes();
+            this._pushUndo(() => { boxes = prev; renderBoxes(); });
+            return;
+          }
+          kbAnchor = rc;
+          clearPreview();
+          svg.appendChild(drawBox(boxBetween(rc, rc), '#d8e4ff', INK, 0.45, 'data-shikaku-preview'));
+        } else {
+          const b = boxBetween(kbAnchor, rc);
+          kbAnchor = null;
+          clearPreview();
+          if (b.w === 1 && b.h === 1) return;
+          if (boxes.some((o) => overlaps(o, b))) return;
+          const prev = boxes.map((x) => ({ ...x }));
+          boxes.push(b);
+          renderBoxes();
+          this._pushUndo(() => { boxes = prev; renderBoxes(); });
+        }
+      });
+    }
+
+    this._regStatus(task, () => {
+      const covered = boxes.reduce((s, b) => s + b.w * b.h, 0);
+      const done = covered === n * n;
+      const ok = done && boxes.every((b) => {
+        const inside = clues.filter((cl) => inBox(cl.r, cl.c, b));
+        return inside.length === 1 && inside[0].v === b.w * b.h;
+      });
+      return { done, ok };
+    });
+
     this._reg(
       task,
       () => (boxes.length ? boxes : null),
@@ -1901,6 +2143,12 @@ export class Interactions {
         setPick(r, next);
         this._pushUndo(() => setPick(r, prev));
       });
+    });
+
+    this._regStatus(task, () => {
+      const done = picked.size === rows;
+      const ok = done && [...picked.values()].every((el) => el.dataset.ans === '1');
+      return { done, ok };
     });
 
     this._reg(
@@ -2040,6 +2288,12 @@ export class Interactions {
     });
 
     this._resetters.push(() => { setHighlight(null); check(); });
+    this._regStatus(task, () => {
+      const done = cells.every((c) => Boolean(valEl(c.dataset.kpCell)?.textContent));
+      const ok = done && cells.every((c) => valEl(c.dataset.kpCell)?.textContent.toUpperCase() === c.dataset.v);
+      return { done, ok };
+    });
+
     this._reg(
       task,
       () => {
@@ -2058,15 +2312,293 @@ export class Interactions {
     );
   }
 
-  /* ── billentyűzetes fókusz és Enter/Space aktiválás ── */
+  /* ── mutatórajzolós analóg óra: kattintással / húzással / billentyűzettel beállítható mutatók ── */
+  _ora(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const drawGroups = [...task.querySelectorAll('[data-clock-draw]')];
+    if (!drawGroups.length) return;
+
+    const items = drawGroups.map((g) => ({
+      g,
+      idx: g.dataset.clockDraw,
+      cx: Number(g.dataset.cx),
+      cy: Number(g.dataset.cy),
+      R: Number(g.dataset.r),
+      wantH: Number(g.dataset.h),
+      wantM: Number(g.dataset.m),
+      level: Number(g.dataset.level) || 2,
+      dial: g.querySelector('[data-clock-dial]'),
+      hBtn: g.querySelector('[data-clock-hand="h"]'),
+      mBtn: g.querySelector('[data-clock-hand="m"]'),
+      h: null,
+      m: null,
+      hand: 'h',
+      manual: false,
+    }));
+
+    const stepOf = (lvl) => (lvl === 1 ? 30 : lvl === 2 ? 5 : 1);
+
+    const blanksDoneAndOk = () => {
+      const blanks = [...task.querySelectorAll('[data-blank]')];
+      const done = blanks.every((b) => Boolean(svg.querySelector(`text[data-blank-for="${b.dataset.blankId}"]`)?.textContent));
+      const ok = done && blanks.every((b) => Number(svg.querySelector(`text[data-blank-for="${b.dataset.blankId}"]`)?.textContent) === Number(b.dataset.v));
+      return { done, ok };
+    };
+
+    const drawHands = (it, allDone) => {
+      it.g.querySelectorAll('[data-clock-user]').forEach((el) => el.remove());
+      const complete = allDone;
+      const ok = it.h === it.wantH && it.m === it.wantM;
+
+      for (const [key, btn] of [['h', it.hBtn], ['m', it.mBtn]]) {
+        if (!btn) continue;
+        const active = it.hand === key;
+        const hasVal = key === 'h' ? it.h != null : it.m != null;
+        btn.setAttribute('fill', active ? '#eef3ff' : hasVal ? '#f5f8f4' : '#ffffff');
+        btn.setAttribute('stroke', active ? INK : '#b9c0b7');
+        btn.setAttribute('stroke-width', active ? '2' : '1.4');
+      }
+
+      if (it.h == null && it.m == null) return;
+      const layer = document.createElementNS(NS, 'g');
+      layer.setAttribute('data-clock-user', it.idx);
+      layer.setAttribute('pointer-events', 'none');
+
+      if (it.m != null) {
+        const minAng = ((it.m * 6 - 90) * Math.PI) / 180;
+        const mx = it.cx + Math.cos(minAng) * (it.R * 0.8);
+        const my = it.cy + Math.sin(minAng) * (it.R * 0.8);
+        const line = document.createElementNS(NS, 'line');
+        line.setAttribute('x1', String(it.cx));
+        line.setAttribute('y1', String(it.cy));
+        line.setAttribute('x2', mx.toFixed(1));
+        line.setAttribute('y2', my.toFixed(1));
+        line.setAttribute('stroke', complete ? (ok ? OK : BAD) : INK);
+        line.setAttribute('stroke-width', '3.2');
+        line.setAttribute('stroke-linecap', 'round');
+        layer.appendChild(line);
+      }
+      if (it.h != null) {
+        const hrAng = ((((it.h % 12) + (it.m ?? 0) / 60) * 30 - 90) * Math.PI) / 180;
+        const hx = it.cx + Math.cos(hrAng) * (it.R * 0.48);
+        const hy = it.cy + Math.sin(hrAng) * (it.R * 0.48);
+        const line = document.createElementNS(NS, 'line');
+        line.setAttribute('x1', String(it.cx));
+        line.setAttribute('y1', String(it.cy));
+        line.setAttribute('x2', hx.toFixed(1));
+        line.setAttribute('y2', hy.toFixed(1));
+        line.setAttribute('stroke', complete ? (ok ? OK : BAD) : '#14181a');
+        line.setAttribute('stroke-width', '5.2');
+        line.setAttribute('stroke-linecap', 'round');
+        layer.appendChild(line);
+      }
+      const cap = document.createElementNS(NS, 'circle');
+      cap.setAttribute('cx', String(it.cx));
+      cap.setAttribute('cy', String(it.cy));
+      cap.setAttribute('r', '5.2');
+      cap.setAttribute('fill', complete ? (ok ? OK : BAD) : '#14181a');
+      layer.appendChild(cap);
+      it.g.appendChild(layer);
+    };
+
+    const refreshAll = () => {
+      const bSt = blanksDoneAndOk();
+      const allDone = bSt.done && items.every((d) => d.h != null && d.m != null);
+      for (const it of items) drawHands(it, allDone);
+    };
+
+    const snapshot = () => items.map((d) => ({ h: d.h, m: d.m, hand: d.hand }));
+    const applySnap = (snap) => {
+      if (!Array.isArray(snap)) return;
+      items.forEach((d, i) => {
+        const s = snap[i];
+        if (!s || typeof s !== 'object') {
+          d.h = null; d.m = null; d.hand = 'h'; d.manual = false;
+        } else {
+          d.h = s.h == null ? null : Math.max(1, Math.min(12, Number(s.h) || 12));
+          d.m = s.m == null ? null : Math.max(0, Math.min(59, Number(s.m) || 0));
+          d.hand = s.hand === 'm' ? 'm' : 'h';
+          d.manual = false;
+        }
+      });
+      refreshAll();
+    };
+
+    const toSvg = (e) => {
+      const p = svg.createSVGPoint();
+      p.x = e.clientX;
+      p.y = e.clientY;
+      return p.matrixTransform(svg.getScreenCTM().inverse());
+    };
+
+    const applyPointer = (it, p, hand) => {
+      let deg = (Math.atan2(p.x - it.cx, it.cy - p.y) * 180) / Math.PI;
+      if (deg < 0) deg += 360;
+      if (hand === 'h') {
+        let h = Math.round(deg / 30) % 12;
+        if (h === 0) h = 12;
+        it.h = h;
+      } else {
+        const step = stepOf(it.level);
+        it.m = (Math.round(deg / (step * 6)) * step) % 60;
+      }
+      refreshAll();
+    };
+
+    for (const it of items) {
+      it.g.setAttribute('tabindex', '0');
+      it.g.setAttribute('role', 'group');
+      it.g.setAttribute('aria-label', `Óra beállítása: ${it.wantH}:${it.wantM < 10 ? '0' : ''}${it.wantM}`);
+
+      [it.hBtn, it.mBtn].forEach((btn, bi) => {
+        if (!btn) return;
+        btn.addEventListener('click', (e) => {
+          if (!this.active) return;
+          e.stopPropagation();
+          it.hand = bi === 0 ? 'h' : 'm';
+          it.manual = true;
+          refreshAll();
+        });
+      });
+
+      if (it.dial) {
+        let dragging = null;
+        it.dial.addEventListener('pointerdown', (e) => {
+          if (!this.active) return;
+          e.preventDefault();
+          it.g.focus({ preventScroll: true });
+          try { it.dial.setPointerCapture?.(e.pointerId); } catch { /* szintetikus */ }
+          const p = toSvg(e);
+          const dist = Math.hypot(p.x - it.cx, p.y - it.cy);
+          let hand = it.hand;
+          if (!it.manual && it.h != null && it.m != null) {
+            hand = dist <= it.R * 0.54 ? 'h' : 'm';
+          }
+          it.hand = hand;
+          dragging = { hand, prev: snapshot(), wasEmptyM: it.m == null };
+          applyPointer(it, p, hand);
+        });
+        it.dial.addEventListener('pointermove', (e) => {
+          if (!this.active || !dragging) return;
+          applyPointer(it, toSvg(e), dragging.hand);
+        });
+        const endDrag = () => {
+          if (!dragging) return;
+          const { hand, prev, wasEmptyM } = dragging;
+          dragging = null;
+          if (!it.manual && hand === 'h' && wasEmptyM) it.hand = 'm';
+          it.manual = false;
+          refreshAll();
+          this._pushUndo(() => applySnap(prev));
+        };
+        it.dial.addEventListener('pointerup', endDrag);
+        it.dial.addEventListener('pointercancel', endDrag);
+      }
+
+      it.g.addEventListener('keydown', (e) => {
+        if (!this.active) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          it.hand = it.hand === 'h' ? 'm' : 'h';
+          it.manual = true;
+          refreshAll();
+          return;
+        }
+        if (e.key === 'Backspace' || e.key === 'Delete') {
+          if (it.h == null && it.m == null) return;
+          e.preventDefault();
+          const prev = snapshot();
+          it.h = null; it.m = null; it.hand = 'h'; it.manual = false;
+          refreshAll();
+          this._pushUndo(() => applySnap(prev));
+          return;
+        }
+        const delta = (e.key === 'ArrowRight' || e.key === 'ArrowUp') ? 1 : (e.key === 'ArrowLeft' || e.key === 'ArrowDown') ? -1 : 0;
+        if (!delta) return;
+        e.preventDefault();
+        const prev = snapshot();
+        if (it.hand === 'h') {
+          const cur = it.h ?? 12;
+          it.h = ((cur - 1 + delta + 12) % 12) + 1;
+        } else {
+          const step = stepOf(it.level);
+          const cur = it.m ?? 0;
+          it.m = (cur + delta * step + 60) % 60;
+        }
+        refreshAll();
+        this._pushUndo(() => applySnap(prev));
+      });
+    }
+
+    task.addEventListener('blank-change', refreshAll);
+    this._resetters.push(() => {
+      for (const d of items) { d.h = null; d.m = null; d.hand = 'h'; d.manual = false; }
+      refreshAll();
+    });
+    refreshAll();
+
+    this._regStatus(task, () => {
+      const bSt = blanksDoneAndOk();
+      const drawsDone = items.every((d) => d.h != null && d.m != null);
+      const drawsOk = drawsDone && items.every((d) => d.h === d.wantH && d.m === d.wantM);
+      return { done: bSt.done && drawsDone, ok: bSt.ok && drawsOk };
+    });
+
+    this._reg(
+      task,
+      () => (items.some((d) => d.h != null || d.m != null) ? snapshot() : null),
+      (snap) => applySnap(snap),
+      '_clocks'
+    );
+  }
+
+  /* ── billentyűzetes fókusz, 2D rácsnavigáció és Enter/Space aktiválás ── */
   _bindA11y(task) {
+    const NAV_SEL = 'rect[data-cell]:not([data-given="1"]), [data-map-cell], [data-pz-cell], [data-diff-cell], [data-kp-cell], [data-blank]';
     const targets = task.querySelectorAll(
       'rect[data-cell]:not([data-given="1"]), [data-blank], [data-jblank], [data-hole], [data-fg-check], [data-kakukk-row], [data-diff-cell], [data-pz-cell], [data-map-cell], [data-map-check], [data-sm-vertex], [data-sm-card], [data-sk-left], [data-sk-right], [data-kocka-row], [data-kp-cell], .seq__blank'
     );
+    const navEls = [...task.querySelectorAll(NAV_SEL)];
+    const centerOf = (el) => {
+      if (el.dataset.cx != null && el.dataset.cy != null) return [Number(el.dataset.cx), Number(el.dataset.cy)];
+      if (el.hasAttribute('x') && el.hasAttribute('width')) {
+        return [
+          Number(el.getAttribute('x')) + Number(el.getAttribute('width')) / 2,
+          Number(el.getAttribute('y')) + Number(el.getAttribute('height')) / 2,
+        ];
+      }
+      const b = el.getBoundingClientRect();
+      return [b.left + b.width / 2, b.top + b.height / 2];
+    };
+    const moveArrow = (from, key) => {
+      if (navEls.length <= 1) return false;
+      const [fx, fy] = centerOf(from);
+      let best = null;
+      let bestScore = Infinity;
+      for (const cand of navEls) {
+        if (cand === from) continue;
+        const [cx, cy] = centerOf(cand);
+        const dx = cx - fx;
+        const dy = cy - fy;
+        let primary = 0, cross = 0;
+        if (key === 'ArrowRight') { if (dx <= 2) continue; primary = dx; cross = Math.abs(dy); }
+        else if (key === 'ArrowLeft') { if (dx >= -2) continue; primary = -dx; cross = Math.abs(dy); }
+        else if (key === 'ArrowDown') { if (dy <= 2) continue; primary = dy; cross = Math.abs(dx); }
+        else if (key === 'ArrowUp') { if (dy >= -2) continue; primary = -dy; cross = Math.abs(dx); }
+        else return false;
+        const score = primary + cross * 2.8;
+        if (score < bestScore) { bestScore = score; best = cand; }
+      }
+      if (!best) return false;
+      best.focus({ preventScroll: true });
+      return true;
+    };
+
     for (const el of targets) {
       if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
       if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
-      if (el.matches('rect[data-cell]') && (task.dataset.kind === 'nonogram' || task.dataset.kind === 'shikaku')) continue;
       if (el instanceof SVGElement) {
         el.addEventListener('mousedown', (e) => {
           if (!this.active) return;
@@ -2074,6 +2606,15 @@ export class Interactions {
           el.focus({ preventScroll: true });
         });
       }
+      if (el.matches(NAV_SEL)) {
+        el.addEventListener('keydown', (e) => {
+          if (!this.active) return;
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            if (moveArrow(el, e.key)) e.preventDefault();
+          }
+        });
+      }
+      if (el.matches('rect[data-cell]') && (task.dataset.kind === 'nonogram' || task.dataset.kind === 'shikaku')) continue;
       el.addEventListener('keydown', (e) => {
         if (!this.active || (e.key !== 'Enter' && e.key !== ' ')) return;
         e.preventDefault();
@@ -2124,6 +2665,7 @@ export class Interactions {
         if (all) t.setAttribute('style', `fill:${same(b, t) ? OK : BAD}`);
         else t.removeAttribute('style');
       }
+      task.dispatchEvent(new CustomEvent('blank-change'));
     };
 
     const letterBlanks = blanks.filter((b) => b.dataset.mode === 'letter');
@@ -2191,6 +2733,26 @@ export class Interactions {
     for (const el of blanks) {
       el.style.cursor = 'pointer';
       el.addEventListener('click', () => openBlank(el));
+      el.addEventListener('keydown', (e) => {
+        if (!this.active || (e.key !== 'Backspace' && e.key !== 'Delete')) return;
+        const cur = svg.querySelector(`text[data-blank-for="${el.dataset.blankId}"]`)?.textContent;
+        if (!cur) return;
+        e.preventDefault();
+        paint(el, null);
+        check();
+        this._pushUndo(() => { paint(el, cur); check(); });
+      });
+    }
+
+    if (task.dataset.kind !== 'ora' || !task.querySelector('[data-clock-draw]')) {
+      this._regStatus(task, () => {
+        const done = blanks.every((b) => Boolean(svg.querySelector(`text[data-blank-for="${b.dataset.blankId}"]`)?.textContent));
+        const ok = done && blanks.every((b) => {
+          const t = svg.querySelector(`text[data-blank-for="${b.dataset.blankId}"]`);
+          return t && same(b, t);
+        });
+        return { done, ok };
+      });
     }
 
     this._reg(

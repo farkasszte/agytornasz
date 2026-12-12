@@ -144,7 +144,7 @@ function attempt(rng, n, words) {
   return { grid, places, unique };
 }
 
-function draw(model, answers, n, color) {
+function draw(model, answers, n, color, airy = false) {
   const cell = 580 / n, gx = 30, gy = (640 - 580) / 2;
   let s = '';
 
@@ -162,11 +162,12 @@ function draw(model, answers, n, color) {
     });
   }
 
+  // kattintható rács (airy értékét a paraméter adja)
   s += rect(gx, gy, cell * n, cell * n, { stroke: '#14181a', width: 2.4 });
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
       s += text(gx + c * cell + cell / 2, gy + r * cell + cell / 2 + 1, model.grid[r][c], {
-        size: cell * 0.52, weight: 500, extra: ` data-cell="${r},${c}"`,
+        size: cell * (airy ? 0.57 : 0.52), weight: airy ? 600 : 500, extra: ` data-cell="${r},${c}"`,
       });
     }
   }
@@ -182,12 +183,12 @@ function draw(model, answers, n, color) {
   const lx = gx + cell * n + 46;
   const rowH = Math.min(46, 520 / Math.max(1, model.places.length));
   const top = (640 - model.places.length * rowH) / 2;
-  s += text(lx, top - 26, 'Keresd meg:', { size: 16, anchor: 'start', fill: '#59625f' });
+  s += text(lx, top - 26, 'Keresd meg:', { size: airy ? 18 : 16, anchor: 'start', fill: '#59625f' });
   model.places.forEach((p, i) => {
     const y = top + i * rowH;
     const col = color ? PALETTE[i % PALETTE.length] : null;
     s += rect(lx, y + rowH / 2 - 7, 14, 14, { stroke: col ? col.ink : '#9aa29e', width: 1.4, fill: col ? col.ink : 'none', rx: 2 });
-    s += text(lx + 26, y + rowH / 2, p.word, { size: 19, anchor: 'start', weight: 500, extra: ` data-target="${p.word}"` });
+    s += text(lx + 26, y + rowH / 2, p.word, { size: airy ? 21.5 : 19, anchor: 'start', weight: airy ? 600 : 500, extra: ` data-target="${p.word}"` });
   });
 
   return svgWrap(1000, 640, s);
@@ -227,7 +228,7 @@ export default {
       title: 'Szókereső',
       instruction: `Téma: ${themeName}. Karikázd be a jobb oldali listában szereplő szavakat! Vízszintesen, függőlegesen és átlósan is futhatnak.`,
       weight: 1,
-      body: (answers) => draw({ grid: best.grid, places: best.places }, answers, n, opts.color),
+      body: (answers) => draw({ grid: best.grid, places: best.places }, answers, n, opts.color, Boolean(opts.airy)),
     };
   },
 };
