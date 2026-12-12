@@ -198,7 +198,7 @@ function emptySheetHTML(cfg) {
     <div class="sheet-body sheet-body--empty">
       <div class="sheet-empty">
         <p class="sheet-empty__title">Még nincs kiválasztott feladat</p>
-        <p class="sheet-empty__text">A bal oldali listán állítsd 1-re (vagy többre) a kívánt típusok darabszámát — a lap azonnal megtelik.</p>
+        <p class="sheet-empty__text">Válassz egy vagy több feladattípust a bal oldali listából, és azonnal megjelenik a lapon.</p>
       </div>
     </div>
     <footer class="sheet-foot">

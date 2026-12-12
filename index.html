@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agytornász — nyomtatható feladatlapok, őszinte felirattal</title>
-<meta name="description" content="Generált, nyomtatható agytornász-feladatlapok 35 feladattípusból, A4-ben, PDF-be is. A feladatok kellemes kikapcsolódást nyújtanak; fejlesztő hatást nem ígérünk, mert arra nincs bizonyíték.">
-<meta property="og:title" content="Agytornász — nyomtatható feladatlapok">
-<meta property="og:description" content="Harmincöt generált feladattípus, A4-es nyomtatás, megoldókulcs. Játék, nem terápia.">
+<title>Agytornász · Feladatlap-műhely képernyőre és papírra</title>
+<meta name="description" content="Harmincöt generált feladattípus képernyőre és A4-es papírra. Böngészőben kitölthető azonnali ellenőrzéssel, vagy egy kattintással nyomtatható.">
+<meta property="og:title" content="Agytornász · Feladatlap-műhely képernyőre és papírra">
+<meta property="og:description" content="Harmincöt generált feladattípus képernyőre és A4-es papírra, azonnali ellenőrzéssel és nyomtatható megoldókulccsal.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#14181a">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -51,19 +51,17 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
     <section class="hero">
       <div class="hero__grid">
         <div class="hero__copy">
-          <p class="kicker"><span class="hl">Nyomtatható feladatlapok</span> — gyereknek, felnőttnek, szünetre</p>
-
-          <h1>Agytornász.<br><span class="dim">Tíz perc papírral, ceruzával.</span></h1>
+          <h1>Agytornász<br><span class="dim">Napi agytorna képernyőre&nbsp;és<br>A4-es&nbsp;papírra.</span></h1>
 
           <p class="lede">
-            Harmincöt feladattípusból állítunk össze neked nyomtatható A4-es lapot: számkeresőt,
-            labirintust, szókeresőt, sudokut, tükörrajzot és kétkezes vonalakat. Beállítod a sorrendet,
-            kattintasz, nyomtatsz — tíz perc kikapcsolódásra vagy közös játékra.
+            Harmincöt generált feladattípus négy területen: logika, rejtvények, képes észlelés,
+            valamint tükör- és vonalvezetési gyakorlatok. Állítsd be a sorrendet, és töltsd ki a lapot
+            azonnal a böngészőben automatikus ellenőrzéssel, vagy nyomtasd ki egy kattintással.
           </p>
 
           <div class="hero__actions">
             <a class="btn btn--primary" href="./muhely/">Feladatlapot állítok össze</a>
-            <a class="btn btn--ghost" href="#kutatas">Miért nem ígérünk fejlesztést?</a>
+            <a class="hero__more" href="#kutatas">Miért nem ígérünk fejlesztést?</a>
           </div>
 
           <p class="hero__presets">
@@ -74,20 +72,13 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
             <a href="./muhely/?p=kepes">Képes észlelés</a> ·
             <a href="./muhely/?p=rejtveny">Rejtvénycsomag</a>
           </p>
-
-          <dl class="facts">
-            <div><dt>35</dt><dd>feladattípus, mind generált</dd></div>
-            <div><dt>A4</dt><dd>nyomtatásra méretezve</dd></div>
-            <div><dt>∞</dt><dd>változat, szabad sorrendben</dd></div>
-            <div><dt>0</dt><dd>regisztráció, reklám, süti</dd></div>
-          </dl>
         </div>
 
         <div class="hero__sheet">
           <div class="sheet-frame">
             <div class="page-stage" id="heroStage"></div>
           </div>
-          <p class="caption"><span class="dot"></span> Élő minta — ugyanaz a generátor, ami a műhelyben a lapodat csinálja.</p>
+          <p class="caption"><span class="dot"></span> Élő minta a műhely generátorából.</p>
         </div>
       </div>
     </section>
@@ -98,11 +89,11 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
         <p class="sec-kicker">Ami a felirat mögött van</p>
         <h2>Miért nem írjuk rá, hogy „fejleszt”?</h2>
         <p class="sec-lede">
-          Ez az oldal egyszerű feladatlapokat generál: papír, ceruza, tíz perc. Nem
-          mozgásprogram, nem tréning, nem terápia — nincs benne semmilyen elmélet arról,
-          hogyan „kapcsolja be” a feladat az agyat.
-          A gond nem a feladatokkal van. Hanem azzal a szokással, hogy az ilyen lapokra
-          ráírják: fejleszti a figyelmet vagy az iskolai teljesítményt. Ezt nem tesszük.
+          Ez az oldal egyszerű feladatlapokat készít képernyőre és papírra. Nem
+          mozgásprogram és nem terápia, így nem társítunk hozzá elméletet arról,
+          hogyan „kapcsolja be” a feladat az agyat. A hasonló lapokra gyakran
+          ráírják, hogy javítják a figyelmet vagy az iskolai teljesítményt; ezt
+          mi kihagyjuk.
         </p>
       </header>
 
@@ -110,15 +101,15 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
         <li class="finding">
           <div class="finding__num">01</div>
           <div class="finding__body">
-            <h3>Ez nem program, hanem feladatlap</h3>
+            <h3>Feladatlap, nem program</h3>
             <p>
-              Egy mozgásprogramnak van sorrendje, adagolása és állítólagos hatásmechanizmusa.
-              Egy feladatlapnak nincs: kapod a papírt, kitöltöd, kész. Nincs mögötte elmélet
-              arról, hogy mitől lenne jobb tőle az ember figyelme — és nem is állítjuk, hogy van.
+              Egy mozgásprogramnak kötött sorrendje, adagolása és meghatározott hatásmechanizmusa van.
+              Egy feladatlap egyszerűbb ennél: kinyomtatod vagy megnyitod, kitöltöd, kész. Nem
+              kapcsolunk hozzá elméletet arról, hogy mitől javítaná a figyelmet.
             </p>
             <p>
-              Ezért nem írjuk rá a „fejleszt” szót: az ígéret lenne, nem leírás. A lap attól még
-              lehet kellemes, érdekes és hasznos időtöltés.
+              A „fejleszt” szót azért kerüljük, mert megalapozatlan ígéret lenne. A lap attól még
+              lehet szórakoztató és tartalmas elfoglaltság.
             </p>
           </div>
         </li>
@@ -126,12 +117,12 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
         <li class="finding">
           <div class="finding__num">02</div>
           <div class="finding__body">
-            <h3>Amit gyakorolsz, abban javulsz — máshol nem</h3>
+            <h3>Amit gyakorolsz, abban javulsz</h3>
             <p>
               A legnagyobb ilyen vizsgálatban 11 430 ember gyakorolt hat héten át figyelmet,
               memóriát, tervezést és térlátást. Minden gyakorolt feladatban látványosan
-              javultak — a nem gyakorolt feladatokra viszont semmi átvitel nem jelent meg,
-              még a kognitívan közeli feladatokra sem.
+              javultak, de a nem gyakorolt feladatokra nem jelent meg átvitel,
+              még a kognitívan közel állókra sem.
             </p>
             <p class="src">Forrás: Owen és mtsai, „Putting brain training to the test”, <em>Nature</em>, 2010.</p>
           </div>
@@ -155,10 +146,10 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
         <li class="finding">
           <div class="finding__num">04</div>
           <div class="finding__body">
-            <h3>A munkamemória-tréning közelre hat, távolra nem</h3>
+            <h3>A munkamemória-tréning korlátai</h3>
             <p>
               A munkamemória-tréning rövid távon javítja a munkamemóriát, de az intelligenciára
-              és a tanulási teljesítményre nem mutatható ki átvitel — derül ki a 2016-os
+              és a tanulási teljesítményre nem mutatható ki átvitel a 2016-os
               meta-analízisből. ADHD-s gyerekeknél ugyanez a minta: a teszteken javulás,
               a mindennapi tüneteken alig, és a vak értékelés eltünteti a legtöbb hatást.
             </p>
@@ -174,8 +165,8 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
               92 randomizált vizsgálatot (25 334 gyerek) összegző 2023-as meta-analízis szerint
               a testmozgás nagy hatással van az órai odafigyelésre (bizonytalan becsléssel),
               kicsivel a fluid intelligenciára, az általános figyelemre viszont nem talált
-              egyértelmű hasznot. A tanulság: mozogni érdemes — de nem azért, mert egy
-              feladatlap „bekapcsolja az agyat”. Maga a pihenés és a mozgás teszi a dolgát, nem a papír.
+              egyértelmű hasznot. Érdemes tehát rendszeresen mozogni és pihenni, de ennek hatása
+              magából a mozgásból és az alvásból fakad, nem a feladatlaptól.
             </p>
             <p class="src">Forrás: Vasilopoulos és mtsai, <em>Educational Psychology Review</em>, 2023.</p>
           </div>
@@ -187,7 +178,7 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
           <h3>Amit állítunk</h3>
           <ul>
             <li>A feladatok kellemes kikapcsolódást nyújtanak, és önmagukban is élvezetesek.</li>
-            <li>Aki egy feladattípust gyakorol, abban a feladattípusban javul — ez a közeli átvitel, és valós.</li>
+            <li>Aki egy feladattípust gyakorol, abban a feladattípusban javul; ez a közeli átvitel, és valós jelenség.</li>
             <li>A lap használható tanórák közötti szünetben, otthoni közös játékra, foglalkozás kiegészítőjeként.</li>
           </ul>
         </div>
@@ -210,25 +201,25 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
     <!-- ───────────────────────── mire jó ───────────────────────── -->
     <section class="uses" id="mire">
       <header class="sec-head">
-        <p class="sec-kicker">Ha már nem fejleszt</p>
-        <h2>Akkor mire jó ez az egész?</h2>
+        <p class="sec-kicker">Mikor érdemes elővenni</p>
+        <h2>Mire jók ezek a lapok?</h2>
       </header>
       <div class="uses__grid">
         <article class="use">
-          <h3>Kikapcsolódás képernyő nélkül</h3>
-          <p>Öt-tíz perc papírral és ceruzával, távol a képernyőtől. A kutatás szerint a pihenés és a mozgás önmagában is használ — ehhez nem kell agyfélteke-elmélet.</p>
+          <h3>Rövid kikapcsolódás</h3>
+          <p>Öt-tíz perc rejtvényfejtés akár papíron, akár képernyőn. A pihenés és a testmozgás önmagában is hasznos, ehhez nincs szükség agyfélteke-elméletekre.</p>
         </article>
         <article class="use">
-          <h3>Közös játék, nem teszt</h3>
-          <p>Egy lap, két ceruza: a felnőtt ugyanazt tölti, mint a gyerek. Nincs pontszám, nincs összehasonlítás, csak a feladat.</p>
+          <h3>Közös elfoglaltság</h3>
+          <p>Egy kinyomtatott lapot a felnőtt és a gyerek együtt is kitölthet, pontozás és versengés nélkül.</p>
         </article>
         <article class="use">
-          <h3>Gyakorlás, ami át is jön</h3>
-          <p>A feladat maga. Aki sokat tölt ki szókeresőt, abban a szókeresőben lesz jó — és ez a fajta gyakorlás mérhető, ellentétben a „fejlesztéssel”.</p>
+          <h3>Célzott gyakorlás</h3>
+          <p>Aki sok szókeresőt vagy óraolvasást tölt ki, ebben a készségben biztosabbá válik. Ennek a fejlődése közvetlenül látható.</p>
         </article>
         <article class="use">
-          <h3>Kiegészítés, nem csere</h3>
-          <p>Foglalkozás, terápia, iskolai fejlesztés mellé. Ha valaki azt mondja, hogy ezek a lapok kiváltják a szakértőt, az nem mi vagyunk.</p>
+          <h3>Kiegészítő anyag</h3>
+          <p>Hasznos kiegészítés foglalkozás, fejlesztés vagy tanóra mellé, de tanulási nehézségek kivizsgálásánál nem helyettesíti a szakembert.</p>
         </article>
       </div>
       <div class="uses__cta">
@@ -246,39 +237,39 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
       <div class="faq__list">
         <details>
           <summary>Akkor ez most hasznos vagy felesleges?</summary>
-          <p>Egyik sem. A feladatlap kellemes időtöltés és jó közös program. Fejlesztő hatást nem tulajdonítunk neki, mert ilyet a vizsgálatok nem igazoltak. Attól még lehet jó.</p>
+          <p>Kellemes időtöltés és jó közös program. Általános kognitív fejlesztő hatást azért nem ígérünk mellé, mert az ilyen lapoknál ezt a vizsgálatok nem igazolták.</p>
         </details>
         <details>
           <summary>Fejlődik tőle a figyelem?</summary>
-          <p>Nem bizonyítottan. Ami biztosan fejlődik: maga a feladat. Ha valaki sokat tölt ki labirintust, gyorsabban fog labirintust megoldani — ez a gyakorlás hatása, és nem szivárog át automatikusan más területekre.</p>
+          <p>Általánosan nem bizonyított. Ami biztosan javul, az maga a gyakorolt feladat: aki sok labirintust fejt meg, gyorsabban fog labirintust megoldani, de ez a hatás nem terjed át automatikusan más területekre.</p>
         </details>
         <details>
           <summary>Kinek való?</summary>
-          <p>Olyan gyereknek, aki szeret rejtvényt fejteni, és olyan felnőttnek, aki szeretne 10 percre mást csinálni. Az életkor a nehézségi szinteknél csak támpont: nyugodtan válaszd azt, ami épp jólesik.</p>
+          <p>Olyan gyereknek, aki szeret rejtvényt fejteni, és olyan felnőttnek, aki szívesen kikapcsolna tíz percre. Az életkorok a nehézségi szinteknél csak támpontot adnak, válaszd azt, ami kényelmes.</p>
         </details>
         <details>
           <summary>Használhatom iskolában?</summary>
-          <p>Igen — szünetben, bemelegítésként vagy differenciált feladatként. Ne nevezd fejlesztésnek a szülők előtt, és ne írd a tanulási eredmények közé. Egy pihenőnek nem kell mérhetőnek lennie ahhoz, hogy hasznos legyen.</p>
+          <p>Igen, szünetben, ráhangolódásként vagy differenciált gyakorlásként. Nem célszerű fejlesztő programként hivatkozni rá, viszont kikapcsoló, játékos feladatként jól működik.</p>
         </details>
         <details>
           <summary>Miért nincs „szakértők által ajánlott” felirat az oldalon?</summary>
-          <p>Mert nem lenne igaz. A hasonló feladatlapok és agytorna-programok fejlesztő hatását független áttekintések nem tudták megerősíteni, és nem szeretnénk, hogy egy feladatlapgyűjtemény tudományos tekintélyt kölcsönözzön magának.</p>
+          <p>Mert félrevezető lenne. A hasonló feladatlapok és agytornák általános fejlesztő hatását a független áttekintések nem támasztották alá, ezért nem akarunk tudományos látszatot kelteni.</p>
         </details>
         <details>
           <summary>Hogyan lesz ebből PDF?</summary>
-          <p>A <a href="./muhely/">műhelyben</a> a nyomtatás gombra kattintva a böngésző nyomtatási ablaka nyílik meg. Célként válaszd a „Mentés PDF-be” lehetőséget, méretnek az A4-et, margónak a „nincs” vagy a minimum. A feladatok vektorosak maradnak, tehát nagyításnál sem lesznek szemcsések.</p>
+          <p>A <a href="./muhely/">műhelyben</a> a nyomtatás gombra kattintva megnyílik a böngésző nyomtatási ablaka. Célként válaszd a „Mentés PDF-be” lehetőséget, méretnek az A4-et, margónak a „nincs” vagy a minimum beállítást. A feladatok vektorosak, így nagyítva is élesek maradnak.</p>
         </details>
         <details>
           <summary>Használhatom táblagépen, nyomtatás nélkül?</summary>
-          <p>Igen. A <a href="./muhely/">műhelyben</a> a „Rajz mód” bekapcsolásával ujjal vagy tollal dolgozhatsz a lapon, a nagyítással pedig közelebb hozhatod a feladatot. A vonalak nem kerülnek a nyomtatott lapra. A vonalas feladatokat kézzel kell megoldani (azt nem tudja megítélni), a többit viszont ellenőrzi: a sorozat, a sudoku, a szám- és szókereső, a tükörrajz, valamint a labirintus zöld vagy piros jelzést ad, ha végigértél.</p>
+          <p>Igen. A <a href="./muhely/">műhelyben</a> a legtöbb feladat közvetlenül kattintva vagy gépelve is kitölthető azonnali visszajelzéssel, a „Rajz mód” bekapcsolásával pedig ujjal vagy tollal is rajzolhatsz a lapra. A „Kitöltött megoldás nyomtatása” opcióval a rajzod és a beírt válaszaid is kinyomtathatók, az „Osztály-link” pedig letisztult, tanulói nézetet ad át.</p>
         </details>
         <details>
           <summary>Mennyi idő egy lap kitöltése?</summary>
-          <p>Egy feladat 5–15 perc, kortól és típustól függően. Egy négyfeladatos lap nyugodt tempóban 25–40 perc — pont egy kényelmes délutáni vagy tanórai elfoglaltság.</p>
+          <p>Egy feladat általában 5–15 perc, kortól és típustól függően. Egy négyfeladatos lap kényelmes tempóban 25–40 percet vesz igénybe.</p>
         </details>
         <details>
           <summary>Gyűjtötök adatot a feladatokról?</summary>
-          <p>Nem. Minden feladat a böngésződben készül: nincs fiók, nincs űrlap, nincs követés. A „link másolása” gomb csak a beállításaidat teszi a címbe. A látogatottságot anonim, süti nélküli módon mérjük (Vercel Analytics), személyes azonosítás nélkül.</p>
+          <p>Nem. Minden feladat a böngésződben készül fiók és követés nélkül. A megosztható linkek csak a lap beállításait tárolják az URL-ben. A látogatottságot anonim, süti nélküli módon mérjük (Vercel Analytics), személyes azonosítás nélkül.</p>
         </details>
       </div>
     </section>
@@ -340,7 +331,7 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
           <p><b>A szolgáltatás:</b> ingyenes, nem kereskedelmi célú feladatlap-generátor,
             regisztráció nélkül. Az oldal nem értékesít semmit, és nem fogad el hirdetést.</p>
           <p><b>Tárhelyszolgáltató:</b> Vercel Inc., 340 S Lemon Ave #4133, Walnut, CA 91789,
-            Amerikai Egyesült Államok — <a href="https://vercel.com" target="_blank" rel="noopener">vercel.com</a></p>
+            Amerikai Egyesült Államok (<a href="https://vercel.com" target="_blank" rel="noopener">vercel.com</a>)</p>
           <p><b>Tartalomért felelős:</b> Farkas Gergely. Az oldal független: nem áll
             kapcsolatban egyetlen kereskedelmi agytorna-termékkel vagy azok forgalmazóival sem.</p>
           <p><b>Szerzői jog:</b> © 2026 Farkas Gergely. A forráskód MIT licenc alatt érhető el,
@@ -352,17 +343,18 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
           <h3>Adatkezelési tájékoztató</h3>
           <p><b>Személyes adat:</b> az oldal nem gyűjt személyes adatot. Nincs fiók, nincs
             süti, nincs űrlap és nincs hírlevél.</p>
-          <p><b>Látogatottság:</b> anonim, süti nélküli mérés (Vercel Analytics) —
+          <p><b>Látogatottság:</b> anonim, süti nélküli mérés (Vercel Analytics):
             oldalmegtekintések, hivatkozó oldal, ország és eszköztípus. Nem követi a
             látogatót más oldalakon, és nem tárol IP-címet.</p>
           <p><b>Ami a böngésződben marad:</b> a kiválasztott feladattípusok, a nehézség, a
-            változat száma és a fejléc mezői. A „link másolása” ezeket a címbe kódolja — ha
-            nevet írsz a fejlécbe, az a linkben megjelenhet, de nem kerül hozzánk.</p>
+            változat száma, valamint a fejléc és az egyedi feladatok szövege. A megosztható
+            linkek ezeket a címbe kódolják; ha nevet írsz a fejlécbe, az a linkben
+            továbbadódhat, de nem kerül hozzánk.</p>
           <p><b>Tárhely és naplók:</b> a kiszolgáló a működéshez technikai naplókat
             (IP-cím, böngésző, időpont) kezelhet biztonsági célból, jogosult érdeken alapuló
             jogalappal. Adatfeldolgozó: Vercel Inc.</p>
           <p><b>Érintetti jogok:</b> tájékoztatás, helyesbítés, törlés, korlátozás és
-            tiltakozás — a fenti e-mail-címen.</p>
+            tiltakozás a fenti e-mail-címen.</p>
           <p><b>Panasz:</b> Nemzeti Adatvédelmi és Információszabadság Hatóság,
             1055 Budapest, Falk Miksa utca 9–11.,
             <a href="mailto:ugyfelszolgalat@naih.hu">ugyfelszolgalat@naih.hu</a>,
@@ -376,7 +368,7 @@ if (/[?&](s|p)=/.test(location.search) || location.hash.startsWith('#s=')) {
 
   <footer class="footer">
     <div class="footer__grid">
-      <p class="footer__brand">agytornász — feladatlap-műhely<br><span>Betűtípusok: Zilla Slab, IBM Plex Sans — SIL Open Font License</span></p>
+      <p class="footer__brand">agytornász · feladatlap-műhely<br><span>Betűtípusok: Zilla Slab, IBM Plex Sans (SIL Open Font License)</span></p>
       <p class="footer__links"><a href="./muhely/">Műhely</a> · <a href="#impresszum">Impresszum</a> · <a href="#adatkezeles">Adatkezelés</a> · <a href="#forrasok">Források</a></p>
       <div class="footer__notes">
         <p class="footer__note">
