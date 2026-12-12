@@ -43,13 +43,13 @@ export default {
       let s = '';
       // szabály + a TELJES használt ábécé kulcsa (két sorban)
       s += text(40, 24, `A betű száma = az ábécében elfoglalt helye + ${shift}. A kulcs:`, { size: 16, anchor: 'start', fill: '#3b4344' });
-      const perLine = 18, cellW = 50, cellH = 44;
+      const keyPerLine = 18, keyW = 50, keyH = 44;
       ABC.forEach((ch, i) => {
-        const line = Math.floor(i / perLine), col = i % perLine;
-        const x = 50 + col * cellW, y = 34 + line * (cellH + 6);
-        s += rect(x, y, cellW - 4, cellH, { stroke: '#d6dbd3', width: 1, rx: 3, fill: '#f7f8f5' });
-        s += text(x + (cellW - 4) / 2, y + 14, ch, { size: 15, weight: 600 });
-        s += text(x + (cellW - 4) / 2, y + 32, String(i + 1 + shift), { size: 14, fill: '#59625f' });
+        const line = Math.floor(i / keyPerLine), col = i % keyPerLine;
+        const x = 50 + col * keyW, y = 34 + line * (keyH + 6);
+        s += rect(x, y, keyW - 4, keyH, { stroke: '#d6dbd3', width: 1, rx: 3, fill: '#f7f8f5' });
+        s += text(x + (keyW - 4) / 2, y + 14, ch, { size: 15, weight: 600 });
+        s += text(x + (keyW - 4) / 2, y + 32, String(i + 1 + shift), { size: 14, fill: '#59625f' });
       });
       s += line(40, 140, W - 40, 140, '#dde1d9', 1.2);
 

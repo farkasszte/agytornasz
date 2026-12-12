@@ -52,14 +52,20 @@ export class Interactions {
       c.dataset.mark = '0';
       c.setAttribute('fill', '#ffffff');
     });
-    // csak a sudoku cella kijelölő keretét szedjük le (a tükörrajz celláin a rácsvonal a stroke)
-    root.querySelectorAll('rect[data-cell][stroke]').forEach((c) => {
+    /* Csak a sudoku KIJELÖLŐ kerete jön le (az jellel azonosítható) — a
+       tükörrajz és a nonogram rácsvonalai stroke-dal készülnek, azokat nem
+       szabad törölni. */
+    root.querySelectorAll('rect[data-cell][stroke="#1f4fbf"]').forEach((c) => {
       c.setAttribute('stroke', 'none');
       c.setAttribute('stroke-width', '0');
     });
-    // nonogram: a jelölések és a cellaállapotok is törlődnek
+    // nonogram: a jelölések, az állapotok és a visszajelző színek törlődnek
     root.querySelectorAll('[data-nmark]').forEach((el) => el.remove());
-    root.querySelectorAll('rect[data-cell][data-state]').forEach((c) => { delete c.dataset.state; });
+    root.querySelectorAll('rect[data-cell][data-state]').forEach((c) => {
+      delete c.dataset.state;
+      c.setAttribute('stroke', '#c9cfc6');
+      c.setAttribute('stroke-width', '1');
+    });
     // az áthúzás előbb visszaadja a halványított számjegyeket, aztán tűnik el
     root.querySelectorAll('[data-mark-strike]').forEach((el) => {
       for (const n of el._faded || []) n.removeAttribute('opacity');

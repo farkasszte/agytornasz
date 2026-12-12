@@ -440,7 +440,14 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="szamkereso"] canvas.ink-task,
 .preview.ink-on .task[data-kind="szokereso"] canvas.ink-task,
 .preview.ink-on .task[data-kind="labirintus"] canvas.ink-task,
+.preview.ink-on .task[data-kind="nonogram"] canvas.ink-task,
+.preview.ink-on .task[data-kind="szamolj"] canvas.ink-task,
+.preview.ink-on .task[data-kind="merleg"] canvas.ink-task,
+.preview.ink-on .task[data-kind="kereszt"] canvas.ink-task,
+.preview.ink-on .task[data-kind="utvonal"] canvas.ink-task,
 .preview.ink-on .task[data-kind="sudoku"] canvas.ink-task{ pointer-events:none }
+/* a nonogram cellái fill:none-nal készülnek: a belsejük is legyen találat */
+.preview.ink-on .task[data-kind="nonogram"] rect[data-cell]{ pointer-events:all }
 .preview.ink-on .task[data-kind="tukor"] rect[data-cell]{ cursor:pointer }
 .preview.ink-on .task[data-kind="nonogram"] rect[data-cell],
 .preview.ink-on .task[data-kind="nonogram"] .task__body > svg rect[data-cell]{ cursor:pointer; touch-action:none }

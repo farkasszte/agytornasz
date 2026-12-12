@@ -99,7 +99,9 @@ export default {
         } else {
           const px = x + 4, py = y + 4, ps = cell - 8;
           s += `<rect x="${px}" y="${py}" width="${ps}" height="${ps}" rx="${ps * 0.14}" fill="#ffffff" stroke="#14181a" stroke-width="3"/>`;
-          const mid = ps / 2, stub = cell * 0.26; // ugyanaz az arány, mint a bankban
+          /* A csempék 8 px-re vannak egymástól (4 px behúzás oldalanként):
+             a csonk pontosan a rést hidalja át, nem lóg a szomszédba. */
+          const mid = ps / 2, stub = 8;
           const st = 'stroke="#14181a" stroke-width="3" stroke-linecap="round"';
           if (ex.includes('N')) s += `<line x1="${px + mid}" y1="${py}" x2="${px + mid}" y2="${py - stub}" ${st}/>`;
           if (ex.includes('S')) s += `<line x1="${px + mid}" y1="${py + ps}" x2="${px + mid}" y2="${py + ps + stub}" ${st}/>`;

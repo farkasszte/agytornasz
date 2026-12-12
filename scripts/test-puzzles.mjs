@@ -2,7 +2,7 @@
    ellenőrzi, hogy a rejtvény tényleg megoldható / helyes. */
 import { TASK_LIST } from '../src/tasks/index.js';
 import { Rng } from '../src/rng.js';
-import { ICONS } from '../src/icons.js';
+import { ICONS, SIL_SAME } from '../src/icons.js';
 import { pathCrossings } from '../src/route.js';
 import { FAMILY_KEYS } from '../src/tasks/ketkez.js';
 import { buildSheet } from '../src/sheet.js';
@@ -616,7 +616,7 @@ for (const id of ['trail', 'trail-letter']) {
 
 /* ── az új típusok determinizmusa és szerkezeti ellenőrzései ── */
 {
-  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt'];
+  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt', 'tukor-atlo'];
 
   // 1) determinizmus: ugyanaz a seed kétszer ugyanazt a lapot adja
   for (const id of NEW) {
@@ -693,6 +693,67 @@ for (const id of ['trail', 'trail-letter']) {
         if (!ABC.includes(ch)) fail(`kódolt L${level}/${seed}: ismeretlen betű (${ch})`);
       }
       if (m.message.length < 6) fail(`kódolt L${level}/${seed}: túl rövid üzenet`);
+    }
+  }
+}
+
+/* ── árnyék: egy lapon nincs két azonos sziluett ── */
+{
+  const groups = new Map();
+  SIL_SAME.forEach((g, i) => g.forEach((id) => groups.set(id, i)));
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = task('arnyek').build(new Rng(`ar2|${seed}|${level}`), level);
+      const m = b.model;
+      const ids = m.icons || [];
+      const usedGroups = new Set();
+      for (const id of ids) {
+        const g = groups.get(id);
+        if (g == null) continue;
+        if (usedGroups.has(g)) fail(`árnyék L${level}/${seed}: két azonos sziluett (${id})`);
+        usedGroups.add(g);
+      }
+    }
+  }
+}
+
+/* ── forgatás: egy irány az egész lapon, soronként marad minta, van 90°/270° ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 50; seed++) {
+      const m = task('forgatas').build(new Rng(`fg2|${seed}|${level}`), level).model;
+      if (![-1, 1].includes(m.dir)) fail(`forgatás L${level}/${seed}: nincs irány`);
+      const perRow = new Map();
+      const visRots = new Set();
+      for (const cl of m.rowsVisible) {
+        const e = perRow.get(cl.r) || { hidden: 0, visible: 0 };
+        if (cl.hidden) e.hidden++;
+        else { e.visible++; visRots.add(cl.rot); }
+        perRow.set(cl.r, e);
+      }
+      let sureRows = 0;
+      for (const [r, e] of perRow) {
+        if (e.visible < 1) fail(`forgatás L${level}/${seed}: a ${r}. sor teljesen üres`);
+        if (e.visible >= 2) sureRows++;
+      }
+      if (!sureRows || (!visRots.has(90) && !visRots.has(270))) {
+        fail(`forgatás L${level}/${seed}: az irány nem derül ki (${[...visRots].join(',')})`);
+      }
+    }
+  }
+}
+
+/* ── átlós tükörrajz: kind='tukor', legalább 2 kitöltött és szerkeszthető cella ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (const side of ['left', 'right']) {
+      for (let seed = 1; seed <= 8; seed++) {
+        const b = task('tukor-atlo').build(new Rng(`td|${seed}|${level}|${side}`), level, { side });
+        if (b.kind !== 'tukor') fail(`tukor-atlo L${level}/${seed}: kind=${b.kind}`);
+        const html = b.body(false);
+        const targets = (html.match(/data-v="1"/g) || []).length;
+        if (targets < 2) fail(`tukor-atlo L${level}/${seed}/${side}: csak ${targets} célcella`);
+      }
     }
   }
 }

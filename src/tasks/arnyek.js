@@ -2,7 +2,7 @@
    árnyékok összekeverve. A gyerek vonallal köti össze a párokat. */
 
 import { svgWrap, text, line } from '../svg.js';
-import { ICONS } from '../icons.js';
+import { ICONS, SIL_SAME } from '../icons.js';
 import { iconSVG, silhouette } from '../icon-render.js';
 
 const W = 1000, H = 640;
@@ -13,7 +13,19 @@ export default {
   hint: 'melyik az árnyéka?',
   build(rng, level, opts = {}) {
     const pairs = [4, 6, 8][level - 1];
-    const icons = rng.shuffle(ICONS).slice(0, pairs);
+    /* Egy lapon nem szerepelhet két azonos sziluettű ikon: az árnyékuk
+       megkülönböztethetetlen lenne (dice-*, smile/target, building/speaker…). */
+    const silOf = new Map();
+    SIL_SAME.forEach((grp, gi) => grp.forEach((id) => silOf.set(id, gi)));
+    const used = new Set();
+    const icons = [];
+    for (const ic of rng.shuffle(ICONS)) {
+      const g = silOf.get(ic.id);
+      if (g != null && used.has(g)) continue;
+      if (g != null) used.add(g);
+      icons.push(ic);
+      if (icons.length >= pairs) break;
+    }
 
     // jobb oldalon ugyanazok az árnyékok, más sorrendben; a nehéz szinten
     // néhányat elforgatunk, hogy ne legyen tükrözés-alapú a megoldás
@@ -63,6 +75,7 @@ export default {
     };
 
     return {
+      model: { icons: icons.map((i) => i.id), order: right },
       title: 'Árnyékpárosítás',
       instruction: 'Keresd meg minden ábra árnyékát, és húzz vonalat a kettő között!',
       weight: 1,

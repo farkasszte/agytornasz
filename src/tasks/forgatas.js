@@ -15,8 +15,11 @@ export default {
     const [cols, rows, holes] = level === 1 ? [2, 2, 1] : level === 2 ? [3, 3, 2] : [3, 3, 3];
     // csak olyan ábra, amin a 90°/180°-os forgatás látszik (mérve)
     const icon = rng.pick(ICONS.filter((i) => ROT_ASYMMETRIC.has(i.id)));
-    // soronként a forgás iránya is változhat (a nehéz szinten)
-    const dirs = Array.from({ length: rows }, () => (level === 3 && rng.chance(0.5) ? -1 : 1));
+    /* Egy irány az egész lapon — a felirat is ezt ígéri („ugyanabba az
+       irányba fordul"). Soronkénti irány mellett a középső cella lyukként
+       megoldhatatlan volt: 90° és 270° is illeszkedett. */
+    const dir = rng.chance(0.5) ? -1 : 1;
+    const dirs = Array.from({ length: rows }, () => dir);
     const cell = 150;
     const gap = 14;
     const gw = cols * cell + (cols - 1) * gap;
@@ -29,13 +32,16 @@ export default {
       cells.push({ r, c, rot: ((dirs[r] * c) % 4 + 4) % 4 * 90 });
     }
     /* A lyukak külön sorba kerülnek, hogy minden sorban maradjon minta,
-       amiből a forgásirány kiolvasható; az első cella mindig látszik. */
+       az első cella mindig látszik, és legalább egy negyedfordulatos (90°/270°)
+       cella látható marad — különben a 0° és 180° közti irány nem eldönthető. */
     const perRow = Array.from({ length: rows }, (_, r) => cells.map((c, i) => (c.r === r ? i : -1)).filter((i) => i >= 0));
     const holeIdx = new Set();
+    const isQuarter = (i) => cells[i].rot === 90 || cells[i].rot === 270;
     const rowOrder = rng.shuffle([...Array(rows).keys()]);
     for (let k = 0; holeIdx.size < holes && k < 50; k++) {
       const r = rowOrder[k % rows];
-      const free = perRow[r].filter((i) => i !== 0 && !holeIdx.has(i));
+      const qLeft = cells.filter((_, i) => !holeIdx.has(i) && isQuarter(i)).length;
+      const free = perRow[r].filter((i) => i !== 0 && !holeIdx.has(i) && !(isQuarter(i) && qLeft <= 1));
       if (!free.length) continue;
       holeIdx.add(rng.pick(free));
     }
@@ -59,7 +65,7 @@ export default {
     };
 
     return {
-      model: { holes: holeIdx.size, expected: holes, icon: icon.id },
+      model: { holes: holeIdx.size, expected: holes, icon: icon.id, dir, rowsVisible: cells.map((cl, i) => ({ r: cl.r, hidden: holeIdx.has(i), rot: cl.rot })) },
       title: 'Forgatás-rács',
       instruction: 'Figyeld meg, merre fordul az ábra, és rajzold be a hiányzó cellákba a folytatást!',
       weight: 1,

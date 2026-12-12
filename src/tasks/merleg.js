@@ -11,7 +11,17 @@ function shape(kind, x, y, s, color = '#14181a') {
   if (kind === 'circle') return `<circle cx="${x}" cy="${y}" r="${h}" fill="none" stroke="${color}" stroke-width="3"/>`;
   if (kind === 'square') return `<rect x="${x - h}" y="${y - h}" width="${s}" height="${s}" fill="none" stroke="${color}" stroke-width="3"/>`;
   if (kind === 'triangle') return `<path d="M ${x} ${y - h} L ${x + h} ${y + h} L ${x - h} ${y + h} Z" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"/>`;
-  return `<path d="M ${x} ${y - h} L ${x + h * 0.35} ${y + h * 0.35} L ${x + h} ${y + h * 0.35} L ${x + h * 0.5} ${y + h * 0.85} L ${x + h * 0.75} ${y + h} L ${x - h * 0.75} ${y + h} L ${x - h * 0.5} ${y + h * 0.85} L ${x - h} ${y + h * 0.35} L ${x - h * 0.35} ${y + h * 0.35} Z" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round"/>`;
+  if (kind === 'star') {
+    // ötágú csillag, 10 váltakozó sugárral (nincs egyenes alja)
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rr = i % 2 === 0 ? h : h * 0.42;
+      pts.push(`${(x + rr * Math.cos(a)).toFixed(1)} ${(y + rr * Math.sin(a)).toFixed(1)}`);
+    }
+    return `<path d="M ${pts.join(' L ')} Z" fill="none" stroke="${color}" stroke-width="2.6" stroke-linejoin="round"/>`;
+  }
+  return '';
 }
 
 /* egy mérleg: bal serpenyő, jobb serpenyő */
@@ -30,7 +40,10 @@ function balance(cx, y, itemsLeft, itemsRight, opts = {}) {
   for (const side of [-1, 1]) {
     const px = cx + side * (w / 2);
     const panY = y + arm;
-    s += line(px, y, px, panY - 8, '#14181a', 2.4);
+    /* V-alakú függesztés: a kötél a serpenyő két széléhez fut, így nem vág
+       át a serpenyőn ülő alakzaton. */
+    s += line(px, y, px - 64, panY - 8, '#14181a', 2.2);
+    s += line(px, y, px + 64, panY - 8, '#14181a', 2.2);
     s += `<path d="M ${px - 86} ${panY - 8} L ${px + 86} ${panY - 8} L ${px + 66} ${panY + 14} L ${px - 66} ${panY + 14} Z" fill="#f2f4f1" stroke="#14181a" stroke-width="2.6" stroke-linejoin="round"/>`;
   }
   /* A tárgyak a serpenyőn ÜLNEK (a kar alatt), nem lógnak bele a karba. */

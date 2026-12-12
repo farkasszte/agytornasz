@@ -138,3 +138,18 @@ export const ROT_ASYMMETRIC = new Set([
 'train-front', 'tram-front', 'trash', 'tree-deciduous', 'tree-pine', 'trophy',
 'tv', 'warehouse', 'wifi',
 ]);
+
+/* Azonos sziluettű ikonok (64×64 raszter, <5% eltérés): egy lapon nem
+   kerülhet belőlük kettő, mert az árnyékpárosítás megoldhatatlan lenne. */
+export const SIL_SAME = [
+  ['atom', 'flower'],
+  ['badge', 'crosshair', 'laugh', 'smile', 'target'],
+  ['bandage', 'banknote'],
+  ['building', 'calculator', 'clipboard', 'ghost', 'speaker'],
+  ['calendar', 'dice-1', 'dice-4', 'dice-5', 'dice-6', 'vault'],
+  ['egg', 'mouse'],
+  ['gift', 'store'],
+  ['keyboard', 'mail'],
+  ['sunrise', 'sunset'],
+];
+
