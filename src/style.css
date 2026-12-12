@@ -504,6 +504,8 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="kakukk"] canvas.ink-task,
 .preview.ink-on .task[data-kind="kulonbseg"] canvas.ink-task,
 .preview.ink-on .task[data-kind="buvos"] canvas.ink-task,
+.preview.ink-on .task[data-kind="nyomozas"] canvas.ink-task,
+.preview.ink-on .task[data-kind="terkep"] canvas.ink-task,
 .preview.ink-on .task[data-kind="jelkod"] canvas.ink-task,
 .preview.ink-on .task[data-kind="sudoku"] canvas.ink-task{ pointer-events:none }
 /* a nonogram cellái fill:none-nal készülnek: a belsejük is legyen találat */
@@ -530,10 +532,14 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="forgatas"] [data-hole],
 .preview.ink-on .task[data-kind="forgatas"] [data-fg-check],
 .preview.ink-on .task[data-kind="kakukk"] [data-kakukk-row],
-.preview.ink-on .task[data-kind="kulonbseg"] [data-diff-cell]{ cursor:pointer }
+.preview.ink-on .task[data-kind="kulonbseg"] [data-diff-cell],
+.preview.ink-on .task[data-kind="nyomozas"] [data-pz-cell],
+.preview.ink-on .task[data-kind="terkep"] [data-map-cell],
+.preview.ink-on .task[data-kind="terkep"] [data-map-check]{ cursor:pointer }
 .preview.ink-on .task [tabindex="0"]:focus-visible{ outline:2px solid #1f4fbf; outline-offset:2px }
 .task .fg-ui{ display:none }
-.preview.ink-on .task[data-kind="forgatas"] .fg-ui{ display:inline }
+.preview.ink-on .task[data-kind="forgatas"] .fg-ui,
+.preview.ink-on .task[data-kind="terkep"] .fg-ui{ display:inline }
 @media print{ .fg-ui{ display:none !important } }
 .preview.ink-on .task[data-kind="sorozat"] .seq__blank{ cursor:pointer }
 .preview.ink-on .task[data-kind="szamkereso"] rect[data-cell]{ cursor:crosshair }

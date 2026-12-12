@@ -152,7 +152,7 @@ try {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
   const stateParam = encodeURIComponent(JSON.stringify({
-    i: ['kodolt', 'jelkod', 'nonogram', 'forgatas', 'kakukk', 'arnyek', 'kulonbseg', 'buvos', 'tukor-kep'],
+    i: ['kodolt', 'jelkod', 'nonogram', 'forgatas', 'kakukk', 'arnyek', 'kulonbseg', 'buvos', 'nyomozas', 'terkep', 'tukor-kep'],
     a: 0,
   }));
   const url = `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${stateParam}`;
@@ -198,6 +198,9 @@ try {
       arnyek: Boolean(mid('[data-kind="arnyek"] [data-blank]')?.hasAttribute('data-blank')),
       kulonbseg: Boolean(mid('[data-kind="kulonbseg"] [data-diff-cell]')?.hasAttribute('data-diff-cell')),
       buvos: Boolean(mid('[data-kind="buvos"] [data-blank]')?.hasAttribute('data-blank')),
+      nyomozas: Boolean(mid('[data-kind="nyomozas"] [data-pz-cell]')?.hasAttribute('data-pz-cell')),
+      terkepCell: Boolean(mid('[data-kind="terkep"] [data-map-cell]')?.hasAttribute('data-map-cell')),
+      terkepBtn: Boolean(mid('[data-kind="terkep"] [data-map-check]')?.closest?.('[data-map-check]')),
     };
   });
   for (const [k, ok] of Object.entries(hits)) assert(ok, `elementFromPoint elakadt ennél: ${k}`);
@@ -274,6 +277,22 @@ try {
   const bVal = await cdp.eval(() => document.querySelector('#previewStage [data-kind="buvos"] text[data-user="1"]')?.textContent);
   assert(bVal === '5', `bűvös négyzet számbevitel hibás: ${bVal}`);
 
+  // 7b) Logikai párosító (Kié micsoda?) + Kincstérkép
+  const pzPt = await centerOf('[data-kind="nyomozas"] [data-pz-cell]');
+  await cdp.mouseClick(pzPt.x, pzPt.y);
+  const pzVal = await cdp.eval(() => document.querySelector('#previewStage [data-kind="nyomozas"] [data-pz-val]')?.textContent);
+  assert(pzVal && pzVal !== '?', `nyomozás kattintás nem lépett értéket: ${pzVal}`);
+
+  const mCell = await centerOf('[data-kind="terkep"] [data-map-cell][data-target="0"]');
+  await cdp.mouseClick(mCell.x, mCell.y); // X (kizárás)
+  assert(await cdp.eval(() => Boolean(document.querySelector('#previewStage [data-kind="terkep"] [data-map-mark] line'))), 'térkép 1. kattintás nem X-elt');
+  await cdp.mouseClick(mCell.x, mCell.y); // kincs-jelölés
+  assert(await cdp.eval(() => Boolean(document.querySelector('#previewStage [data-kind="terkep"] [data-map-mark] circle'))), 'térkép 2. kattintás nem karikázott');
+  const mBtn = await centerOf('[data-kind="terkep"] [data-map-check]');
+  await cdp.mouseClick(mBtn.x, mBtn.y);
+  const mMsg = await cdp.eval(() => document.querySelector('#previewStage [data-kind="terkep"] [data-map-label]')?.textContent);
+  assert(mMsg?.includes('1 próba'), `térkép ellenőrzés váratlan üzenet: ${mMsg}`);
+
   // 8) Szabadkézi vonal + kitöltött nyomtatás + helyi mentés F5 után
   const cBox = await centerOf('[data-kind="tukor-shape"] canvas.ink-task');
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cBox.x - 30, y: cBox.y });
@@ -330,7 +349,7 @@ try {
   );
 
   ws.close();
-  console.log('UI füstteszt rendben (9 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
+  console.log('UI füstteszt rendben (11 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
 } finally {
   try { browser?.kill(); } catch {}
   try { preview.kill(); } catch {}

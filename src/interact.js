@@ -94,8 +94,8 @@ export class Interactions {
       c.setAttribute('stroke', 'none');
       c.setAttribute('stroke-width', '0');
     });
-    // nonogram, kakukk, különbség és jelkód jelölések törlése
-    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark]').forEach((el) => el.remove());
+    // nonogram, kakukk, különbség, térkép és jelkód jelölések törlése
+    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark]').forEach((el) => el.remove());
     root.querySelectorAll('[data-blank],[data-jblank]').forEach((el) => el.classList.remove('is-peer', 'is-active-blank'));
     root.querySelectorAll('[data-jblank] i').forEach((el) => {
       el.textContent = '';
@@ -149,6 +149,8 @@ export class Interactions {
       else if (kind === 'forgatas') this._forgatas(task);
       else if (kind === 'kakukk') this._kakukk(task);
       else if (kind === 'kulonbseg') this._kulonbseg(task);
+      else if (kind === 'nyomozas') this._nyomozas(task);
+      else if (kind === 'terkep') this._terkep(task);
       else if (kind === 'jelkod') this._jelkod(task);
       this._blanks(task); // a szám- és betűbeírós mezők (számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék, bűvös)
       this._bindA11y(task); // billentyűzetes fókusz és Enter/Space aktiválás
@@ -1111,10 +1113,286 @@ export class Interactions {
     );
   }
 
+  /* ── logikai párosító („Kié micsoda?”): cellára kattintva lépteti a lehetséges értékeket ── */
+  _nyomozas(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const cells = [...svg.querySelectorAll('rect[data-pz-cell]')];
+    if (!cells.length) return;
+    const chosen = new Map();
+
+    const render = () => {
+      const full = cells.every((c) => Boolean(chosen.get(c)));
+      for (const c of cells) {
+        const valEl = svg.querySelector(`text[data-pz-val="${c.dataset.pzCell}"]`);
+        const v = chosen.get(c) || '';
+        if (!v) {
+          c.setAttribute('fill', '#fffdf3');
+          c.setAttribute('stroke', '#c9a227');
+          if (valEl) {
+            valEl.textContent = '?';
+            valEl.setAttribute('font-size', '26');
+            valEl.setAttribute('font-weight', '600');
+            valEl.setAttribute('style', 'fill:#c9a227');
+          }
+          continue;
+        }
+        const ok = v === c.dataset.ans;
+        const stroke = full ? (ok ? OK : BAD) : INK;
+        const fill = full ? (ok ? '#e7f5eb' : '#fdecea') : '#eef3ff';
+        c.setAttribute('fill', fill);
+        c.setAttribute('stroke', stroke);
+        if (valEl) {
+          valEl.textContent = v;
+          valEl.setAttribute('font-size', '19');
+          valEl.setAttribute('font-weight', '700');
+          valEl.setAttribute('style', `fill:${stroke}`);
+        }
+      }
+    };
+
+    const setVal = (c, v) => {
+      if (v) chosen.set(c, v);
+      else chosen.delete(c);
+      render();
+    };
+
+    this._resetters.push(() => { chosen.clear(); render(); });
+
+    cells.forEach((c) => {
+      c.style.cursor = 'pointer';
+      c.addEventListener('click', () => {
+        if (!this.active) return;
+        const opts = (c.dataset.opts || '').split('|').filter(Boolean);
+        if (!opts.length) return;
+        const prev = chosen.get(c) || '';
+        const idx = opts.indexOf(prev);
+        const next = idx === -1 ? opts[0] : (idx + 1 < opts.length ? opts[idx + 1] : '');
+        setVal(c, next);
+        this._pushUndo(() => setVal(c, prev));
+      });
+    });
+
+    this._reg(
+      task,
+      () => {
+        const obj = {};
+        for (const c of cells) {
+          const v = chosen.get(c);
+          if (v) obj[c.dataset.pzCell] = v;
+        }
+        return Object.keys(obj).length ? obj : null;
+      },
+      (obj) => {
+        if (!obj || typeof obj !== 'object') return;
+        chosen.clear();
+        for (const c of cells) {
+          const v = obj[c.dataset.pzCell];
+          if (v) chosen.set(c, String(v));
+        }
+        render();
+      }
+    );
+  }
+
+  /* ── kincstérkép: kattintásra kizár (✕) vagy kincsnek jelöl (○), ellenőrzés 2 próbával ── */
+  _terkep(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const cells = [...svg.querySelectorAll('rect[data-map-cell]')];
+    const checkBtn = svg.querySelector('[data-map-check]');
+    const checkRect = checkBtn?.querySelector('rect');
+    const checkLabel = svg.querySelector('[data-map-label]');
+    if (!cells.length || !checkBtn || !checkRect || !checkLabel) return;
+
+    const MAX_TRIES = 2;
+    let triesLeft = MAX_TRIES;
+    let solved = false;
+    let locked = false;
+    let statusMsg = '';
+    const marks = new Map();
+
+    const renderCell = (c) => {
+      const id = c.dataset.mapCell;
+      svg.querySelectorAll(`[data-map-mark="${id}"]`).forEach((el) => el.remove());
+      const m = marks.get(c) || '';
+      if (!m) {
+        c.setAttribute('fill', '#ffffff');
+        c.setAttribute('stroke', '#b9c0b7');
+        c.setAttribute('stroke-width', '1.4');
+        return;
+      }
+      const x = Number(c.getAttribute('x'));
+      const y = Number(c.getAttribute('y'));
+      const w = Number(c.getAttribute('width'));
+      const h = Number(c.getAttribute('height'));
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('data-map-mark', id);
+      g.setAttribute('pointer-events', 'none');
+
+      if (m === 'x') {
+        c.setAttribute('fill', '#f5f6f3');
+        c.setAttribute('stroke', '#c9cfc6');
+        c.setAttribute('stroke-width', '1.4');
+        const p = w * 0.24;
+        const l1 = document.createElementNS(NS, 'line');
+        l1.setAttribute('x1', String(x + p)); l1.setAttribute('y1', String(y + p));
+        l1.setAttribute('x2', String(x + w - p)); l1.setAttribute('y2', String(y + h - p));
+        l1.setAttribute('stroke', '#9aa3a0'); l1.setAttribute('stroke-width', '2.6');
+        l1.setAttribute('stroke-linecap', 'round'); l1.setAttribute('opacity', '0.75');
+        const l2 = document.createElementNS(NS, 'line');
+        l2.setAttribute('x1', String(x + w - p)); l2.setAttribute('y1', String(y + p));
+        l2.setAttribute('x2', String(x + p)); l2.setAttribute('y2', String(y + h - p));
+        l2.setAttribute('stroke', '#9aa3a0'); l2.setAttribute('stroke-width', '2.6');
+        l2.setAttribute('stroke-linecap', 'round'); l2.setAttribute('opacity', '0.75');
+        g.append(l1, l2);
+      } else if (m === 'pick') {
+        const col = solved ? OK : locked ? (c.dataset.target === '1' ? OK : BAD) : INK;
+        const fill = solved ? '#e7f5eb' : locked ? (c.dataset.target === '1' ? '#e7f5eb' : '#fdecea') : '#eef3ff';
+        c.setAttribute('fill', fill);
+        c.setAttribute('stroke', col);
+        c.setAttribute('stroke-width', '2.8');
+        const ring = document.createElementNS(NS, 'circle');
+        ring.setAttribute('cx', String(x + w / 2));
+        ring.setAttribute('cy', String(y + h / 2));
+        ring.setAttribute('r', String(w * 0.41));
+        ring.setAttribute('fill', 'none');
+        ring.setAttribute('stroke', col);
+        ring.setAttribute('stroke-width', '3.2');
+        g.appendChild(ring);
+      }
+      svg.appendChild(g);
+    };
+
+    const updateBtn = () => {
+      const picks = cells.filter((c) => marks.get(c) === 'pick');
+      if (solved) {
+        checkBtn.setAttribute('aria-disabled', 'true');
+        checkRect.setAttribute('fill', '#e7f5eb');
+        checkRect.setAttribute('stroke', OK);
+        checkLabel.setAttribute('style', `fill:${OK}`);
+        checkLabel.textContent = 'Megvan a kincs!';
+      } else if (locked) {
+        checkBtn.setAttribute('aria-disabled', 'true');
+        checkRect.setAttribute('fill', '#fbe9e7');
+        checkRect.setAttribute('stroke', BAD);
+        checkLabel.setAttribute('style', `fill:${BAD}`);
+        checkLabel.textContent = 'Elfogyott a próba (Törlés: újrapróba)';
+      } else if (picks.length === 0) {
+        checkBtn.setAttribute('aria-disabled', 'true');
+        checkRect.setAttribute('fill', '#f3f5f0');
+        checkRect.setAttribute('stroke', '#c9cfc6');
+        checkLabel.setAttribute('style', 'fill:#59625f');
+        checkLabel.textContent = `Jelöld be a kincset! (${triesLeft} próba)`;
+      } else if (picks.length > 1) {
+        checkBtn.setAttribute('aria-disabled', 'true');
+        checkRect.setAttribute('fill', '#fbe9e7');
+        checkRect.setAttribute('stroke', BAD);
+        checkLabel.setAttribute('style', `fill:${BAD}`);
+        checkLabel.textContent = 'Csak 1 mezőt jelölj kincsnek!';
+      } else if (statusMsg) {
+        checkBtn.setAttribute('aria-disabled', 'false');
+        checkRect.setAttribute('fill', '#fbe9e7');
+        checkRect.setAttribute('stroke', BAD);
+        checkLabel.setAttribute('style', `fill:${BAD}`);
+        checkLabel.textContent = statusMsg;
+      } else {
+        checkBtn.setAttribute('aria-disabled', 'false');
+        checkRect.setAttribute('fill', '#e9efff');
+        checkRect.setAttribute('stroke', INK);
+        checkLabel.setAttribute('style', `fill:${INK}`);
+        checkLabel.textContent = `Ellenőrzés (${triesLeft} próba)`;
+      }
+    };
+
+    const resetState = () => {
+      triesLeft = MAX_TRIES;
+      solved = false;
+      locked = false;
+      statusMsg = '';
+      marks.clear();
+      cells.forEach(renderCell);
+      updateBtn();
+    };
+    this._resetters.push(resetState);
+    updateBtn();
+
+    const setMark = (c, m) => {
+      if (m) marks.set(c, m);
+      else marks.delete(c);
+      statusMsg = '';
+      renderCell(c);
+      updateBtn();
+    };
+
+    cells.forEach((c) => {
+      c.style.cursor = 'pointer';
+      c.addEventListener('click', () => {
+        if (!this.active || solved || locked) return;
+        const prev = marks.get(c) || '';
+        const next = prev === '' ? 'x' : prev === 'x' ? 'pick' : '';
+        setMark(c, next);
+        this._pushUndo(() => { if (!solved && !locked) setMark(c, prev); });
+      });
+    });
+
+    checkBtn.style.cursor = 'pointer';
+    checkBtn.addEventListener('click', () => {
+      if (!this.active || solved || locked) return;
+      const picks = cells.filter((c) => marks.get(c) === 'pick');
+      if (picks.length !== 1) return;
+      if (picks[0].dataset.target === '1') {
+        solved = true;
+        statusMsg = '';
+        cells.forEach(renderCell);
+        updateBtn();
+        this.onChange?.(this);
+        return;
+      }
+      triesLeft--;
+      if (triesLeft <= 0) {
+        locked = true;
+        cells.forEach(renderCell);
+      } else {
+        statusMsg = `Nem ez a mező — még ${triesLeft} próba!`;
+      }
+      updateBtn();
+      this.onChange?.(this);
+    });
+
+    this._reg(
+      task,
+      () => {
+        const obj = {};
+        for (const c of cells) {
+          const m = marks.get(c);
+          if (m) obj[c.dataset.mapCell] = m;
+        }
+        if (!Object.keys(obj).length && triesLeft === MAX_TRIES && !solved && !locked) return null;
+        return { marks: obj, triesLeft, solved, locked, statusMsg };
+      },
+      (st) => {
+        if (!st || typeof st !== 'object') return;
+        triesLeft = Number.isFinite(st.triesLeft) ? st.triesLeft : MAX_TRIES;
+        solved = !!st.solved;
+        locked = !!st.locked;
+        statusMsg = st.statusMsg || '';
+        marks.clear();
+        for (const c of cells) {
+          const m = st.marks?.[c.dataset.mapCell];
+          if (m === 'x' || m === 'pick') marks.set(c, m);
+          renderCell(c);
+        }
+        updateBtn();
+      }
+    );
+  }
+
   /* ── billentyűzetes fókusz és Enter/Space aktiválás ── */
   _bindA11y(task) {
     const targets = task.querySelectorAll(
-      'rect[data-cell]:not([data-given="1"]), [data-blank], [data-jblank], [data-hole], [data-fg-check], [data-kakukk-row], [data-diff-cell], .seq__blank'
+      'rect[data-cell]:not([data-given="1"]), [data-blank], [data-jblank], [data-hole], [data-fg-check], [data-kakukk-row], [data-diff-cell], [data-pz-cell], [data-map-cell], [data-map-check], .seq__blank'
     );
     for (const el of targets) {
       if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');

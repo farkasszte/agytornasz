@@ -9,6 +9,8 @@ import { buildSheet } from '../src/sheet.js';
 import { solve as solveNonogram } from '../src/tasks/nonogram.js';
 import { solutions as countKereszt } from '../src/tasks/kereszt.js';
 import { solveMagic } from '../src/tasks/buvos.js';
+import { solvePairing } from '../src/tasks/nyomozas.js';
+import { solveMap } from '../src/tasks/terkep.js';
 import { qrMatrix, qrSVG } from '../src/qr.js';
 
 const task = (id) => TASK_LIST.find((t) => t.id === id);
@@ -620,7 +622,7 @@ for (const id of ['trail', 'trail-letter']) {
 
 /* ── az új típusok determinizmusa és szerkezeti ellenőrzései ── */
 {
-  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt', 'tukor-atlo', 'kulonbseg', 'buvos'];
+  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt', 'tukor-atlo', 'kulonbseg', 'buvos', 'nyomozas', 'terkep'];
 
   // 1) determinizmus: ugyanaz a seed kétszer ugyanazt a lapot adja
   for (const id of NEW) {
@@ -886,6 +888,46 @@ for (const id of ['trail', 'trail-letter']) {
 {
   const jh = task('jelkod').build(new Rng('jk1'), 2).body(false);
   if (!jh.includes('data-jblank="1"') || !jh.includes('data-sym="')) fail('jelkód: hiányzó interaktív attribútumok');
+}
+
+/* ── kié micsoda? (logikai párosító): szigorúan 1 megoldás ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 10; seed++) {
+      const b = task('nyomozas').build(new Rng(`nyo|${seed}|${level}`), level);
+      const m = b.model;
+      if (solvePairing(m.n, m.catsCount, m.clues, 2) !== 1) {
+        fail(`nyomozas L${level}/${seed}: nem egyedi megoldás`);
+      }
+      const html = b.body(false);
+      const cells = (html.match(/data-pz-cell="/g) || []).length;
+      if (cells !== m.n * m.catsCount) fail(`nyomozas L${level}/${seed}: ${cells} mező (${m.n * m.catsCount} helyett)`);
+      for (const mt of html.matchAll(/ y="([\d.]+)"/g)) {
+        if (+mt[1] > 630) fail(`nyomozas L${level}/${seed}: kifut a lapról (y=${mt[1]})`);
+      }
+    }
+  }
+}
+
+/* ── kincstérkép (térképes nyomkereső): szigorúan 1 érvényes célmező ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 10; seed++) {
+      const b = task('terkep').build(new Rng(`trk|${seed}|${level}`), level);
+      const m = b.model;
+      const sols = solveMap(m.grid, m.clues);
+      if (sols.length !== 1 || sols[0][0] !== m.target[0] || sols[0][1] !== m.target[1]) {
+        fail(`terkep L${level}/${seed}: ${sols.length} megoldás (${JSON.stringify(sols)})`);
+      }
+      const html = b.body(false);
+      const cells = (html.match(/data-map-cell="/g) || []).length;
+      if (cells !== m.n * m.n) fail(`terkep L${level}/${seed}: ${cells} mező (${m.n * m.n} helyett)`);
+      if (!html.includes('data-map-check="1"')) fail(`terkep L${level}/${seed}: hiányzó ellenőrző gomb`);
+      for (const mt of html.matchAll(/ y="([\d.]+)"/g)) {
+        if (+mt[1] > 630) fail(`terkep L${level}/${seed}: kifut a lapról (y=${mt[1]})`);
+      }
+    }
+  }
 }
 
 /* ── QR-kód generátor: keresőminták, időzítősor és SVG ── */
