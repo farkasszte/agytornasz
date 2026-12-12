@@ -33,7 +33,7 @@ function runsOf(line) {
   return r.length ? r : [0];
 }
 
-function solve(rowClues, colClues, size, limit = 2) {
+export function solve(rowClues, colClues, size, limit = 2) {
   const rowOpts = rowClues.map((c) => rowPatterns(size, c));
   let count = 0;
   const grid = Array.from({ length: size }, () => Array(size).fill(0));
@@ -67,6 +67,43 @@ function solve(rowClues, colClues, size, limit = 2) {
   return count;
 }
 
+/* Kézi tartalék-minták (akkor, ha a véletlen nem ad egyedi megoldást).
+   Nem átló: az minden sorban egyetlen 1-est ad, amit a gyerek azonnal kitalál. */
+const TEMPLATES = {
+  5: [
+    '01010|11111|11111|01110|00100',
+    '00100|01110|11111|00100|00100',
+    '00100|01110|11111|11011|11111',
+    '01110|10101|11111|10001|01110',
+  ],
+  6: [
+    '011010|111111|111111|111111|011110|001100',
+    '001100|011110|111111|011110|001100|001100',
+    '001100|011110|111111|111111|011000|001000',
+    '011110|100001|101101|100001|011110|001100',
+  ],
+  7: [
+    '0110110|1111111|1111111|1111111|0111110|0011100|0001000',
+    '0001000|0011100|0111110|1111111|0011100|0011100|0011100',
+    '0001000|0011100|0111110|1111111|1111111|1101011|1111111',
+    '0000000|0110000|1111000|1111110|1111000|0110000|0000000',
+    '0111110|1000001|1011101|1010101|1011101|1000001|0111110',
+    '0011000|0111100|1111110|1111111|0011100|0011000|0010000',
+  ],
+};
+const toGrid = (txt) => txt.split('|').map((row) => [...row].map((ch) => (ch === '1' ? 1 : 0)));
+const fromGrid = (g) => g.map((r) => r.join('')).join('|');
+
+/* Nem triviális-e: a csupa-egyes sor (permutációmátrix / átló) kizárva. */
+function isTrivial(g, size) {
+  const rowSums = g.map((r) => r.reduce((a, b) => a + b, 0));
+  const colSums = Array.from({ length: size }, (_, c) => g.reduce((a, r) => a + r[c], 0));
+  if (rowSums.every((n) => n === 1) && colSums.every((n) => n === 1)) return true; // átló / permutáció
+  const fill = rowSums.reduce((a, b) => a + b, 0) / (size * size);
+  if (fill < 0.34) return true; // túl üres: alig van mit kiszínezni
+  return false;
+}
+
 export default {
   id: 'nonogram',
   name: 'Nonogram',
@@ -75,10 +112,11 @@ export default {
     const size = [5, 6, 7][level - 1];
     let grid = null, rowClues = null, colClues = null;
 
-    for (let attempt = 0; attempt < 60; attempt++) {
-      const density = 0.45 + rng.range(0, 18) / 100;
+    for (let attempt = 0; attempt < 240; attempt++) {
+      const density = 0.46 + rng.range(0, 20) / 100;
       const g = Array.from({ length: size }, () =>
         Array.from({ length: size }, () => (rng.next() < density ? 1 : 0)));
+      if (isTrivial(g, size)) continue; // átló/permutáció kizárva
       const rows = g.map(runsOf);
       const cols = Array.from({ length: size }, (_, c) => runsOf(g.map((r) => r[c])));
       // túl sok üres sor/oszlop nem szép
@@ -87,8 +125,36 @@ export default {
       if (solve(rows, cols, size, 2) === 1) { grid = g; rowClues = rows; colClues = cols; break; }
     }
     if (!grid) {
-      // biztonsági háló: átlós minta (mindig egyedi)
-      grid = Array.from({ length: size }, (_, r) => Array.from({ length: size }, (_, c) => (r === c ? 1 : 0)));
+      /* Tartalék: kézi minta (forgatva/tükrözve), majd 1–6 cella átbillentése
+         — minden lépés után ellenőrizzük, hogy a megoldás egyedi maradt.
+         Így nem ismétlődik ugyanaz a rács, és nem lesz belőle triviális átló. */
+      const unique = (g) => {
+        if (isTrivial(g, size)) return false;
+        const r = g.map(runsOf);
+        const c = Array.from({ length: size }, (_, i) => runsOf(g.map((row) => row[i])));
+        return solve(r, c, size, 2) === 1;
+      };
+      for (const txt of rng.shuffle(TEMPLATES[size].slice())) {
+        let g = toGrid(txt);
+        if (rng.chance(0.5)) g = g.map((r) => [...r].reverse());
+        const rot = rng.int(4);
+        for (let i = 0; i < rot; i++) g = g[0].map((_, c) => g.map((r) => r[c]).reverse());
+        if (!unique(g)) continue;
+        const flips = 1 + rng.int(6);
+        for (let i = 0; i < flips; i++) {
+          const rr = rng.int(size), cc = rng.int(size);
+          g[rr][cc] = g[rr][cc] ? 0 : 1;
+          if (!unique(g)) g[rr][cc] = g[rr][cc] ? 0 : 1; // visszaállítás
+        }
+        grid = g;
+        rowClues = g.map(runsOf);
+        colClues = Array.from({ length: size }, (_, c) => runsOf(g.map((r) => r[c])));
+        break;
+      }
+    }
+    if (!grid) {
+      /* utolsó háló: sávos minta (nem átló), a megoldás egyedi */
+      grid = Array.from({ length: size }, (_, r) => Array.from({ length: size }, (_, c) => (c <= r ? 1 : 0)));
       rowClues = grid.map(runsOf);
       colClues = Array.from({ length: size }, (_, c) => runsOf(grid.map((r) => r[c])));
     }
@@ -134,7 +200,7 @@ export default {
       instruction: 'A sorok és oszlopok melletti számok azt mondják meg, hány egymás utáni mező van kitöltve. Színezd ki a képet!',
       weight: 1,
       body,
-      model: { size, grid, rowClues, colClues },
+      model: { size, grid, rowClues, colClues, trivial: isTrivial(grid, size) },
     };
   },
 };

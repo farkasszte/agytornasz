@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Feladatlap-műhely — Agytornász</title>
-<meta name="description" content="Állítsd össze a nyomtatható A4-es feladatlapot 14 feladattípusból, egyedi sorrenddel és megoldókulccsal.">
+<meta name="description" content="Állítsd össze a nyomtatható A4-es feladatlapot 24 feladattípusból, egyedi sorrenddel és megoldókulccsal.">
 <meta name="theme-color" content="#14181a">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2314181a'/%3E%3Cg stroke='%23ffe066' stroke-width='2.2'%3E%3Cpath d='M6 12h20M6 20h20M12 6v20M20 6v20'/%3E%3C/g%3E%3C/svg%3E">
@@ -84,6 +84,7 @@
           <div class="tabpane" id="tabOrder" role="tabpanel" hidden>
             <div class="orderlist" id="orderList"></div>
             <div class="activeopts" id="activeOpts"></div>
+            <div class="savedsets" id="savedSets"></div>
           </div>
         </div>
 
@@ -142,15 +143,10 @@
               <button type="button" class="btn btn--ghost btn--sm" id="inkUndo" disabled>Vissza</button>
               <button type="button" class="btn btn--ghost btn--sm" id="inkClear" disabled>Törlés</button>
             </span>
-            <button type="button" class="btn btn--ghost btn--sm" id="printBtn2">Nyomtatás</button>
           </div>
         </div>
         <div class="page-stack" id="previewStage"></div>
         <p class="preview__hint" id="inkHint" hidden>Rajzolj ujjal vagy tollal a lapra. A vonalak nem kerülnek a nyomtatott lapra.</p>
-        <p class="preview__foot">
-          A nyomtatás a lapokat 1:1 méretben, margó nélkül küldi a nyomtatónak.
-          Ha a nyomtató nem tud margó nélkül, válaszd a „méretezés: 100%” beállítást.
-        </p>
       </div>
     </div>
   </main>

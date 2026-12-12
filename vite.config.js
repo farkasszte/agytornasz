@@ -3,10 +3,10 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       input: {
-        main: resolve(__dirname, 'index.html'),
-        muhely: resolve(__dirname, 'muhely/index.html'),
+        main: resolve(import.meta.dirname, 'index.html'),
+        muhely: resolve(import.meta.dirname, 'muhely/index.html'),
       },
     },
   },

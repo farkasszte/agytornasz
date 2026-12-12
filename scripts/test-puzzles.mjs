@@ -6,6 +6,8 @@ import { ICONS, SIL_SAME } from '../src/icons.js';
 import { pathCrossings } from '../src/route.js';
 import { FAMILY_KEYS } from '../src/tasks/ketkez.js';
 import { buildSheet } from '../src/sheet.js';
+import { solve as solveNonogram } from '../src/tasks/nonogram.js';
+import { solutions as countKereszt } from '../src/tasks/kereszt.js';
 
 const task = (id) => TASK_LIST.find((t) => t.id === id);
 
@@ -645,7 +647,13 @@ for (const id of ['trail', 'trail-letter']) {
         }
       }
       if (m.path[0].c !== 0) fail(`útvonal L${level}/${seed}: nem bal szélen indul`);
-      if (m.path[m.path.length - 1].c !== level + 3) fail(`útvonal L${level}/${seed}: nem a jobb szélen ér véget`);
+      const wantHoles = [3, 6, 9][level - 1];
+      if (m.holeKeys.length !== wantHoles) fail(`útvonal L${level}/${seed}: ${m.holeKeys.length} lyuk, ${wantHoles} kell`);
+      if (m.holeKeys.length > Math.floor(m.path.length * 0.6)) fail(`útvonal L${level}/${seed}: az út ${Math.round(100 * m.holeKeys.length / m.path.length)}%-a lyuk`);
+      const nums = m.bank.map((b) => b.number);
+      if (new Set(nums).size !== nums.length) fail(`útvonal L${level}/${seed}: ismétlődő sorszám a bankban`);
+      if (new Set(m.bank.map((b) => [...b.key].sort().join(''))).size !== m.bank.length) fail(`útvonal L${level}/${seed}: ismétlődő darab a bankban`);
+      if (m.path[m.path.length - 1].c !== 3 + 2 * level) fail(`útvonal L${level}/${seed}: nem a jobb szélen ér véget`);
     }
   }
 
@@ -688,13 +696,22 @@ for (const id of ['trail', 'trail-letter']) {
   const ABC = 'AÁBCDEÉFGHIÍJKLMNOÓÖŐPQRSTUÚÜŰVZ';
   for (const level of [1, 2, 3]) {
     for (let seed = 1; seed <= 6; seed++) {
-      const m = task('kodolt').build(new Rng(`ko|${seed}|${level}`), level).model;
+      const b = task('kodolt').build(new Rng(`ko|${seed}|${level}`), level);
+      const m = b.model;
+      const html = b.body(false);
+      // a kulcsban a SIMA sorszámok szerepelnek (nincs rájuk számolva az eltolás)
+      const first = html.match(/font-size="14"[^>]*>(\d+)</);
+      if (!first || first[1] !== '1') fail(`kódolt L${level}/${seed}: a kulcs első sorszáma nem 1`);
+      if (![2, 3, 4, 5, 6].includes(m.shift)) fail(`kódolt L${level}/${seed}: rossz eltolás (${m.shift})`);
       for (const ch of m.message.replace(/ /g, '')) {
         if (!ABC.includes(ch)) fail(`kódolt L${level}/${seed}: ismeretlen betű (${ch})`);
       }
       if (m.message.length < 6) fail(`kódolt L${level}/${seed}: túl rövid üzenet`);
     }
   }
+  const cm = task('kodolt').build(new Rng('ko-custom'), 2, { customMsg: 'Saját üzenet' });
+  if (cm.model.message !== 'SAJÁT ÜZENET') fail(`kódolt customMsg: ${cm.model.message}`);
+  if (!cm.body(false).includes('data-code="')) fail('kódolt: hiányzó data-code');
 }
 
 /* ── árnyék: egy lapon nincs két azonos sziluett ── */
@@ -753,6 +770,101 @@ for (const id of ['trail', 'trail-letter']) {
         const html = b.body(false);
         const targets = (html.match(/data-v="1"/g) || []).length;
         if (targets < 2) fail(`tukor-atlo L${level}/${seed}/${side}: csak ${targets} célcella`);
+      }
+    }
+  }
+}
+
+/* ── nonogram: nem triviális (nem átló/permutáció, van elég kitöltött mező) ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const m = task('nonogram').build(new Rng(`ng3|${seed}|${level}`), level).model;
+      const size = m.size;
+      const rowSums = m.grid.map((r) => r.reduce((a, b) => a + b, 0));
+      const colSums = Array.from({ length: size }, (_, c) => m.grid.reduce((a, r) => a + r[c], 0));
+      if (rowSums.every((x) => x === 1) && colSums.every((x) => x === 1)) {
+        fail(`nonogram L${level}/${seed}: átló/permutációmátrix`);
+      }
+      const fill = rowSums.reduce((a, b) => a + b, 0) / (size * size);
+      if (fill < 0.34) fail(`nonogram L${level}/${seed}: túl üres (${(fill * 100).toFixed(0)}%)`);
+      if (m.trivial) fail(`nonogram L${level}/${seed}: triviálisnak jelölt rács`);
+      if (solveNonogram(m.rowClues, m.colClues, size, 2) !== 1) fail(`nonogram L${level}/${seed}: nem egyedi megoldás`);
+    }
+  }
+}
+
+/* ── számkereszt: szigorúan egyedi megoldás ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 10; seed++) {
+      const m = task('kereszt').build(new Rng(`kxu|${seed}|${level}`), level).model;
+      if (countKereszt(m.vSum, m.hSum, m.vLen, m.hLen, m.fixedV, m.fixedH, m.vi, m.hi) !== 1) {
+        fail(`kereszt L${level}/${seed}: nem egyedi megoldás`);
+      }
+    }
+  }
+}
+
+/* ── kakukktojás: minden sorban 4 egyező + 1 eltérő szignatúra ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = task('kakukk').build(new Rng(`kk|${seed}|${level}`), level);
+      for (const [r, row] of b.model.items.entries()) {
+        const oddSig = row.sigs[row.odd];
+        const baseSig = row.sigs[row.odd === 0 ? 1 : 0];
+        if (row.sigs.filter((s) => s === baseSig).length !== 4 || oddSig === baseSig) {
+          fail(`kakukk L${level}/${seed}/${r}: nem egyértelmű kakukktojás (${row.rule})`);
+        }
+      }
+      if (!b.body(false).includes('data-kakukk-row=')) fail(`kakukk L${level}/${seed}: hiányzó interakciós attribútum`);
+    }
+  }
+}
+
+/* ── árnyék: minden bal ábrához tartozik beírható négyzet ── */
+{
+  for (const level of [1, 2, 3]) {
+    const b = task('arnyek').build(new Rng(`arn|${level}`), level);
+    const html = b.body(false);
+    const blanks = [...html.matchAll(/data-blank="1" data-v="(\d+)"/g)].map((m) => Number(m[1]));
+    if (blanks.join() !== b.model.matches.join()) fail(`árnyék L${level}: hiányzó vagy hibás válasz-négyzetek`);
+  }
+}
+
+/* ── forgatás: interaktív lyukak és ellenőrző gomb ── */
+{
+  for (const level of [1, 2, 3]) {
+    const b = task('forgatas').build(new Rng(`fgi|${level}`), level);
+    const html = b.body(false);
+    const holes = (html.match(/data-hole="/g) || []).length;
+    if (holes !== b.model.expected) fail(`forgatás L${level}: ${holes} interaktív lyuk`);
+    if (!html.includes('data-fg-check="1"')) fail(`forgatás L${level}: hiányzó ellenőrző gomb`);
+  }
+}
+
+/* ── mérleg: kiegyensúlyozott sorok, legfeljebb 4 sor, jó válasz ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 10; seed++) {
+      const b = task('merleg').build(new Rng(`mg|${seed}|${level}`), level);
+      const m = b.model;
+      if (m.rows.length > 4) fail(`mérleg L${level}/${seed}: ${m.rows.length} sor`);
+      let q = null;
+      for (const row of m.rows) {
+        const lv = row.left.reduce((a, k) => a + m.values[k], 0);
+        if (row.right === '?') { q = row; continue; }
+        const rv = row.right.reduce((a, k) => a + m.values[k], 0);
+        if (lv !== rv) fail(`mérleg L${level}/${seed}: nem kiegyensúlyozott`);
+      }
+      if (!q) fail(`mérleg L${level}/${seed}: nincs kérdés`);
+      if (q.answer !== q.left.reduce((a, k) => a + m.values[k], 0)) fail(`mérleg L${level}/${seed}: rossz válasz`);
+      if (q.answer < 1 || q.answer > 60) fail(`mérleg L${level}/${seed}: a válasz tartományon kívül (${q.answer})`);
+      // minden sor elférjen a lapon
+      const html = b.body(false);
+      for (const mt of html.matchAll(/ y="([\d.]+)"/g)) {
+        if (+mt[1] > 630) fail(`mérleg L${level}/${seed}: kifut a lapról (y=${mt[1]})`);
       }
     }
   }

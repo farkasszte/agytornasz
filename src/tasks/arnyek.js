@@ -44,13 +44,24 @@ export default {
 
     const body = (answers) => {
       let s = '';
-      const lx = 120, rx = W - 120 - size;
-      // bal: körvonal, jobb: tömör árnyék
-      // a sorszám az ikon MELLETT van, hogy ne lógjon ki a lap alján
+      const lx = 96, rx = W - 110 - size;
+      const boxS = Math.round(Math.min(46, Math.max(34, size * 0.7)));
+      const bx = lx + size + 24;
+      // bal: körvonal + válasz-négyzet; jobb: sorszámozott tömör árnyék
       icons.forEach((ic, i) => {
         const y = top + i * step;
+        const j = rightIcons.findIndex((r) => r.id === ic.id);
+        const matchNum = j + 1;
         s += iconSVG(ic, { x: lx, y, size, width: 3 });
-        s += text(lx - 24, y + size / 2, String.fromCharCode(65 + i), { size: 16, fill: '#59625f' });
+        s += text(lx - 26, y + size / 2, String.fromCharCode(65 + i), { size: 16, fill: '#59625f' });
+
+        const by = y + (size - boxS) / 2;
+        s += `<rect x="${bx}" y="${by.toFixed(1)}" width="${boxS}" height="${boxS}" rx="5" fill="#ffffff" stroke="#9aa29e" stroke-width="1.6"${answers ? '' : ` data-blank="1" data-v="${matchNum}"`}/>`;
+        if (answers) {
+          s += text(bx + boxS / 2, by + boxS / 2 + 1, String(matchNum), {
+            size: Math.round(boxS * 0.56), weight: 600, fill: opts.color ? '#c2402a' : '#14181a',
+          });
+        }
       });
       rightIcons.forEach((ic, i) => {
         const y = top + i * step;
@@ -59,25 +70,26 @@ export default {
       });
 
       if (answers) {
-        // a megoldás: bal i → jobb j
+        // a megoldás: bal i → jobb j halvány ívvel is mutatva
         icons.forEach((ic, i) => {
           const j = rightIcons.findIndex((r) => r.id === ic.id);
           if (j < 0) return;
           const y1 = top + i * step + size / 2;
           const y2 = top + j * step + size / 2;
-          s += `<path d="M ${lx + size + 12} ${y1.toFixed(1)} C ${(lx + size + 150).toFixed(1)} ${y1.toFixed(1)}, ${(rx - 150).toFixed(1)} ${y2.toFixed(1)}, ${rx - 12} ${y2.toFixed(1)}" fill="none" stroke="${opts.color ? '#c2402a' : '#8a9290'}" stroke-width="2.2" stroke-dasharray="8 5"/>`;
+          s += `<path d="M ${bx + boxS + 10} ${y1.toFixed(1)} C ${(bx + boxS + 150).toFixed(1)} ${y1.toFixed(1)}, ${(rx - 150).toFixed(1)} ${y2.toFixed(1)}, ${rx - 12} ${y2.toFixed(1)}" fill="none" stroke="${opts.color ? '#c2402a' : '#8a9290'}" stroke-width="1.8" opacity="0.45" stroke-dasharray="7 5"/>`;
         });
       }
 
-      s += line(W / 2, 24, W / 2, H - 30, '#dde1d9', 1.2);
-      s += text(W / 2, H - 14, 'Kösd össze a bal oldali ábrát a jobb oldali árnyékával!', { size: 15, fill: '#59625f' });
+      s += line(W / 2 + 30, 24, W / 2 + 30, H - 34, '#dde1d9', 1.2);
+      s += text(W / 2, H - 14, 'Írd minden ábra mellé a négyzetbe a megfelelő árnyék sorszámát (vagy kösd össze őket)!', { size: 15, fill: '#59625f' });
       return svgWrap(W, H, s);
     };
 
+    const matches = icons.map((ic) => rightIcons.findIndex((r) => r.id === ic.id) + 1);
     return {
-      model: { icons: icons.map((i) => i.id), order: right },
+      model: { icons: icons.map((i) => i.id), order: right, matches },
       title: 'Árnyékpárosítás',
-      instruction: 'Keresd meg minden ábra árnyékát, és húzz vonalat a kettő között!',
+      instruction: 'Keresd meg minden ábra árnyékát a jobb oldalon, és írd az ábra melletti négyzetbe a sorszámát!',
       weight: 1,
       body,
     };

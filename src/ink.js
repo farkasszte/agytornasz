@@ -28,17 +28,18 @@ export class InkLayer {
       this._globalBound = true;
       window.addEventListener('pointerup', () => { if (this._endStroke) this._endStroke(); });
     }
-    const bodies = [...this.root.querySelectorAll('.task__body')];
+    const bodies = [...this.root.querySelectorAll('.page:not(.page--answer) .task__body')];
     bodies.forEach((body, i) => {
       if (body.querySelector('canvas.ink-task')) return;
+      const key = body.closest('.task')?.dataset.uid || String(i);
       const c = document.createElement('canvas');
       c.className = 'ink-task';
       c.width = Math.max(2, Math.round(body.clientWidth * SCALE));
       c.height = Math.max(2, Math.round(body.clientHeight * SCALE));
-      c.dataset.task = String(i);
+      c.dataset.task = key;
       c.setAttribute('aria-hidden', 'true');
       body.appendChild(c);
-      this._bind(c, i);
+      this._bind(c, key);
     });
     this.redraw();
   }
@@ -70,8 +71,8 @@ export class InkLayer {
   }
 
   redraw() {
-    const bodies = [...this.root.querySelectorAll('.task__body')];
-    bodies.forEach((_, i) => this._paint(i));
+    const canvases = [...this.root.querySelectorAll('.page:not(.page--answer) .task__body > canvas.ink-task')];
+    canvases.forEach((c) => this._paint(c.dataset.task, c));
     this._changed();
   }
 
@@ -79,10 +80,8 @@ export class InkLayer {
     if (this.onChange) this.onChange(this);
   }
 
-  _paint(idx) {
-    const body = this.root.querySelectorAll('.task__body')[idx];
-    if (!body) return;
-    const c = body.querySelector('canvas.ink-task');
+  _paint(key, canvas) {
+    const c = canvas || [...this.root.querySelectorAll('.page:not(.page--answer) canvas.ink-task')].find((el) => el.dataset.task === String(key));
     if (!c) return;
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, c.width, c.height);
@@ -90,15 +89,15 @@ export class InkLayer {
     ctx.lineJoin = 'round';
     ctx.strokeStyle = PEN;
     ctx.lineWidth = WIDTH;
-    const arr = this.strokes.get(idx) || [];
+    const arr = this.strokes.get(key) || [];
     for (const st of arr) {
       if (!st.points.length) continue;
       ctx.beginPath();
-      ctx.moveTo(st.points[0][0], st.points[0][1]);
+      ctx.moveTo(st.points[0][0] * c.width, st.points[0][1] * c.height);
       if (st.points.length === 1) {
-        ctx.lineTo(st.points[0][0] + 0.1, st.points[0][1]);
+        ctx.lineTo(st.points[0][0] * c.width + 0.1, st.points[0][1] * c.height);
       } else {
-        for (let i = 1; i < st.points.length; i++) ctx.lineTo(st.points[i][0], st.points[i][1]);
+        for (let i = 1; i < st.points.length; i++) ctx.lineTo(st.points[i][0] * c.width, st.points[i][1] * c.height);
       }
       ctx.stroke();
     }
@@ -107,21 +106,21 @@ export class InkLayer {
   _pt(canvas, e) {
     const r = canvas.getBoundingClientRect();
     return [
-      ((e.clientX - r.left) / r.width) * canvas.width,
-      ((e.clientY - r.top) / r.height) * canvas.height,
+      (e.clientX - r.left) / Math.max(1, r.width),
+      (e.clientY - r.top) / Math.max(1, r.height),
     ];
   }
 
-  _bind(canvas, idx) {
+  _bind(canvas, key) {
     const start = (e) => {
       if (!this.active) return;
       e.preventDefault();
       try { canvas.setPointerCapture(e.pointerId); } catch { /* szintetikus esemény */ }
       this.current = { points: [this._pt(canvas, e)] };
       this._endStroke = () => end(); // a globális pointerup hívja
-      if (!this.strokes.has(idx)) this.strokes.set(idx, []);
-      this.strokes.get(idx).push(this.current);
-      this._paint(idx);
+      if (!this.strokes.has(key)) this.strokes.set(key, []);
+      this.strokes.get(key).push(this.current);
+      this._paint(key, canvas);
     };
 
     const move = (e) => {
@@ -129,10 +128,10 @@ export class InkLayer {
       e.preventDefault();
       const p = this._pt(canvas, e);
       const last = this.current.points[this.current.points.length - 1];
-      const dx = p[0] - last[0], dy = p[1] - last[1];
+      const dx = (p[0] - last[0]) * canvas.width, dy = (p[1] - last[1]) * canvas.height;
       if (dx * dx + dy * dy < 4) return;
       this.current.points.push(p);
-      this._paint(idx);
+      this._paint(key, canvas);
     };
 
     const end = (e) => {
@@ -143,7 +142,7 @@ export class InkLayer {
       this.current = null;
       this._endStroke = null;
       // a vonás a közös verembe kerül (időrendben visszavonható)
-      if (stroke.points.length) this.onStroke?.(idx, stroke);
+      if (stroke.points.length) this.onStroke?.(key, stroke);
       this._changed();
     };
 

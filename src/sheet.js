@@ -64,10 +64,8 @@ export function taskJobs(cfg) {
       for (let k = 0; k < n; k++) jobs.push({ id: t.id, k, v });
     }
   }
-  if (!jobs.length) {
-    const first = TASK_LIST[0];
-    if (first) jobs.push({ id: first.id, k: 0, v: 0 });
-  }
+  /* Ha semmi nincs kijelölve, a lap ÜRES marad — korábban csendben betettünk
+     egy számkeresőt, ami eltért attól, amit a felület mutatott. */
   return jobs.slice(0, MAX_TASKS);
 }
 
@@ -102,10 +100,11 @@ export function buildSheet(cfg) {
     // Az `answers` NEM: az csak a body(answers) híváskor számít.
     const side = job.id === 'tukor-kep' ? (cfg.sideKep || cfg.side || 'mix') : (cfg.side || 'mix');
     const extra = job.id === 'szokereso' ? (cfg.customWords || '')
-      : job.id === 'jelkod' ? (cfg.customMsg || '')
+      : (job.id === 'jelkod' || job.id === 'kodolt') ? (cfg.customMsg || '')
       : '';
+    const uid = `${job.id}-${job.k}-${variant}`;
     const key = [cfg.seed, job.id, job.k, variant, cfg.level, cfg.color !== false ? 1 : 0, side, extra].join('|');
-    units.push({ ...cachedUnit(task, job, cfg, side, key), id: job.id, jobIndex: i });
+    units.push({ ...cachedUnit(task, job, cfg, side, key), id: job.id, jobIndex: i, uid });
   });
 
   const pages = packPages(units);
@@ -135,7 +134,7 @@ function pageHTML(page, { cfg, index, total, answer, totalJobs }) {
             <button type="button" class="task__tool" data-task-act="del" data-idx="${u.jobIndex}" title="Eltávolítás" aria-label="Eltávolítás">×</button>
           </div>`
         : '';
-      return `<section class="task${solo ? ' task--solo' : ''}" data-kind="${u.kind || u.id}">
+      return `<section class="task${solo ? ' task--solo' : ''}" data-kind="${u.kind || u.id}" data-uid="${esc(u.uid || u.id)}">
         <div class="task__head">
           <span class="task__no">${u.no}.</span>
           <div class="task__meta">
@@ -170,8 +169,35 @@ function pageHTML(page, { cfg, index, total, answer, totalJobs }) {
   </div></div>`;
 }
 
+/* Üres lap: nincs mit nyomtatni, de a felület ne tűnjön el és mondja meg, mit kell tenni. */
+function emptySheetHTML(cfg) {
+  const mono = cfg.color === false ? ' page--mono' : '';
+  return `<div class="page-stage"><div class="page${mono}">
+    <header class="sheet-head">
+      <div class="sheet-brand">agytornász<small>feladatlap · ${LEVELS[cfg.level]}</small></div>
+      <div class="sheet-fields">
+        ${field('Név', cfg.head.name, { key: 'name', editable: cfg.editable, answer: false })}
+        ${field('Dátum', cfg.head.date, { key: 'date', editable: cfg.editable, answer: false })}
+        ${field('Csoport', cfg.head.group, { key: 'group', editable: cfg.editable, answer: false })}
+      </div>
+    </header>
+    <div class="sheet-body sheet-body--empty">
+      <div class="sheet-empty">
+        <p class="sheet-empty__title">Még nincs kiválasztott feladat</p>
+        <p class="sheet-empty__text">A bal oldali listán állítsd 1-re (vagy többre) a kívánt típusok darabszámát — a lap azonnal megtelik.</p>
+      </div>
+    </div>
+    <footer class="sheet-foot">
+      <span>agytornász — feladatlap-műhely</span>
+      <span>változat ${esc(String(cfg.seed))}</span>
+      <span>1 / 1</span>
+    </footer>
+  </div></div>`;
+}
+
 export function sheetHTML(cfg) {
   const { pages } = buildSheet(cfg);
+  if (!pages.length) return emptySheetHTML(cfg);
   const totalJobs = pages.reduce((s, p) => s + p.length, 0);
   const out = [];
   pages.forEach((page, i) => {

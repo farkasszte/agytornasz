@@ -82,6 +82,18 @@ const PRESETS = {
     { id: 'sorozat', v: 0 },
     { id: 'jelkod', v: 0 },
   ],
+  kepes: [
+    { id: 'szamolj', v: 0 },
+    { id: 'arnyek', v: 0 },
+    { id: 'kakukk', v: 0 },
+    { id: 'nonogram', v: 0 },
+  ],
+  rejtveny: [
+    { id: 'merleg', v: 0 },
+    { id: 'kereszt', v: 0 },
+    { id: 'kodolt', v: 0 },
+    { id: 'utvonal', v: 0 },
+  ],
 };
 
 function decodeState() {
@@ -252,9 +264,9 @@ function renderActiveOpts() {
       <input type="text" id="customWords" class="typeopt__input" placeholder="pl. alma, körte, szilva…" maxlength="300">
     </div>`);
   }
-  if (present.has('jelkod')) {
+  if (present.has('jelkod') || present.has('kodolt')) {
     blocks.push(`<div class="typeopt typeopt--stack">
-      <label class="typeopt__label" for="customMsg">Jelkód — saját titkos üzenet <span class="field__hint">elhagyható</span></label>
+      <label class="typeopt__label" for="customMsg">Jelkód / Kódolt üzenet — saját titkos üzenet <span class="field__hint">elhagyható</span></label>
       <input type="text" id="customMsg" class="typeopt__input" placeholder="pl. BOLDOG SZÜLINAPOT!" maxlength="140">
     </div>`);
   }
@@ -337,6 +349,40 @@ function renderOrderList() {
 
   $('orderList').innerHTML = html.join('');
   renderActiveOpts();
+  renderSavedSets();
+}
+
+const TEMPLATES_KEY = 'agytornasz.templates.v1';
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function loadSavedSets() {
+  try {
+    const raw = localStorage.getItem(TEMPLATES_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch { return []; }
+}
+
+function writeSavedSets(arr) {
+  try { localStorage.setItem(TEMPLATES_KEY, JSON.stringify(arr.slice(0, 6))); } catch { /* tároló tiltva */ }
+}
+
+function renderSavedSets() {
+  const host = $('savedSets');
+  if (!host) return;
+  const saved = loadSavedSets();
+  const chips = saved.map((tpl, i) => `
+    <span class="savedchip">
+      <button type="button" class="savedchip__load" data-load-tpl="${i}" title="Összeállítás betöltése">${escHtml(tpl.name)}<small>${tpl.items.length}</small></button>
+      <button type="button" class="savedchip__del" data-del-tpl="${i}" title="Törlés" aria-label="Mentett sablon törlése">×</button>
+    </span>`).join('');
+  host.innerHTML = `
+    <span class="savedsets__head">Mentett összeállítások</span>
+    <div class="savedsets__form">
+      <input type="text" id="saveName" class="input" placeholder="Sablon neve…" maxlength="28" aria-label="Sablon neve">
+      <button type="button" class="btn btn--ghost btn--sm" id="saveTplBtn" ${state.items.length ? '' : 'disabled'}>Mentés</button>
+    </div>
+    ${chips ? `<div class="savedsets__list">${chips}</div>` : ''}`;
 }
 
 function renderBuilder() {
@@ -376,6 +422,9 @@ function moveItem(idx, toIdx) {
 function regenItem(idx) {
   const it = state.items[idx];
   if (!it) return;
+  let k = 0;
+  for (let i = 0; i < idx; i++) if (state.items[i].id === it.id) k++;
+  ink.strokes.delete(`${it.id}-${k}-${Number(it.v) || 0}`);
   it.v = (Number(it.v) || 0) + 1;
   renderOrderList();
   render();
@@ -466,11 +515,16 @@ function measureBase() {
   });
 }
 
+let lastGenKey = null;
+
 function render() {
+  const genKey = [state.level, state.seed, state.side, state.sideKep, state.customWords, state.customMsg].join('|');
+  if (lastGenKey !== null && genKey !== lastGenKey) ink.clear();
+  lastGenKey = genKey;
+
   $('previewStage').innerHTML = sheetHTML({ ...state, editable: true });
   $('printRoot').innerHTML = sheetHTML(state);
 
-  ink.clear();
   ink.attach();
   interactions.attach();
   measureBase();
@@ -478,7 +532,21 @@ function render() {
 
   const pages = $('previewStage').querySelectorAll('.page').length;
   const total = taskJobs(state).length;
-  $('pageInfo').textContent = `${pages} oldal · ${total} feladat · ${LEVELS[state.level]}`;
+  $('pageInfo').textContent = total
+    ? `${pages} oldal · ${total} feladat · ${LEVELS[state.level]}`
+    : `nincs kiválasztott feladat · ${LEVELS[state.level]}`;
+  // üres lapot ne lehessen kinyomtatni, és a megoldókulcs is értelmetlen
+  for (const id of ['topPrintBtn', 'printBtn']) {
+    const btn = $(id);
+    if (!btn) continue;
+    btn.disabled = total === 0;
+    btn.title = total ? 'Nyomtatás / PDF' : 'Előbb válassz legalább egy feladatot';
+  }
+  const ansBtn = $('answers');
+  if (ansBtn) {
+    ansBtn.disabled = total === 0;
+    ansBtn.title = total === 0 ? 'Nincs mit megoldókulcsozni' : '';
+  }
 
   history.replaceState(null, '', '?s=' + encodeState(state) + (location.hash.startsWith('#s=') ? '' : location.hash));
   fitAll();
@@ -599,11 +667,42 @@ function bind() {
       else if (op === 'regen') regenItem(idx);
       else if (op === 'dup') dupItem(idx);
       else if (op === 'del') removeItem(idx);
+      return;
+    }
+
+    if (e.target.id === 'saveTplBtn') {
+      if (!state.items.length) return;
+      const name = ($('saveName')?.value || '').trim() || `Lap (${state.items.length} feladat)`;
+      const next = [{ name: name.slice(0, 28), level: state.level, items: structuredClone(state.items) }, ...loadSavedSets().filter((x) => x.name !== name)];
+      writeSavedSets(next);
+      renderSavedSets();
+      return;
+    }
+
+    const loadTpl = e.target.closest('[data-load-tpl]');
+    if (loadTpl) {
+      const tpl = loadSavedSets()[Number(loadTpl.dataset.loadTpl)];
+      if (!tpl) return;
+      ink.clear();
+      state.items = normalizeItems(tpl.items);
+      if ([1, 2, 3].includes(Number(tpl.level))) state.level = Number(tpl.level);
+      syncForm();
+      render();
+      return;
+    }
+
+    const delTpl = e.target.closest('[data-del-tpl]');
+    if (delTpl) {
+      const idx = Number(delTpl.dataset.delTpl);
+      const arr = loadSavedSets();
+      arr.splice(idx, 1);
+      writeSavedSets(arr);
+      renderSavedSets();
     }
   });
 
   $('controls').addEventListener('change', (e) => {
-    if (e.target.id === 'typeSearch') return;
+    if (e.target.id === 'typeSearch' || e.target.id === 'saveName') return;
     readForm();
     render();
   });
@@ -620,6 +719,7 @@ function bind() {
       renderCatalog();
       return;
     }
+    if (e.target.id === 'saveName') return;
     if (e.target.tagName !== 'INPUT' || e.target.type !== 'text') return;
     clearTimeout(t);
     t = setTimeout(() => { readForm(); render(); }, 220);
@@ -693,8 +793,7 @@ function bind() {
 
   const doPrint = () => window.print();
   $('topPrintBtn')?.addEventListener('click', doPrint);
-  $('printBtn').addEventListener('click', doPrint);
-  $('printBtn2').addEventListener('click', doPrint);
+  $('printBtn')?.addEventListener('click', doPrint);
 
   $('copyLink').addEventListener('click', async () => {
     const url = location.origin + location.pathname + '?s=' + encodeState(state);

@@ -21,7 +21,7 @@ const seqs = (len) => {
 };
 
 /* hány megoldás van a megadott összegekkel és előre kitöltött cellákkal */
-function solutions(vSum, hSum, vLen, hLen, fixedV, fixedH, vi, hi) {
+export function solutions(vSum, hSum, vLen, hLen, fixedV, fixedH, vi, hi) {
   const ok = (seq, fixed) => fixed.every((f) => seq[f.idx] === f.val);
   let n = 0;
   for (const v of seqs(vLen)) {
@@ -157,7 +157,7 @@ export default {
     };
 
     return {
-      model: { v, h, vSum, hSum, vi, hi, vLen, hLen },
+      model: { v, h, vSum, hSum, vi, hi, vLen, hLen, fixedV, fixedH },
       title: 'Számkereszt',
       instruction: 'A vízszintes és a függőleges sor keresztezi egymást. Mindkét sor összege adott; a számjegyek 1–9 közöttiek, és nem ismétlődnek.',
       weight: 1,

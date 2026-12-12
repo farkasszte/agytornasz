@@ -357,6 +357,26 @@ body.workspace{ background:var(--band); height:100vh; overflow:hidden }
 }
 .activeopts{ display:flex; flex-direction:column; gap:10px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line) }
 .activeopts:empty{ display:none }
+.savedsets{ display:flex; flex-direction:column; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line) }
+.savedsets__head{ font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em }
+.savedsets__form{ display:flex; gap:6px }
+.savedsets__form .input{ height:34px; font-size:13px }
+.savedsets__list{ display:flex; flex-wrap:wrap; gap:6px }
+.savedchip{
+  display:inline-flex; align-items:center; gap:2px;
+  border:1px solid var(--line); border-radius:4px; background:#fff; overflow:hidden;
+}
+.savedchip__load{
+  border:0; background:none; padding:4px 8px; font:inherit; font-size:12.5px; color:var(--ink);
+  cursor:pointer; display:inline-flex; align-items:center; gap:5px;
+}
+.savedchip__load small{ font-size:12px; color:var(--muted) }
+.savedchip__load:hover{ background:var(--band) }
+.savedchip__del{
+  border:0; border-left:1px solid var(--line); background:none; padding:4px 7px;
+  font:inherit; font-size:13px; color:var(--muted); cursor:pointer; line-height:1;
+}
+.savedchip__del:hover{ background:#fbe9e7; color:#bd3a2b }
 
 .seg{ display:grid; grid-template-columns:repeat(3,1fr); gap:0; border:1px solid var(--line); border-radius:3px; overflow:hidden; background:#fff }
 .seg label{ display:block; position:relative; border-right:1px solid var(--line) }
@@ -418,11 +438,30 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
   background-size:22px 22px;
   max-height:calc(100vh - 200px); overflow:auto;
 }
-.preview__foot{ padding:12px 16px; font-size:12px; color:var(--muted); background:var(--panel); border-top:1px solid var(--line) }
 .preview__hint{
   padding:10px 16px; font-size:12px; line-height:1.45;
   color:#1a3d96; background:#e9efff; border-top:1px solid #c9d7f5;
 }
+/* üres lap: semmi nincs kijelölve */
+.sheet-body--empty{ display:flex; align-items:center; justify-content:center; }
+.sheet-empty{ max-width:58%; text-align:center; border:1.5px dashed #c9cfc6; border-radius:10px; padding:26px 30px; background:#fbfcf9 }
+.sheet-empty__title{ font-family:var(--font-display, 'Zilla Slab', serif); font-size:19px; font-weight:600; margin:0 0 8px; color:#3b4344 }
+.sheet-empty__text{ font-size:13.5px; line-height:1.55; margin:0; color:#59625f }
+.btn[disabled]{ opacity:.5; cursor:not-allowed }
+
+/* egybetűs bevitel a lapon (fizikai / telefonos billentyűzet) */
+.letterfield{
+  position:fixed; z-index:70; margin:0; padding:0;
+  text-align:center; text-transform:uppercase;
+  font-family:var(--font-text, 'IBM Plex Sans', sans-serif); font-weight:600;
+  color:#14181a; background:#ffffff;
+  border:2px solid #1f4fbf; border-radius:5px;
+  box-shadow:0 6px 18px rgba(20,24,26,.18);
+  outline:none;
+}
+.letterfield:focus{ border-color:#1f4fbf; box-shadow:0 0 0 3px rgba(31,79,191,.18) }
+@media print{ .letterfield{ display:none !important } }
+
 .preview__hint[hidden]{ display:none }
 .check__hint{ font-style:normal; color:var(--muted); font-size:12px; margin-left:6px }
 
@@ -445,16 +484,32 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="merleg"] canvas.ink-task,
 .preview.ink-on .task[data-kind="kereszt"] canvas.ink-task,
 .preview.ink-on .task[data-kind="utvonal"] canvas.ink-task,
+.preview.ink-on .task[data-kind="kodolt"] canvas.ink-task,
+.preview.ink-on .task[data-kind="arnyek"] canvas.ink-task,
+.preview.ink-on .task[data-kind="forgatas"] canvas.ink-task,
+.preview.ink-on .task[data-kind="kakukk"] canvas.ink-task,
 .preview.ink-on .task[data-kind="sudoku"] canvas.ink-task{ pointer-events:none }
 /* a nonogram cellái fill:none-nal készülnek: a belsejük is legyen találat */
 .preview.ink-on .task[data-kind="nonogram"] rect[data-cell]{ pointer-events:all }
+.preview.ink-on .task[data-kind="nonogram"] .task__body > svg{ touch-action:none }
 .preview.ink-on .task[data-kind="tukor"] rect[data-cell]{ cursor:pointer }
 .preview.ink-on .task[data-kind="nonogram"] rect[data-cell],
 .preview.ink-on .task[data-kind="nonogram"] .task__body > svg rect[data-cell]{ cursor:pointer; touch-action:none }
 .preview.ink-on .task[data-kind="szamolj"] [data-blank],
 .preview.ink-on .task[data-kind="merleg"] [data-blank],
 .preview.ink-on .task[data-kind="kereszt"] [data-blank],
-.preview.ink-on .task[data-kind="utvonal"] [data-blank]{ cursor:pointer }
+.preview.ink-on .task[data-kind="utvonal"] [data-blank],
+.preview.ink-on .task[data-kind="arnyek"] [data-blank],
+.preview.ink-on .task[data-kind="kodolt"] [data-blank]{ cursor:pointer }
+.preview.ink-on .task[data-kind="kodolt"] [data-blank]{ cursor:text }
+.preview.ink-on .task[data-kind="kodolt"] [data-blank].is-peer{ fill:#eef3ff; stroke:#1f4fbf; stroke-width:1.8 }
+.preview.ink-on .task[data-kind="kodolt"] [data-blank].is-active-blank{ stroke:#1f4fbf; stroke-width:2.4 }
+.preview.ink-on .task[data-kind="forgatas"] [data-hole],
+.preview.ink-on .task[data-kind="forgatas"] [data-fg-check],
+.preview.ink-on .task[data-kind="kakukk"] [data-kakukk-row]{ cursor:pointer }
+.task .fg-ui{ display:none }
+.preview.ink-on .task[data-kind="forgatas"] .fg-ui{ display:inline }
+@media print{ .fg-ui{ display:none !important } }
 .preview.ink-on .task[data-kind="sorozat"] .seq__blank{ cursor:pointer }
 .preview.ink-on .task[data-kind="szamkereso"] rect[data-cell]{ cursor:crosshair }
 /* az átlátszó cellarács is kapjon mutatót (a fill:transparent nem mindig festett) */

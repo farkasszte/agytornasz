@@ -2,37 +2,44 @@ const CACHE = 'agytornasz-v2';
 
 async function cachePageAndAssets(cache, pageUrl) {
   const res = await fetch(pageUrl, { cache: 'no-cache' });
-  if (!res.ok) return;
+  if (!res.ok) return null;
   const html = await res.text();
   await cache.put(pageUrl, new Response(html, {
     status: res.status,
     statusText: res.statusText,
     headers: res.headers,
   }));
-  const assetUrls = new Set();
+  const live = new Set();
   for (const m of html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)) {
-    assetUrls.add(new URL(m[1], self.location.origin).href);
+    live.add(new URL(m[1], self.location.origin).href);
   }
-  for (const url of assetUrls) {
-    if (await cache.match(url)) continue;
-    try {
-      const aRes = await fetch(url);
-      if (!aRes.ok) continue;
-      await cache.put(url, aRes.clone());
-      if (url.endsWith('.css')) {
+  for (const url of live) {
+    let aRes = await cache.match(url);
+    if (!aRes) {
+      try {
+        const fetched = await fetch(url);
+        if (!fetched.ok) continue;
+        await cache.put(url, fetched.clone());
+        aRes = fetched;
+      } catch { continue; }
+    }
+    if (url.endsWith('.css') && aRes) {
+      try {
         const css = await aRes.text();
         for (const fm of css.matchAll(/url\(([^)]+\.woff2)\)/g)) {
           const fontPath = fm[1].replace(/^["']|["']$/g, '');
           const fontUrl = new URL(fontPath, url).href;
+          live.add(fontUrl);
           if (await cache.match(fontUrl)) continue;
           try {
             const fRes = await fetch(fontUrl);
             if (fRes.ok) await cache.put(fontUrl, fRes);
           } catch { /* egyes fontok figyelmen kívül hagyása */ }
         }
-      }
-    } catch { /* egyes assetek figyelmen kívül hagyása */ }
+      } catch { /* css olvasási hiba */ }
+    }
   }
+  return live;
 }
 
 self.addEventListener('install', (event) => {
@@ -40,8 +47,17 @@ self.addEventListener('install', (event) => {
     const cache = await caches.open(CACHE);
     await cache.addAll(['/manifest.webmanifest', '/icon.svg']);
     try {
-      await cachePageAndAssets(cache, '/');
-      await cachePageAndAssets(cache, '/muhely/');
+      const a = await cachePageAndAssets(cache, '/');
+      const b = await cachePageAndAssets(cache, '/muhely/');
+      if (a && b) {
+        const live = new Set([...a, ...b]);
+        for (const req of await cache.keys()) {
+          const u = new URL(req.url);
+          if (u.pathname.startsWith('/assets/') && !live.has(u.href)) {
+            await cache.delete(req);
+          }
+        }
+      }
     } catch { /* offline telepítésnél az alapprecache marad */ }
     self.skipWaiting();
   })());
