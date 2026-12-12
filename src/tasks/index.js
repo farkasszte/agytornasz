@@ -21,6 +21,8 @@ import buvos from './buvos.js';
 import nyomozas from './nyomozas.js';
 import terkep from './terkep.js';
 import szinminta from './szinminta.js';
+import szinkez from './szinkez.js';
+import ora from './ora.js';
 
 /* A szám–betű vonal két külön típus (a sorrend nem beállítás, hanem a
    feladat természete), és a tükörrajz is kettévált: négyzetek tükrözése
@@ -114,7 +116,9 @@ export const TASK_LIST = [
   { ...nyomozas, cat: 'logika', weight: 1 },
   { ...terkep, cat: 'eszleles', weight: 1 },
   { ...szinminta, cat: 'eszleles', weight: 1 },
-];
+  { ...szinkez, cat: 'mozgas', weight: 1 },
+  { ...ora, cat: 'logika', weight: 1 },
+].sort((a, b) => a.name.localeCompare(b.name, 'hu-HU'));
 
 export const TASKS = Object.fromEntries(TASK_LIST.map((t) => [t.id, t]));
 
@@ -177,4 +181,8 @@ export const ICONS = {
     '<rect x="3" y="3" width="18" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke="currentColor" stroke-width="1.1"/><circle cx="12" cy="12" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 5l2 2M7 5l-2 2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
   szinminta:
     '<rect x="3" y="3" width="8" height="8" rx="1" fill="currentColor"/><rect x="13" y="3" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="13" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="13" width="8" height="8" rx="1" fill="currentColor" opacity=".45"/>',
+  szinkez:
+    '<circle cx="6.5" cy="8.5" r="3" fill="currentColor"/><rect x="10.8" y="3" width="2.4" height="18" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M17.5 13.5l3 5.5h-6z" fill="currentColor"/>',
+  ora:
+    '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
 };

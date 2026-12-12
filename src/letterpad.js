@@ -32,14 +32,17 @@ export function openLetterPad(anchor, opts = {}) {
   input.setAttribute('enterkeyhint', onNext ? 'next' : 'done');
   input.value = String(value || '');
 
-  // a mező a lap adott négyzetére ül, kicsit nagyobb találati felülettel
-  const size = Math.max(30, Math.min(56, rect.height + 10));
-  const w = Math.max(size, Math.min(rect.width + 10, 76));
+  // a mező a lap adott négyzetére ül; pinTop esetén a felső él a célponthoz igazodik,
+  // így nem takarja el a fölötte álló jelképet (pl. jelkódnál)
+  const pad = opts.minSize ? 4 : 10;
+  const size = Math.max(opts.minSize || 30, Math.min(56, rect.height + pad));
+  const w = Math.max(size, Math.min(rect.width + pad, 76));
   input.style.width = `${Math.round(w)}px`;
   input.style.height = `${Math.round(size)}px`;
   input.style.fontSize = `${Math.round(size * 0.62)}px`;
   const left = Math.max(8, Math.min(rect.left + rect.width / 2 - w / 2, window.innerWidth - w - 8));
-  const top = Math.max(8, Math.min(rect.top + rect.height / 2 - size / 2, window.innerHeight - size - 8));
+  const rawTop = opts.pinTop ? rect.top - 1 : rect.top + rect.height / 2 - size / 2;
+  const top = Math.max(8, Math.min(rawTop, window.innerHeight - size - 8));
   input.style.left = `${Math.round(left)}px`;
   input.style.top = `${Math.round(top)}px`;
 

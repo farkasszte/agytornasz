@@ -94,8 +94,8 @@ export class Interactions {
       c.setAttribute('stroke', 'none');
       c.setAttribute('stroke-width', '0');
     });
-    // nonogram, kakukk, különbség, térkép, színminta és jelkód jelölések törlése
-    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover]').forEach((el) => el.remove());
+    // nonogram, kakukk, különbség, térkép, színminta, színkéz és jelkód jelölések törlése
+    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover],[data-sk-mark]').forEach((el) => el.remove());
     root.querySelectorAll('[data-blank],[data-jblank]').forEach((el) => el.classList.remove('is-peer', 'is-active-blank'));
     root.querySelectorAll('[data-jblank] i').forEach((el) => {
       el.textContent = '';
@@ -152,6 +152,7 @@ export class Interactions {
       else if (kind === 'nyomozas') this._nyomozas(task);
       else if (kind === 'terkep') this._terkep(task);
       else if (kind === 'szinminta') this._szinminta(task);
+      else if (kind === 'szinkez') this._szinkez(task);
       else if (kind === 'jelkod') this._jelkod(task);
       this._blanks(task); // a szám- és betűbeírós mezők (számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék, bűvös)
       this._bindA11y(task); // billentyűzetes fókusz és Enter/Space aktiválás
@@ -1080,8 +1081,10 @@ export class Interactions {
         this._pushUndo(() => { paint(el, prev); check(); });
       };
       setPeers(el.dataset.sym ?? '', el);
-      openLetterPad(el, {
+      openLetterPad(iEl || el, {
         value: iEl?.textContent || '',
+        minSize: 22,
+        pinTop: true,
         onCommit: apply,
         onNext: () => {
           const next = findNextEmpty(el);
@@ -1574,10 +1577,155 @@ export class Interactions {
     );
   }
 
+  /* ── szín és forma: kétkezes szín + forma párosítás lépésről lépésre ── */
+  _szinkez(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const steps = [...svg.querySelectorAll('[data-sk-step]')];
+    const lefts = [...svg.querySelectorAll('[data-sk-left]')];
+    const rights = [...svg.querySelectorAll('[data-sk-right]')];
+    const pill = svg.querySelector('[data-sk-pill]');
+    const msg = svg.querySelector('[data-sk-msg]');
+    if (!steps.length || !lefts.length || !rights.length) return;
+
+    let doneCount = 0;
+    let pickLeft = null;
+    let pickRight = null;
+    let mismatch = false;
+
+    const ring = (cx, cy, r, col) => {
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', String(cx));
+      c.setAttribute('cy', String(cy));
+      c.setAttribute('r', String(r));
+      c.setAttribute('fill', 'none');
+      c.setAttribute('stroke', col);
+      c.setAttribute('stroke-width', '4');
+      c.setAttribute('pointer-events', 'none');
+      c.setAttribute('data-sk-mark', '1');
+      return c;
+    };
+
+    const refresh = () => {
+      svg.querySelectorAll('[data-sk-mark]').forEach((el) => el.remove());
+      const rowH = (540 - 28) / steps.length;
+
+      steps.forEach((st, idx) => {
+        const cy = Number(st.dataset.cy);
+        if (idx < doneCount) {
+          st.setAttribute('opacity', '0.45');
+          const chk = document.createElementNS(NS, 'path');
+          chk.setAttribute('d', `M458 ${(cy + 1).toFixed(1)} l5 5 l10 -11`);
+          chk.setAttribute('fill', 'none');
+          chk.setAttribute('stroke', OK);
+          chk.setAttribute('stroke-width', '3');
+          chk.setAttribute('stroke-linecap', 'round');
+          chk.setAttribute('stroke-linejoin', 'round');
+          chk.setAttribute('pointer-events', 'none');
+          chk.setAttribute('data-sk-mark', 'done');
+          svg.appendChild(chk);
+        } else {
+          st.removeAttribute('opacity');
+          if (idx === doneCount) {
+            const box = document.createElementNS(NS, 'rect');
+            box.setAttribute('x', '452');
+            box.setAttribute('y', String((cy - rowH * 0.45).toFixed(1)));
+            box.setAttribute('width', '96');
+            box.setAttribute('height', String((rowH * 0.9).toFixed(1)));
+            box.setAttribute('rx', '10');
+            box.setAttribute('fill', 'none');
+            box.setAttribute('stroke', mismatch ? BAD : INK);
+            box.setAttribute('stroke-width', '2.6');
+            box.setAttribute('pointer-events', 'none');
+            box.setAttribute('data-sk-mark', 'cur');
+            svg.appendChild(box);
+          }
+        }
+      });
+
+      const pickCol = mismatch ? BAD : INK;
+      if (pickLeft != null) {
+        const el = lefts.find((l) => Number(l.dataset.skLeft) === pickLeft);
+        if (el) svg.appendChild(ring(el.dataset.cx, el.dataset.cy, Number(el.dataset.r) + 7, pickCol));
+      }
+      if (pickRight != null) {
+        const el = rights.find((r) => Number(r.dataset.skRight) === pickRight);
+        if (el) svg.appendChild(ring(el.dataset.cx, el.dataset.cy, Number(el.dataset.r) + 8, pickCol));
+      }
+
+      if (pill && msg) {
+        if (doneCount >= steps.length) {
+          pill.setAttribute('fill', '#e7f5eb');
+          pill.setAttribute('stroke', OK);
+          msg.setAttribute('style', `fill:${OK}`);
+          msg.textContent = `Kész! Mind a ${steps.length} lépés megvan!`;
+        } else if (mismatch) {
+          pill.setAttribute('fill', '#fbe9e7');
+          pill.setAttribute('stroke', BAD);
+          msg.setAttribute('style', `fill:${BAD}`);
+          msg.textContent = 'Nem egyezik — próbáld újra!';
+        } else {
+          pill.setAttribute('fill', '#eef3ff');
+          pill.setAttribute('stroke', INK);
+          msg.setAttribute('style', `fill:${INK}`);
+          msg.textContent = `${doneCount + 1}. lépés: válassz egy színt és egy formát!`;
+        }
+      }
+    };
+
+    const snapshot = () => ({ doneCount, pickLeft, pickRight, mismatch });
+    const apply = (st) => {
+      doneCount = Number(st.doneCount) || 0;
+      pickLeft = st.pickLeft ?? null;
+      pickRight = st.pickRight ?? null;
+      mismatch = !!st.mismatch;
+      refresh();
+    };
+
+    this._resetters.push(() => apply({ doneCount: 0, pickLeft: null, pickRight: null, mismatch: false }));
+    refresh();
+
+    const onSelect = (side, val) => {
+      if (!this.active || doneCount >= steps.length) return;
+      const prev = snapshot();
+      if (mismatch) {
+        pickLeft = null;
+        pickRight = null;
+        mismatch = false;
+      }
+      if (side === 'L') pickLeft = pickLeft === val ? null : val;
+      else pickRight = pickRight === val ? null : val;
+
+      if (pickLeft != null && pickRight != null) {
+        const cur = steps[doneCount];
+        if (pickLeft === Number(cur.dataset.c) && pickRight === Number(cur.dataset.s)) {
+          doneCount++;
+          pickLeft = null;
+          pickRight = null;
+          mismatch = false;
+        } else {
+          mismatch = true;
+        }
+      }
+      refresh();
+      this._pushUndo(() => apply(prev));
+    };
+
+    lefts.forEach((el) => el.addEventListener('click', () => onSelect('L', Number(el.dataset.skLeft))));
+    rights.forEach((el) => el.addEventListener('click', () => onSelect('R', Number(el.dataset.skRight))));
+
+    this._reg(
+      task,
+      () => (doneCount > 0 || pickLeft != null || pickRight != null ? snapshot() : null),
+      (st) => { if (st && typeof st === 'object') apply(st); }
+    );
+  }
+
   /* ── billentyűzetes fókusz és Enter/Space aktiválás ── */
   _bindA11y(task) {
     const targets = task.querySelectorAll(
-      'rect[data-cell]:not([data-given="1"]), [data-blank], [data-jblank], [data-hole], [data-fg-check], [data-kakukk-row], [data-diff-cell], [data-pz-cell], [data-map-cell], [data-map-check], [data-sm-vertex], [data-sm-card], .seq__blank'
+      'rect[data-cell]:not([data-given="1"]), [data-blank], [data-jblank], [data-hole], [data-fg-check], [data-kakukk-row], [data-diff-cell], [data-pz-cell], [data-map-cell], [data-map-check], [data-sm-vertex], [data-sm-card], [data-sk-left], [data-sk-right], .seq__blank'
     );
     for (const el of targets) {
       if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
@@ -1616,7 +1764,8 @@ export class Interactions {
       node.setAttribute('pointer-events', 'none');
       node.setAttribute('data-user', '1');
       node.setAttribute('data-blank-for', id);
-      node.textContent = String(v);
+      const rawStr = String(v);
+      node.textContent = el.dataset.pad === '2' && /^\d$/.test(rawStr) ? `0${rawStr}` : rawStr;
       if (!t) svg.appendChild(node);
     };
 
@@ -1685,11 +1834,13 @@ export class Interactions {
         });
         return;
       }
+      const min = el.dataset.min != null ? Number(el.dataset.min) : 0;
+      const max = el.dataset.max != null ? Number(el.dataset.max) : 99;
       openNumberPad(el, {
-        min: 0,
-        max: 99,
-        value: t ? Number(t.textContent) : 0,
-        title: 'Válasz',
+        min,
+        max,
+        value: t ? Number(t.textContent) : min,
+        title: el.dataset.title || 'Válasz',
         onCommit: apply,
       });
     };

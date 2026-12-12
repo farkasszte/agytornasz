@@ -485,8 +485,8 @@ for (const id of ['trail', 'trail-letter']) {
     head: {},
   });
   const units = sheet.pages.flat();
-  const gridHtml = units[0].body(false);
-  const kepHtml = units[1].body(false);
+  const gridHtml = units.find((u) => u.id === 'tukor').body(false);
+  const kepHtml = units.find((u) => u.id === 'tukor-kep').body(false);
   const gridCols = [...gridHtml.matchAll(/data-cell="\d+,(\d+)"/g)].map((m) => Number(m[1]));
   if (!gridCols.length || !gridCols.every((c) => c >= 5)) fail('tükör side=left: kitöltendő cella nem a jobb oldalon van');
   const kepX = Number((kepHtml.match(/<svg x="([\d.]+)"[^>]*overflow="hidden"/) || [])[1]);
@@ -623,7 +623,7 @@ for (const id of ['trail', 'trail-letter']) {
 
 /* ── az új típusok determinizmusa és szerkezeti ellenőrzései ── */
 {
-  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt', 'tukor-atlo', 'kulonbseg', 'buvos', 'nyomozas', 'terkep', 'szinminta'];
+  const NEW = ['szamolj', 'kakukk', 'arnyek', 'forgatas', 'utvonal', 'kodolt', 'nonogram', 'merleg', 'kereszt', 'tukor-atlo', 'kulonbseg', 'buvos', 'nyomozas', 'terkep', 'szinminta', 'szinkez', 'ora'];
 
   // 1) determinizmus: ugyanaz a seed kétszer ugyanazt a lapot adja
   for (const id of NEW) {
@@ -952,6 +952,26 @@ for (const id of ['trail', 'trail-letter']) {
   }
 }
 
+/* ── szín és forma: minden lépés színe és formája szerepel a két oldalon ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = task('szinkez').build(new Rng(`skz|${seed}|${level}`), level);
+      const m = b.model;
+      const lSet = new Set(m.leftOrder);
+      const rSet = new Set(m.rightOrder);
+      for (const st of m.steps) {
+        if (!lSet.has(st.c)) fail(`szinkez L${level}/${seed}: hiányzó bal szín (${st.c})`);
+        if (!rSet.has(st.s)) fail(`szinkez L${level}/${seed}: hiányzó jobb forma (${st.s})`);
+      }
+      const html = b.body(false);
+      if ((html.match(/data-sk-step="/g) || []).length !== m.stepCount) fail(`szinkez L${level}/${seed}: hibás lépésszám`);
+      const bw = task('szinkez').build(new Rng(`skz|${seed}|${level}`), level, { color: false }).body(false);
+      if (!bw.includes('<pattern ')) fail(`szinkez L${level}/${seed}: hiányzó FF mintázat`);
+    }
+  }
+}
+
 /* ── QR-kód generátor: keresőminták, időzítősor és SVG ── */
 {
   for (const url of ['https://agytorna.hu/muhely/?s=abc', 'https://agytorna.hu/muhely/?s=' + 'x'.repeat(210)]) {
@@ -987,6 +1007,93 @@ for (const id of ['trail', 'trail-letter']) {
       const html = b.body(false);
       for (const mt of html.matchAll(/ y="([\d.]+)"/g)) {
         if (+mt[1] > 630) fail(`mérleg L${level}/${seed}: kifut a lapról (y=${mt[1]})`);
+      }
+    }
+  }
+}
+
+/* ── tükörkép saját raszterképpel: felezés és méretezés ── */
+{
+  const customImage = { src: 'data:image/png;base64,AAA', w: 400, h: 300, name: 'Minta' };
+  const l80 = task('tukor-kep').build(new Rng('tkc1'), 2, { side: 'left', customImage, customImageScale: 80 });
+  const r80 = task('tukor-kep').build(new Rng('tkc2'), 2, { side: 'right', customImage, customImageScale: 80 });
+  const l40 = task('tukor-kep').build(new Rng('tkc3'), 2, { side: 'left', customImage, customImageScale: 40 });
+  const lHtml = l80.body(false);
+  const rHtml = r80.body(false);
+  const lAns = l80.body(true);
+  const lBox = lHtml.match(/<svg x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="([\d.]+)" overflow="hidden"><image /);
+  const rBox = rHtml.match(/<svg x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="([\d.]+)" overflow="hidden"><image /);
+  const sBox = l40.body(false).match(/<svg x="[\d.]+" y="[\d.]+" width="([\d.]+)" height="([\d.]+)" overflow="hidden"><image /);
+  if (!lBox || !rBox || !sBox) fail('tükörkép saját kép: hiányzó vágott <image> elem');
+  else {
+    if (Math.abs(Number(lBox[1]) + Number(lBox[2]) - 500) > 0.2) fail(`tükörkép bal saját kép nem a tengelyig ér (${lBox[1]}+${lBox[2]})`);
+    if (Math.abs(Number(rBox[1]) - 500) > 0.2) fail(`tükörkép jobb saját kép nem a tengelytől indul (${rBox[1]})`);
+    if (Math.abs(Number(sBox[1]) * 2 - Number(lBox[2])) > 0.2) fail(`tükörkép méretezés aránytalan (${sBox[1]} vs ${lBox[2]})`);
+  }
+  if ((lAns.match(/<image /g) || []).length !== 2 || !lAns.includes('scale(-1 1)')) {
+    fail('tükörkép saját kép: megoldókulcs nem tükrözi a képet');
+  }
+}
+
+/* ── feladatonkénti egyedi üzenet / szólista + sorrendtartás ── */
+{
+  const sA = buildSheet({
+    items: [
+      { id: 'jelkod', v: 0, m: 'ELSŐ ÜZENET' },
+      { id: 'kodolt', v: 0, m: 'MÁSODIK TITOK' },
+      { id: 'jelkod', v: 1, m: 'HARMADIK JEL' },
+    ],
+    level: 2,
+    seed: 55,
+    head: {},
+  });
+  const uA = sA.pages.flat();
+  const ansOf = (u) => [...u.body(true).matchAll(/<i>([^<]+)<\/i>/g)].map((m) => m[1]).join('');
+  const a0 = ansOf(uA[0]);
+  const a2 = ansOf(uA[2]);
+  if (!a0.includes('ELSŐ') || !a2.includes('HARMADIK') || a0 === a2) {
+    fail(`jelkód egyedi üzenetek ütköztek/hibásak: "${a0}" vs "${a2}"`);
+  }
+  const kAns = [...uA[1].body(true).matchAll(/<text[^>]*font-weight="600"[^>]*>([A-ZÁÉÍÓÖŐÚÜŰ])<\/text>/g)].map((m) => m[1]).join('');
+  if (!kAns.includes('MÁSODIK')) fail(`kódolt egyedi üzenet hibás: "${kAns}"`);
+
+  // átrendezve a szövegek kövessék a saját feladatukat
+  const sB = buildSheet({
+    items: [
+      { id: 'jelkod', v: 1, m: 'HARMADIK JEL' },
+      { id: 'kodolt', v: 0, m: 'MÁSODIK TITOK' },
+      { id: 'jelkod', v: 0, m: 'ELSŐ ÜZENET' },
+    ],
+    level: 2,
+    seed: 55,
+    head: {},
+  });
+  const uB = sB.pages.flat();
+  if (!ansOf(uB[0]).includes('HARMADIK') || !ansOf(uB[2]).includes('ELSŐ')) {
+    fail('átrendezés után a feladatszintű egyedi üzenet nem követte a feladatot');
+  }
+}
+
+/* ── analóg óra: legalább 6 óra, érvényes óra/perc és két mező óránként ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = task('ora').build(new Rng(`ora|${seed}|${level}`), level);
+      const m = b.model;
+      if (m.clocks.length < 6) fail(`óra L${level}/${seed}: kevés óra (${m.clocks.length})`);
+      const seen = new Set();
+      for (const cl of m.clocks) {
+        if (cl.h < 1 || cl.h > 12 || cl.m < 0 || cl.m > 59) fail(`óra L${level}/${seed}: érvénytelen idő (${cl.h}:${cl.m})`);
+        if (level === 1 && cl.m !== 0 && cl.m !== 30) fail(`óra L1/${seed}: ${cl.m} nem egész/fél`);
+        if (level === 2 && cl.m % 5 !== 0) fail(`óra L2/${seed}: ${cl.m} nem 5 perces`);
+        seen.add(`${cl.h}:${cl.m}`);
+      }
+      if (seen.size !== m.clocks.length) fail(`óra L${level}/${seed}: ismétlődő időpont`);
+      const html = b.body(false);
+      const blanks = (html.match(/data-blank="1"/g) || []).length;
+      if (blanks !== m.clocks.length * 2) fail(`óra L${level}/${seed}: ${blanks} mező (${m.clocks.length * 2} helyett)`);
+      for (const mt of html.matchAll(/ y="([\d.]+)"/g)) {
+        if (+mt[1] > 630) fail(`óra L${level}/${seed}: kifut a lapról (y=${mt[1]})`);
       }
     }
   }

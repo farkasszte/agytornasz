@@ -152,7 +152,7 @@ try {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
   const stateParam = encodeURIComponent(JSON.stringify({
-    i: ['kodolt', 'jelkod', 'nonogram', 'forgatas', 'kakukk', 'arnyek', 'kulonbseg', 'buvos', 'nyomozas', 'terkep', 'szinminta', 'tukor-kep'],
+    i: ['kodolt', 'jelkod', 'nonogram', 'forgatas', 'kakukk', 'arnyek', 'kulonbseg', 'buvos', 'nyomozas', 'terkep', 'szinminta', 'szinkez', 'ora', 'tukor-kep'],
     a: 0,
   }));
   const url = `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${stateParam}`;
@@ -202,6 +202,9 @@ try {
       terkepCell: Boolean(mid('[data-kind="terkep"] [data-map-cell]')?.hasAttribute('data-map-cell')),
       terkepBtn: Boolean(mid('[data-kind="terkep"] [data-map-check]')?.closest?.('[data-map-check]')),
       szinminta: Boolean(mid('[data-kind="szinminta"] [data-sm-vertex]')?.hasAttribute('data-sm-vertex')),
+      szinkezL: Boolean(mid('[data-kind="szinkez"] [data-sk-left]')?.hasAttribute('data-sk-left')),
+      szinkezR: Boolean(mid('[data-kind="szinkez"] [data-sk-right]')?.hasAttribute('data-sk-right')),
+      ora: Boolean(mid('[data-kind="ora"] [data-blank]')?.hasAttribute('data-blank')),
     };
   });
   for (const [k, ok] of Object.entries(hits)) assert(ok, `elementFromPoint elakadt ennél: ${k}`);
@@ -224,9 +227,21 @@ try {
   const kVals = await cdp.eval(() => [...document.querySelectorAll('#previewStage [data-kind="kodolt"] text[data-user="1"]')].map((e) => e.textContent));
   assert(kVals.join(',') === 'A,B', `kodolt gyors gépelés hibás: ${kVals.join(',')}`);
 
-  // 4) Jelkód gépelés
+  // 4) Jelkód gépelés (a mező ne takarja el a fölötte álló jelképet)
   const jPt = await centerOf('[data-kind="jelkod"] [data-jblank]');
   await cdp.mouseClick(jPt.x, jPt.y);
+  const jCheck = await cdp.eval(() => {
+    const lf = document.querySelector('.letterfield')?.getBoundingClientRect();
+    const sym = document.querySelector('#previewStage [data-kind="jelkod"] [data-jblank] svg')?.getBoundingClientRect();
+    return {
+      hasLf: Boolean(lf),
+      hasSym: Boolean(sym),
+      lfTop: lf ? Math.round(lf.top) : null,
+      lfH: lf ? Math.round(lf.height) : null,
+      symBot: sym ? Math.round(sym.bottom) : null,
+    };
+  });
+  assert(jCheck.hasLf && jCheck.hasSym && (jCheck.symBot - jCheck.lfTop) <= 2, `jelkod input kitakarja a jelképet: ${JSON.stringify(jCheck)}`);
   await cdp.keyChar('k');
   await cdp.keyCode('Enter', 'Enter', 13);
   const jVal = await cdp.eval(() => document.querySelector('#previewStage [data-kind="jelkod"] [data-jblank] i')?.textContent);
@@ -299,6 +314,89 @@ try {
   await cdp.mouseClick(smPt.x, smPt.y);
   assert(await cdp.eval(() => Boolean(document.querySelector('#previewStage [data-kind="szinminta"] [data-sm-mark]'))), 'színminta kattintás nem jelölt');
 
+  // 7d) Szín és forma: 1. lépés helyes bal+jobb párosítása
+  const skPair = await cdp.eval(() => {
+    const s0 = document.querySelector('#previewStage [data-kind="szinkez"] [data-sk-step="0"]');
+    return { c: s0.dataset.c, s: s0.dataset.s };
+  });
+  const skLPt = await centerOf(`[data-kind="szinkez"] [data-sk-left="${skPair.c}"]`);
+  await cdp.mouseClick(skLPt.x, skLPt.y);
+  const skRPt = await centerOf(`[data-kind="szinkez"] [data-sk-right="${skPair.s}"]`);
+  await cdp.mouseClick(skRPt.x, skRPt.y);
+  const skMsg = await cdp.eval(() => document.querySelector('#previewStage [data-kind="szinkez"] [data-sk-msg]')?.textContent);
+  assert(skMsg?.includes('2. lépés'), `szín és forma 1. lépés nem lépett tovább: ${skMsg}`);
+
+  // 7e) Tükörkép saját raszterkép feltöltése, felezése és méretezése
+  await cdp.eval(async () => {
+    const cv = document.createElement('canvas');
+    cv.width = 80; cv.height = 60;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#1f4fbf'; ctx.fillRect(0, 0, 40, 60);
+    ctx.fillStyle = '#c2402a'; ctx.fillRect(40, 0, 40, 60);
+    const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], 'tesztkep.png', { type: 'image/png' }));
+    const inp = document.getElementById('tukorKepFile');
+    inp.files = dt.files;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await Bun.sleep(250);
+  const hasCustom = await cdp.eval(() => ({
+    w: Number(document.querySelector('#previewStage [data-kind="tukor-shape"] image')?.getAttribute('width') || 0),
+    slider: Boolean(document.getElementById('tukorKepScale')),
+  }));
+  const w80 = hasCustom.w;
+  assert(w80 > 100 && hasCustom.slider, `tükörkép saját kép nem jelent meg: ${JSON.stringify(hasCustom)}`);
+  await cdp.eval(() => {
+    const rng = document.getElementById('tukorKepScale');
+    rng.value = '40';
+    rng.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const w40 = await cdp.eval(() => Number(document.querySelector('#previewStage [data-kind="tukor-shape"] image')?.getAttribute('width') || 0));
+  assert(w40 > 0 && Math.abs(w40 * 2 - w80) < 2, `tükörkép csúszka nem méretezte a képet: ${w40} vs ${w80}`);
+  await cdp.eval(() => { document.getElementById('tukorKepClear')?.click(); });
+  assert(await cdp.eval(() => !document.querySelector('#previewStage [data-kind="tukor-shape"] image')), 'tükörkép törlés nem állította vissza az ábrát');
+
+  // 7f) Külön egyedi titkos üzenetek (kodolt #1 vs jelkod #2) + sorrend-csere megtartja a szöveget
+  await cdp.eval(() => {
+    const i0 = document.querySelector('[data-item-msg="0"]');
+    const i1 = document.querySelector('[data-item-msg="1"]');
+    if (!i0 || !i1) throw new Error('Hiányzó per-task data-item-msg mezők');
+    i0.value = 'ELSŐ SOR';
+    i0.dispatchEvent(new Event('input', { bubbles: true }));
+    i1.value = 'MÁSODIK SOR';
+    i1.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await Bun.sleep(300);
+  await cdp.eval(() => {
+    document.querySelector('[data-item-act="down"][data-idx="0"]')?.click();
+  });
+  const movedCheck = await cdp.eval(() => ({
+    msg0: document.querySelector('[data-item-msg="0"]')?.value,
+    msg1: document.querySelector('[data-item-msg="1"]')?.value,
+    firstKind: document.querySelector('#previewStage .task')?.dataset.kind,
+  }));
+  assert(
+    movedCheck.msg0 === 'MÁSODIK SOR' && movedCheck.msg1 === 'ELSŐ SOR' && movedCheck.firstKind === 'jelkod',
+    `sorrendcsere nem tartotta meg a feladathoz kötött egyedi szöveget: ${JSON.stringify(movedCheck)}`
+  );
+  // visszaállítjuk eredeti sorrendre és üresre a további lépésekhez
+  await cdp.eval(() => {
+    document.querySelector('[data-item-act="up"][data-idx="1"]')?.click();
+    const i0 = document.querySelector('[data-item-msg="0"]');
+    const i1 = document.querySelector('[data-item-msg="1"]');
+    i0.value = ''; i0.dispatchEvent(new Event('change', { bubbles: true }));
+    i1.value = ''; i1.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  // 7g) Analóg óra: perc mezőbe 5 beírása -> 05 formátum
+  const oPt = await centerOf('[data-kind="ora"] [data-blank][data-pad="2"]');
+  await cdp.mouseClick(oPt.x, oPt.y);
+  await cdp.keyChar('5');
+  await cdp.keyCode('Enter', 'Enter', 13);
+  const oVal = await cdp.eval(() => document.querySelector('#previewStage [data-kind="ora"] text[data-user="1"]')?.textContent);
+  assert(oVal === '05', `analóg óra percformázás hibás: ${oVal}`);
+
   // 8) Szabadkézi vonal + kitöltött nyomtatás + helyi mentés F5 után
   const cBox = await centerOf('[data-kind="tukor-shape"] canvas.ink-task');
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cBox.x - 30, y: cBox.y });
@@ -354,8 +452,26 @@ try {
     'tanulói módban nem működik a közvetlen kitöltés'
   );
 
+  // 10) URL elfedés: az egyedi üzenet nem olvasható ki szabad szemmel a ?s=... paraméterből, de visszafejtődik
+  await cdp.send('Page.navigate', {
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: [{ id: 'jelkod', m: 'TITKOS ÜZENET' }] }))}`,
+  });
+  await Bun.sleep(700);
+  const obfCheck = await cdp.eval(() => ({
+    search: location.search,
+    keyCount: document.querySelectorAll('#previewStage [data-kind="jelkod"] [data-jblank]').length,
+  }));
+  assert(
+    obfCheck.search.includes('?s=z') && !obfCheck.search.includes('TITKOS') && obfCheck.keyCount === 12,
+    `URL elfedés hibás: ${JSON.stringify(obfCheck)}`
+  );
+  await cdp.send('Page.reload');
+  await Bun.sleep(700);
+  const decodedMsg = await cdp.eval(() => document.querySelector('[data-item-msg="0"]')?.value);
+  assert(decodedMsg === 'TITKOS ÜZENET', `z-kódolt URL visszafejtés hibás: ${decodedMsg}`);
+
   ws.close();
-  console.log('UI füstteszt rendben (12 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
+  console.log('UI füstteszt rendben (14 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
 } finally {
   try { browser?.kill(); } catch {}
   try { preview.kill(); } catch {}

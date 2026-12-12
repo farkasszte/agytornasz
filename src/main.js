@@ -2,6 +2,8 @@ import { TASK_LIST, TASKS, CATEGORIES, ICONS } from './tasks/index.js';
 import { sheetHTML, LEVELS, MAX_TASKS, MAX_PER_TYPE, taskJobs, packPages } from './sheet.js';
 import { InkLayer } from './ink.js';
 import { Interactions } from './interact.js';
+import { esc } from './svg.js';
+import { hash32, mulberry32 } from './rng.js';
 import { inject } from '@vercel/analytics';
 
 const $ = (id) => document.getElementById(id);
@@ -21,12 +23,92 @@ const DEFAULT = {
   head: { name: '', date: '', group: '' },
   customWords: '',
   customMsg: '',
+  customImage: null,
+  customImageScale: 80,
 };
+
+const CUSTOM_IMG_KEY = 'agytornasz.kep.v1';
+
+function loadSavedImage() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_IMG_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (d?.img?.src && d.img.w > 0 && d.img.h > 0) return d;
+  } catch { /* figyelmen kívül hagyjuk */ }
+  return null;
+}
+
+function saveCustomImage() {
+  try {
+    if (!state.customImage) {
+      localStorage.removeItem(CUSTOM_IMG_KEY);
+      return;
+    }
+    localStorage.setItem(CUSTOM_IMG_KEY, JSON.stringify({
+      img: state.customImage,
+      scale: state.customImageScale,
+    }));
+  } catch { /* túl nagy kép vagy tiltott tárhely */ }
+}
+
+function loadRasterImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxSide = 900;
+        const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+        const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        let src = canvas.toDataURL('image/png');
+        if (src.length > 450000) {
+          // nagyobb fotónál fehér alapon tömörített JPEG-re váltunk
+          const flat = document.createElement('canvas');
+          flat.width = w;
+          flat.height = h;
+          const fctx = flat.getContext('2d');
+          fctx.fillStyle = '#ffffff';
+          fctx.fillRect(0, 0, w, h);
+          fctx.drawImage(canvas, 0, 0);
+          src = flat.toDataURL('image/jpeg', 0.88);
+        }
+        const name = (file.name || '').replace(/\.[^.]+$/, '').replace(/[<>"'`&]/g, '').trim().slice(0, 32);
+        resolve({ src, w, h, name });
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Nem sikerult betolteni a kepet'));
+    };
+    img.src = url;
+  });
+}
 
 /* ── állapot ─────────────────────────────────────────────── */
 function encodeState(s) {
   const obj = {
-    i: (s.items || []).map((it) => (it.v ? `${it.id}~${it.v}` : it.id)),
+    i: (s.items || []).map((it) => {
+      const m = typeof it.m === 'string' ? it.m.trim() : '';
+      const w = typeof it.w === 'string' ? it.w.trim() : '';
+      const v = Number(it.v) || 0;
+      if (!m && !w) return v ? `${it.id}~${v}` : it.id;
+      const entry = { id: it.id };
+      if (v) entry.v = v;
+      if (m) entry.m = m;
+      if (w) entry.w = w;
+      return entry;
+    }),
   };
 
   if (s.level !== DEFAULT.level) obj.l = s.level;
@@ -47,7 +129,29 @@ function encodeState(s) {
   const cm = (s.customMsg || '').trim();
   if (cm) obj.cm = cm;
 
-  return encodeURIComponent(JSON.stringify(obj));
+  // Kompakt, szabad szemmel nem olvasható URL-kódolás (UTF-8 → maszkolt bájtfolyam → base64url)
+  const rawJson = JSON.stringify(obj);
+  const bytes = new TextEncoder().encode(rawJson);
+  const salt = hash32(rawJson) & 0xff;
+  const prng = mulberry32(salt + 1);
+  const buf = new Uint8Array(bytes.length + 1);
+  buf[0] = salt;
+  for (let i = 0; i < bytes.length; i++) buf[i + 1] = bytes[i] ^ ((prng() * 256) | 0);
+  let bin = '';
+  for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+  return 'z' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function parseStateToken(raw) {
+  if (!raw.startsWith('z')) return JSON.parse(raw);
+  const b64 = raw.slice(1).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  const prng = mulberry32(buf[0] + 1);
+  const plain = new Uint8Array(buf.length - 1);
+  for (let i = 0; i < plain.length; i++) plain[i] = buf[i + 1] ^ ((prng() * 256) | 0);
+  return JSON.parse(new TextDecoder().decode(plain));
 }
 
 function normalizeItems(rawItems) {
@@ -58,7 +162,10 @@ function normalizeItems(rawItems) {
     const c = perKind[it.id] || 0;
     if (c >= MAX_PER_TYPE) continue;
     perKind[it.id] = c + 1;
-    out.push({ id: it.id, v: Math.max(0, Math.round(Number(it.v) || 0)) });
+    const norm = { id: it.id, v: Math.max(0, Math.round(Number(it.v) || 0)) };
+    if (typeof it.m === 'string' && it.m.trim()) norm.m = it.m.trim().slice(0, 140);
+    if (typeof it.w === 'string' && it.w.trim()) norm.w = it.w.trim().slice(0, 300);
+    out.push(norm);
     if (out.length >= MAX_TASKS) break;
   }
   return out;
@@ -106,15 +213,23 @@ function decodeState() {
     let raw = params.get('s') || '';
     if (!raw && location.hash.startsWith('#s=')) raw = decodeURIComponent(location.hash.slice(3));
     if (!raw) return null;
-    const o = JSON.parse(raw);
+    const o = parseStateToken(raw);
     const known = (id) => Boolean(TASKS[id]);
 
     let items = [];
     if (Array.isArray(o.i)) {
       for (const tok of o.i) {
-        if (typeof tok !== 'string') continue;
-        const [id, vStr] = tok.split('~');
-        if (known(id)) items.push({ id, v: Math.max(0, Math.round(Number(vStr) || 0)) });
+        if (typeof tok === 'string') {
+          const [id, vStr] = tok.split('~');
+          if (known(id)) items.push({ id, v: Math.max(0, Math.round(Number(vStr) || 0)) });
+        } else if (tok && typeof tok === 'object' && known(tok.id)) {
+          items.push({
+            id: tok.id,
+            v: Math.max(0, Math.round(Number(tok.v) || 0)),
+            m: typeof tok.m === 'string' ? tok.m.slice(0, 140) : '',
+            w: typeof tok.w === 'string' ? tok.w.slice(0, 300) : '',
+          });
+        }
       }
       items = normalizeItems(items);
     } else {
@@ -149,6 +264,11 @@ function decodeState() {
 
     if (!items.length && !Array.isArray(o.i)) items = structuredClone(DEFAULT.items);
 
+    const legacyCw = typeof o.cw === 'string' ? o.cw.trim().slice(0, 300) : '';
+    const legacyCm = typeof o.cm === 'string' ? o.cm.trim().slice(0, 140) : '';
+    if (legacyCw) for (const it of items) if (it.id === 'szokereso' && !it.w) it.w = legacyCw;
+    if (legacyCm) for (const it of items) if ((it.id === 'jelkod' || it.id === 'kodolt') && !it.m) it.m = legacyCm;
+
     const side = o.f === 'left' ? 'left' : o.f === 'right' ? 'right' : 'mix';
     const sideKep = o.fk === 'left' ? 'left' : o.fk === 'right' ? 'right' : (o.fk === 'mix' ? 'mix' : side);
     return {
@@ -160,8 +280,10 @@ function decodeState() {
       side,
       sideKep,
       head: { name: o.h?.name || '', date: o.h?.date || '', group: o.h?.group || '' },
-      customWords: typeof o.cw === 'string' ? o.cw.slice(0, 300) : '',
-      customMsg: typeof o.cm === 'string' ? o.cm.slice(0, 140) : '',
+      customWords: '',
+      customMsg: '',
+      customImage: null,
+      customImageScale: 80,
     };
   } catch {
     return null;
@@ -173,6 +295,12 @@ const isStudent = new URLSearchParams(location.search).get('m') === 'lap';
 if (isStudent) {
   state.answers = false;
   document.body.classList.add('student-mode');
+} else {
+  const savedKep = loadSavedImage();
+  if (savedKep) {
+    state.customImage = savedKep.img;
+    state.customImageScale = Math.max(35, Math.min(100, Number(savedKep.scale) || 80));
+  }
 }
 
 /* ── panel nézet állapot ──────────────────────────────────── */
@@ -259,22 +387,30 @@ function renderCatalog() {
   }).join('');
 }
 
+function itemPreviewText(it) {
+  const raw = (it.m || it.w || '').trim();
+  if (!raw) return '';
+  const short = raw.length > 16 ? `${raw.slice(0, 15)}…` : raw;
+  return ` · „${short}”`;
+}
+
 function renderActiveOpts() {
   const present = new Set(state.items.map((it) => it.id));
   const blocks = [];
 
-  if (present.has('szokereso')) {
-    blocks.push(`<div class="typeopt typeopt--stack">
-      <label class="typeopt__label" for="customWords">Szókereső — saját szavak <span class="field__hint">elhagyható, vesszővel elválasztva</span></label>
-      <input type="text" id="customWords" class="typeopt__input" placeholder="pl. alma, körte, szilva…" maxlength="300">
-    </div>`);
-  }
-  if (present.has('jelkod') || present.has('kodolt')) {
-    blocks.push(`<div class="typeopt typeopt--stack">
-      <label class="typeopt__label" for="customMsg">Jelkód / Kódolt üzenet — saját titkos üzenet <span class="field__hint">elhagyható</span></label>
-      <input type="text" id="customMsg" class="typeopt__input" placeholder="pl. BOLDOG SZÜLINAPOT!" maxlength="140">
-    </div>`);
-  }
+  state.items.forEach((it, idx) => {
+    if (it.id === 'szokereso') {
+      blocks.push(`<div class="typeopt typeopt--stack">
+        <label class="typeopt__label" for="itemWords-${idx}">${idx + 1}. Szókereső — saját szavak <span class="field__hint">elhagyható, vesszővel</span></label>
+        <input type="text" id="itemWords-${idx}" class="typeopt__input" data-item-words="${idx}" value="${escHtml(it.w || '')}" placeholder="pl. alma, körte, szilva…" maxlength="300">
+      </div>`);
+    } else if (it.id === 'jelkod' || it.id === 'kodolt') {
+      blocks.push(`<div class="typeopt typeopt--stack">
+        <label class="typeopt__label" for="itemMsg-${idx}">${idx + 1}. ${TASKS[it.id].name} — saját titkos üzenet <span class="field__hint">elhagyható</span></label>
+        <input type="text" id="itemMsg-${idx}" class="typeopt__input" data-item-msg="${idx}" value="${escHtml(it.m || '')}" placeholder="pl. BOLDOG SZÜLINAPOT!" maxlength="140">
+      </div>`);
+    }
+  });
   if (present.has('tukor')) {
     blocks.push(`<div class="typeopt">
       <label class="typeopt__label" for="tukorSide">Tükörrajz — megadott fél</label>
@@ -294,11 +430,24 @@ function renderActiveOpts() {
         <option value="right">jobb oldalon</option>
       </select>
     </div>`);
+    const hasImg = Boolean(state.customImage);
+    const scale = Math.max(35, Math.min(100, Number(state.customImageScale) || 80));
+    blocks.push(`<div class="typeopt typeopt--stack">
+      <span class="typeopt__label">Tükörkép — saját kép <span class="field__hint">raszteres kép felezve</span></span>
+      <input type="file" id="tukorKepFile" accept="image/*" hidden>
+      <div class="typeopt__file">
+        <button type="button" class="btn btn--ghost btn--sm" id="tukorKepPick">${hasImg ? 'Másik kép…' : 'Saját kép feltöltése…'}</button>
+        ${hasImg ? `<button type="button" class="btn btn--ghost btn--sm" id="tukorKepClear">Visszaállítás</button>` : ''}
+        ${hasImg && state.customImage.name ? `<span class="typeopt__fname" title="${esc(state.customImage.name)}">${esc(state.customImage.name)}</span>` : ''}
+      </div>
+      ${hasImg ? `
+        <label class="typeopt__label" for="tukorKepScale">Méret a rácson: <strong id="tukorKepScaleVal">${scale}%</strong></label>
+        <input type="range" id="tukorKepScale" class="typeopt__range" min="35" max="100" step="1" value="${scale}">
+      ` : ''}
+    </div>`);
   }
 
   $('activeOpts').innerHTML = blocks.join('');
-  if ($('customWords')) $('customWords').value = state.customWords || '';
-  if ($('customMsg')) $('customMsg').value = state.customMsg || '';
   if ($('tukorSide')) $('tukorSide').value = state.side || 'mix';
   if ($('tukorKepSide')) $('tukorKepSide').value = state.sideKep || 'mix';
 }
@@ -333,13 +482,14 @@ function renderOrderList() {
     for (const { item, idx, task } of page) {
       const sizeLabel = (task.weight || 1) > 1 ? '1 oldal' : '½ oldal';
       const vLabel = item.v ? ` · #${item.v + 1}` : '';
+      const preview = itemPreviewText(item);
       const atMax = total >= MAX_TASKS || (countById()[item.id] || 0) >= MAX_PER_TYPE;
       html.push(`<div class="orderitem" data-idx="${idx}">
         <button type="button" class="orderitem__drag" data-drag-handle="${idx}" title="Húzd átrendezéshez" aria-label="${task.name} áthelyezése">⋮⋮</button>
         <span class="orderitem__no">${idx + 1}.</span>
         <div class="orderitem__info">
           <span class="orderitem__name">${task.name}</span>
-          <span class="orderitem__meta">${sizeLabel}${vLabel}</span>
+          <span class="orderitem__meta">${sizeLabel}${vLabel}<span data-item-preview="${idx}">${escHtml(preview)}</span></span>
         </div>
         <div class="orderitem__acts">
           <button type="button" class="orderitem__btn" data-item-act="up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Feljebb" aria-label="Feljebb">↑</button>
@@ -504,8 +654,14 @@ function readForm() {
     const s2 = $('tukorKepSide').value;
     state.sideKep = ['left', 'right', 'mix'].includes(s2) ? s2 : 'mix';
   }
-  if ($('customWords')) state.customWords = $('customWords').value.trim();
-  if ($('customMsg')) state.customMsg = $('customMsg').value.trim();
+  document.querySelectorAll('[data-item-words]').forEach((el) => {
+    const it = state.items[Number(el.dataset.itemWords)];
+    if (it) it.w = el.value.trim();
+  });
+  document.querySelectorAll('[data-item-msg]').forEach((el) => {
+    const it = state.items[Number(el.dataset.itemMsg)];
+    if (it) it.m = el.value.trim();
+  });
 }
 
 /* ── rajzolás ────────────────────────────────────────────── */
@@ -522,10 +678,13 @@ function measureBase() {
 
 let lastGenKey = null;
 const WORK_KEY = 'agytornasz.work.v1';
+const imgTagOf = () => (state.customImage
+  ? `${state.customImage.w}x${state.customImage.h}:${state.customImage.src.length}:${state.customImage.src.slice(-24)}`
+  : '');
 const workKeyOf = () => [
   state.level, state.seed, state.side, state.sideKep,
-  state.customWords, state.customMsg,
-  state.items.map((it) => `${it.id}:${Number(it.v) || 0}`).join(','),
+  state.customWords, state.customMsg, imgTagOf(),
+  state.items.map((it) => `${it.id}:${Number(it.v) || 0}:${it.m || ''}:${it.w || ''}`).join(','),
 ].join('|');
 
 function loadSavedWork() {
@@ -780,6 +939,19 @@ function bind() {
       return;
     }
 
+    if (e.target.id === 'tukorKepPick') {
+      $('tukorKepFile')?.click();
+      return;
+    }
+
+    if (e.target.id === 'tukorKepClear') {
+      state.customImage = null;
+      saveCustomImage();
+      renderActiveOpts();
+      render();
+      return;
+    }
+
     const delTpl = e.target.closest('[data-del-tpl]');
     if (delTpl) {
       const idx = Number(delTpl.dataset.delTpl);
@@ -790,8 +962,19 @@ function bind() {
     }
   });
 
-  $('controls').addEventListener('change', (e) => {
-    if (e.target.id === 'typeSearch' || e.target.id === 'saveName') return;
+  $('controls').addEventListener('change', async (e) => {
+    if (e.target.id === 'typeSearch' || e.target.id === 'saveName' || e.target.id === 'tukorKepScale') return;
+    if (e.target.id === 'tukorKepFile') {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        state.customImage = await loadRasterImage(file);
+        saveCustomImage();
+        renderActiveOpts();
+        render();
+      } catch { /* hibás képfájl esetén marad a jelenlegi */ }
+      return;
+    }
     if (e.target.id === 'printWork') { syncPrintRoot(); return; }
     readForm();
     render();
@@ -809,10 +992,26 @@ function bind() {
       renderCatalog();
       return;
     }
+    if (e.target.id === 'tukorKepScale') {
+      state.customImageScale = Math.max(35, Math.min(100, Number(e.target.value) || 80));
+      if ($('tukorKepScaleVal')) $('tukorKepScaleVal').textContent = `${state.customImageScale}%`;
+      saveCustomImage();
+      render();
+      return;
+    }
     if (e.target.id === 'saveName') return;
     if (e.target.tagName !== 'INPUT' || e.target.type !== 'text') return;
     clearTimeout(t);
-    t = setTimeout(() => { readForm(); render(); }, 220);
+    t = setTimeout(() => {
+      readForm();
+      const idx = e.target.dataset.itemMsg ?? e.target.dataset.itemWords;
+      if (idx != null) {
+        const it = state.items[Number(idx)];
+        const prev = document.querySelector(`[data-item-preview="${idx}"]`);
+        if (it && prev) prev.textContent = itemPreviewText(it);
+      }
+      render();
+    }, 220);
   });
 
   document.querySelectorAll('[data-types]').forEach((btn) => {

@@ -507,6 +507,8 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="nyomozas"] canvas.ink-task,
 .preview.ink-on .task[data-kind="terkep"] canvas.ink-task,
 .preview.ink-on .task[data-kind="szinminta"] canvas.ink-task,
+.preview.ink-on .task[data-kind="szinkez"] canvas.ink-task,
+.preview.ink-on .task[data-kind="ora"] canvas.ink-task,
 .preview.ink-on .task[data-kind="jelkod"] canvas.ink-task,
 .preview.ink-on .task[data-kind="sudoku"] canvas.ink-task{ pointer-events:none }
 /* a nonogram cellái fill:none-nal készülnek: a belsejük is legyen találat */
@@ -521,6 +523,7 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="utvonal"] [data-blank],
 .preview.ink-on .task[data-kind="arnyek"] [data-blank],
 .preview.ink-on .task[data-kind="buvos"] [data-blank],
+.preview.ink-on .task[data-kind="ora"] [data-blank],
 .preview.ink-on .task[data-kind="kodolt"] [data-blank]{ cursor:pointer }
 .preview.ink-on .task[data-kind="kodolt"] [data-blank]{ cursor:text }
 .preview.ink-on .task[data-kind="kodolt"] [data-blank].is-peer{ fill:#eef3ff; stroke:#1f4fbf; stroke-width:1.8 }
@@ -538,11 +541,14 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="terkep"] [data-map-cell],
 .preview.ink-on .task[data-kind="terkep"] [data-map-check],
 .preview.ink-on .task[data-kind="szinminta"] [data-sm-vertex],
-.preview.ink-on .task[data-kind="szinminta"] [data-sm-card]{ cursor:pointer }
+.preview.ink-on .task[data-kind="szinminta"] [data-sm-card],
+.preview.ink-on .task[data-kind="szinkez"] [data-sk-left],
+.preview.ink-on .task[data-kind="szinkez"] [data-sk-right]{ cursor:pointer }
 .preview.ink-on .task [tabindex="0"]:focus-visible{ outline:2px solid #1f4fbf; outline-offset:2px }
 .task .fg-ui{ display:none }
 .preview.ink-on .task[data-kind="forgatas"] .fg-ui,
-.preview.ink-on .task[data-kind="terkep"] .fg-ui{ display:inline }
+.preview.ink-on .task[data-kind="terkep"] .fg-ui,
+.preview.ink-on .task[data-kind="szinkez"] .fg-ui{ display:inline }
 @media print{ .fg-ui{ display:none !important } }
 .preview.ink-on .task[data-kind="sorozat"] .seq__blank{ cursor:pointer }
 .preview.ink-on .task[data-kind="szamkereso"] rect[data-cell]{ cursor:crosshair }
@@ -706,6 +712,12 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
   border:1px solid var(--line); background:#fff; color:var(--ink);
 }
 .typeopt__input:focus{ outline:none; border-color:var(--ink); box-shadow:0 0 0 1px var(--ink) }
+.typeopt__file{ display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.typeopt__fname{
+  font-size:12px; color:var(--muted); max-width:160px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.typeopt__range{ width:100%; accent-color:var(--ink); cursor:pointer }
 
 @media print{
   .numfield{ display:none !important }

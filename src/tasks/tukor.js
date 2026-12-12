@@ -1,4 +1,4 @@
-import { svgWrap, rect } from '../svg.js';
+import { svgWrap, rect, esc } from '../svg.js';
 import { ICONS, ICON_VIEWBOX } from '../icons.js';
 
 const W = 1000, H = 640, SIDE = 540;
@@ -72,17 +72,81 @@ export default {
       : opts.side === 'left' ? 'left'
         : (Number(opts.index) || 0) % 2 === 0 ? 'left' : 'right';
 
-    /* ── B változat: fél kép kiegészítése (kész ikonokból) ──────── */
+    /* ── B változat: fél kép kiegészítése (saját raszterkép vagy ikonok) ── */
     if (opts.mirror === 'shape') {
-      const icon = opts.shape ? (ICONS.find((s) => s.id === opts.shape) || ICONS[0]) : rng.pick(ICONS);
-      const givenLeft = side === 'left';
       const gx = (W - COLS * CELL) / 2;
       const gy = (H - ROWS * CELL) / 2;
       const axisX = gx + (COLS / 2) * CELL;
+      const gridW = COLS * CELL;
+      const gridH = ROWS * CELL;
+      const cx = axisX;
+
+      const drawGridAndAxis = (s) => {
+        let out = '';
+        for (let c = 0; c <= COLS; c++) {
+          out += `<line x1="${gx + c * CELL}" y1="${gy}" x2="${gx + c * CELL}" y2="${gy + gridH}" stroke="#e4e8e1" stroke-width="1"/>`;
+        }
+        for (let r = 0; r <= ROWS; r++) {
+          out += `<line x1="${gx}" y1="${gy + r * CELL}" x2="${gx + gridW}" y2="${gy + r * CELL}" stroke="#e4e8e1" stroke-width="1"/>`;
+        }
+        out += s;
+        const axis = opts.color ? '#1f4fbf' : '#14181a';
+        out += `<line x1="${axisX}" y1="${gy - 16}" x2="${axisX}" y2="${gy + gridH + 16}" stroke="${axis}" stroke-width="2.6"/>`;
+        out += `<path d="M${axisX - 54} ${gy - 26} L${axisX + 54} ${gy - 26}" stroke="${axis}" stroke-width="1.6"/>`;
+        out += `<path d="M${axisX - 54} ${gy - 26} l10 -5 v10 z" fill="${axis}"/>`;
+        out += `<path d="M${axisX + 54} ${gy - 26} l-10 -5 v10 z" fill="${axis}"/>`;
+        return svgWrap(W, H, out);
+      };
+
+      const givenLeft = side === 'left';
+      const customImg = opts.customImage;
+      if (customImg && customImg.src && customImg.w > 0 && customImg.h > 0) {
+        const pct = Math.max(0.3, Math.min(1, (Number(opts.customImageScale) || 80) / 100));
+        const fit = Math.min(gridW / customImg.w, gridH / customImg.h);
+        const drawW = customImg.w * fit * pct;
+        const drawH = customImg.h * fit * pct;
+        const x0 = cx - drawW / 2;
+        const y0 = gy + (gridH - drawH) / 2;
+        const halfW = drawW / 2;
+        const halfBox = (bx, inner) =>
+          `<svg x="${bx.toFixed(2)}" y="${y0.toFixed(2)}" width="${halfW.toFixed(2)}" height="${drawH.toFixed(2)}" overflow="hidden">${inner}</svg>`;
+        const filterAttr = opts.color === false ? ' style="filter:grayscale(1) contrast(1.1)"' : '';
+        const srcEsc = esc(customImg.src);
+
+        const body = (answers) => {
+          let s = '';
+          const givenX = givenLeft ? x0 : cx;
+          const givenImgX = givenLeft ? 0 : -halfW;
+          s += halfBox(
+            givenX,
+            `<image href="${srcEsc}" x="${givenImgX.toFixed(2)}" y="0" width="${drawW.toFixed(2)}" height="${drawH.toFixed(2)}" preserveAspectRatio="none"${filterAttr}/>`
+          );
+          if (answers) {
+            const ansX = givenLeft ? cx : x0;
+            const flipTx = givenLeft ? halfW : drawW;
+            s += halfBox(
+              ansX,
+              `<image href="${srcEsc}" x="0" y="0" width="${drawW.toFixed(2)}" height="${drawH.toFixed(2)}" preserveAspectRatio="none" opacity=".6"${filterAttr} transform="translate(${flipTx.toFixed(2)} 0) scale(-1 1)"/>`
+            );
+          }
+          return drawGridAndAxis(s);
+        };
+
+        return {
+          kind: 'tukor-shape',
+          title: customImg.name ? `Tükörkép: ${customImg.name}` : 'Tükörkép: saját kép',
+          instruction: givenLeft
+            ? 'A bal oldali képnek csak a fele látszik. Rajzold meg a jobb oldalon a tükörképét, hogy kirajzolódjon a teljes kép! A rács segít az arányokban.'
+            : 'A jobb oldali képnek csak a fele látszik. Rajzold meg a bal oldalon a tükörképét, hogy kirajzolódjon a teljes kép! A rács segít az arányokban.',
+          weight: 1,
+          body,
+        };
+      }
+
+      const icon = opts.shape ? (ICONS.find((s) => s.id === opts.shape) || ICONS[0]) : rng.pick(ICONS);
 
       // a kép mérete szintenként nő (1. szint 10 mező, 2. 13, 3. 15)
       const box = [10, 13, 15][level - 1] * CELL;
-      const cx = axisX;
       const x0 = cx - box / 2;
       const scale = box / ICON_VIEWBOX;
 
@@ -97,19 +161,12 @@ export default {
         y0 = Math.min(Math.max(y0, top), bottom - box);
       }
 
-      // A vonalvastagságot a 24-es viewBoxra kell visszaszámolni: a csoport
-      // `scale()`-je felnagyítja, a `vector-effect` nem öröklődik a <g>-ről,
-      // ezért a kívánt értéket osztjuk a nagyítással. A felhasználó a vastagabb
-      // vonalat választotta (a vékony nyomtatásban halványnak bizonyult):
-      // 3,2 egység ≈ 0,68 mm, a filctoll (~2 mm) alatt marad.
       /* Egységes vonalvastagság a lapon (a felhasználó kérése: 3 px). */
       const pxWant = 3;
       const lineW = (pxWant * ICON_VIEWBOX) / box;
 
       /* A fél kép kivágása beágyazott <svg> viewporttal történik: az
-         automatikusan vág, és nincs szükség clipPath-azonosítóra. Így nem
-         keletkeznek duplikált ID-k, ha ugyanaz a feladat a lapon és a
-         megoldókulcson (vagy az előnézetben és a nyomtatási fán) is szerepel. */
+         automatikusan vág, és nincs szükség clipPath-azonosítóra. */
       const halfBox = (bx, w, inner) =>
         `<svg x="${bx.toFixed(2)}" y="${y0.toFixed(2)}" width="${w.toFixed(2)}" height="${box.toFixed(2)}" overflow="hidden">${inner}</svg>`;
       const iconAt = (tx, ty, sx, sy, stroke) =>
@@ -117,17 +174,9 @@ export default {
 
       const body = (answers) => {
         let s = '';
-        // rács
-        for (let c = 0; c <= COLS; c++) {
-          s += `<line x1="${gx + c * CELL}" y1="${gy}" x2="${gx + c * CELL}" y2="${gy + ROWS * CELL}" stroke="#e4e8e1" stroke-width="1"/>`;
-        }
-        for (let r = 0; r <= ROWS; r++) {
-          s += `<line x1="${gx}" y1="${gy + r * CELL}" x2="${gx + COLS * CELL}" y2="${gy + r * CELL}" stroke="#e4e8e1" stroke-width="1"/>`;
-        }
-
         // a megadott fél: a kép azon fele, amelyik látszik
         const givenX = givenLeft ? x0 : cx;
-        s += halfBox(givenX, box / 2, iconAt(x0 - givenX, y0 - y0, scale, scale, '#14181a'));
+        s += halfBox(givenX, box / 2, iconAt(x0 - givenX, 0, scale, scale, '#14181a'));
 
         // a tükörkép: ugyanaz a kép tükrözve, a másik oldalra vágva
         if (answers) {
@@ -135,15 +184,7 @@ export default {
           const ansColor = opts.color ? '#c2402a' : '#8a9290';
           s += halfBox(ansX, box / 2, iconAt(2 * cx - x0 - ansX, 0, -scale, scale, ansColor)).replace('<svg ', '<svg opacity=".9" ');
         }
-
-        // tükörtengely
-        const axis = opts.color ? '#1f4fbf' : '#14181a';
-        s += `<line x1="${axisX}" y1="${gy - 16}" x2="${axisX}" y2="${gy + ROWS * CELL + 16}" stroke="${axis}" stroke-width="2.6"/>`;
-        s += `<path d="M${axisX - 54} ${gy - 26} L${axisX + 54} ${gy - 26}" stroke="${axis}" stroke-width="1.6"/>`;
-        s += `<path d="M${axisX - 54} ${gy - 26} l10 -5 v10 z" fill="${axis}"/>`;
-        s += `<path d="M${axisX + 54} ${gy - 26} l-10 -5 v10 z" fill="${axis}"/>`;
-
-        return svgWrap(W, H, s);
+        return drawGridAndAxis(s);
       };
 
       return {

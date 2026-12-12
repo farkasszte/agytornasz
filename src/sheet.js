@@ -31,8 +31,10 @@ function cachedUnit(task, job, cfg, side, key) {
     palette: PALETTE,
     side,
     deckSeed: `${cfg.seed}|${job.id}|${variant}|${cfg.level}`,
-    customWords: cfg.customWords || '',
-    customMsg: cfg.customMsg || '',
+    customWords: job.w || cfg.customWords || '',
+    customMsg: job.m || cfg.customMsg || '',
+    customImage: cfg.customImage || null,
+    customImageScale: Number(cfg.customImageScale) || 80,
     index: job.k,
     uid: `${job.id}-${job.k}-${variant}`,
   });
@@ -54,7 +56,13 @@ export function taskJobs(cfg) {
       const k = perKind[item.id] || 0;
       if (k >= MAX_PER_TYPE) continue;
       perKind[item.id] = k + 1;
-      jobs.push({ id: item.id, k, v: Math.max(0, Math.round(Number(item.v) || 0)) });
+      jobs.push({
+        id: item.id,
+        k,
+        v: Math.max(0, Math.round(Number(item.v) || 0)),
+        m: typeof item.m === 'string' ? item.m.slice(0, 140) : '',
+        w: typeof item.w === 'string' ? item.w.slice(0, 300) : '',
+      });
       if (jobs.length >= MAX_TASKS) break;
     }
   } else {
@@ -100,8 +108,10 @@ export function buildSheet(cfg) {
     // mert a feladat a build során beégeti őket a saját HTML-jébe.
     // Az `answers` NEM: az csak a body(answers) híváskor számít.
     const side = job.id === 'tukor-kep' ? (cfg.sideKep || cfg.side || 'mix') : (cfg.side || 'mix');
-    const extra = job.id === 'szokereso' ? (cfg.customWords || '')
-      : (job.id === 'jelkod' || job.id === 'kodolt') ? (cfg.customMsg || '')
+    const extra = job.id === 'szokereso' ? (job.w || cfg.customWords || '')
+      : (job.id === 'jelkod' || job.id === 'kodolt') ? (job.m || cfg.customMsg || '')
+      : (job.id === 'tukor-kep' && cfg.customImage)
+        ? `${cfg.customImage.w}x${cfg.customImage.h}:${cfg.customImage.src.length}:${cfg.customImage.src.slice(-24)}@${Number(cfg.customImageScale) || 80}`
       : '';
     const uid = `${job.id}-${job.k}-${variant}`;
     const key = [cfg.seed, job.id, job.k, variant, cfg.level, cfg.color !== false ? 1 : 0, side, extra].join('|');
