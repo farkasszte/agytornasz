@@ -1,7 +1,7 @@
 # agytornász — feladatlap-műhely
 
 Nyomtatható és képernyőn kitölthető, generált agytornász-feladatlapok böngészőben.
-**Harminckilenc** feladattípus 6 kategóriában, A4-es nyomtatás (és vektoros PDF),
+**Negyvenkettő** feladattípus 6 kategóriában, A4-es nyomtatás (és vektoros PDF),
 megoldókulcs, szabadon összeállítható és átrendezhető sorrend (legfeljebb 20 feladat
 laponként, típusonként 0–10 db).
 
@@ -32,7 +32,7 @@ bun run preview    # a build ellenőrzése, 3211
 Nincs backend, nincs fiók: minden a böngészőben készül. A látogatottságot
 anonim, süti nélküli Vercel Analytics méri, személyes adat nélkül.
 
-## Feladattípusok (39 db)
+## Feladattípusok (42 db)
 
 | id | név | rövid leírás | súly |
 |---|---|---|---|
@@ -72,9 +72,12 @@ anonim, süti nélküli Vercel Analytics méri, személyes adat nélkül.
 | `tukor-kep` | Tükörkép | fél kép kiegészítése (saját kép feltöltéssel is) | 1 |
 | `tukor` | Tükörrajz | négyzetek tükrözése | 1 |
 | `utvonal` | Útvonal-építés | melyik darab hiányzik? | 1 |
+| `budapest` | Vaktérkép (Budapest) | 23 kerület és Duna-hidak | 1 |
+| `europa` | Vaktérkép (Európa) | országok és fővárosok | 1 |
 | `kozigazgatas` | Vaktérkép (közigazgatás) | megyék és járások | 1 |
 | `megyei` | Vaktérkép (megyei) | megyén belüli települések | 1 |
 | `vakterkep` | Vaktérkép (országos) | Magyarország 3 játékmódban | 1 |
+| `termeszet` | Vaktérkép (táj és vízrajz) | folyók, tavak, hegységek és tájak | 1 |
 
 ## Színes mód
 
@@ -162,8 +165,8 @@ export default {
 ## Tesztek
 
 ```bash
-bun run test                   # 4680 generálás + belső SVG-konzisztencia ellenőrzések
-bun run test:ui                # Chromium CDP böngészős UI-füstteszt (21 interaktív folyamattal)
+bun run test                   # 5040 generálás + belső SVG-konzisztencia ellenőrzések
+bun run test:ui                # Chromium CDP böngészős UI-füstteszt (24 interaktív folyamattal)
 ```
 
 ## Licenc és jogi oldal

@@ -6,6 +6,34 @@ import { text, rect, esc } from '../svg.js';
 export const LETTERS = ['A', 'B', 'C', 'D'];
 export const PIN_COLORS = ['#c2402a', '#1f4fbf', '#157a43'];
 
+export function bwPatterns(prefix = 'vk-bw') {
+  return `<defs>`
+    + `<pattern id="${prefix}-0" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">`
+    + `<line x1="0" y1="0" x2="0" y2="8" stroke="#2c3333" stroke-width="2.2"/></pattern>`
+    + `<pattern id="${prefix}-1" width="9" height="9" patternUnits="userSpaceOnUse">`
+    + `<circle cx="4.5" cy="4.5" r="1.9" fill="#2c3333"/></pattern>`
+    + `<pattern id="${prefix}-2" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">`
+    + `<line x1="0" y1="0" x2="0" y2="8" stroke="#2c3333" stroke-width="1.6"/>`
+    + `<line x1="0" y1="0" x2="8" y2="0" stroke="#2c3333" stroke-width="1.6"/></pattern>`
+    + `</defs>`;
+}
+
+export function pickSpacedXY(rng, pool, count, minDist, getX, getY) {
+  const ordered = rng.shuffle(pool);
+  for (const relax of [1, 0.75, 0.5, 0.25, 0]) {
+    const req = minDist * relax;
+    const picked = [];
+    for (const item of ordered) {
+      const ix = getX(item), iy = getY(item);
+      if (picked.every((p) => Math.hypot(getX(p) - ix, getY(p) - iy) >= req)) {
+        picked.push(item);
+        if (picked.length === count) return picked;
+      }
+    }
+  }
+  return ordered.slice(0, count);
+}
+
 export function drawChoiceCardsSVG({
   questions,
   answers,
@@ -19,6 +47,7 @@ export function drawChoiceCardsSVG({
   btnStep = 32,
   btnH = 27,
   questionTitle = 'Melyik látható itt?',
+  titleOf = null,
   formatChoice = (ch) => ch,
   baseFontSize = 13,
 }) {
@@ -26,10 +55,13 @@ export function drawChoiceCardsSVG({
   questions.forEach((q, qi) => {
     const y0 = yStart + qi * cardStep;
     const col = isColor ? PIN_COLORS[qi % PIN_COLORS.length] : '#14181a';
+    const cardTitle = titleOf ? titleOf(q, qi) : questionTitle;
     s += rect(rx, y0, rw, cardH, { fill: '#fbfbf7', stroke: '#cfd5cd', width: 1.4, rx: 10 });
     s += `<circle cx="${rx + 22}" cy="${y0 + 22}" r="11.5" fill="${col}"/>`;
     s += text(rx + 22, y0 + 22.5, String(q.pin), { size: 13, weight: 700, fill: '#ffffff' });
-    s += text(rx + 42, y0 + 22.5, questionTitle, { size: 14.5, weight: 700, fill: '#14181a', anchor: 'start' });
+    s += text(rx + 42, y0 + 22.5, cardTitle, {
+      size: cardTitle.length > 24 ? 13 : 14.5, weight: 700, fill: '#14181a', anchor: 'start',
+    });
 
     q.choices.forEach((rawCh, ci) => {
       const ch = formatChoice(rawCh);
@@ -74,8 +106,10 @@ export function drawLocateCardsSVG({
     const y0 = 92 + i * 144;
     const col = isColor ? PIN_COLORS[i % PIN_COLORS.length] : '#14181a';
     const lbl = labelOf(t);
-    const { x, y, lat, lon } = coordsOf(t);
-    const geoAttrs = lat != null && lon != null ? ` data-lat="${lat}" data-lon="${lon}"` : '';
+    const { x, y, lat, lon, zone, tol } = coordsOf(t);
+    const geoAttrs = (lat != null && lon != null ? ` data-lat="${lat}" data-lon="${lon}"` : '')
+      + (zone != null ? ` data-vk-zone="${esc(String(zone))}"` : '')
+      + (tol != null ? ` data-vk-tol="${Number(tol)}"` : '');
     s += rect(rx, y0, rw, 126, {
       fill: '#fbfbf7', stroke: '#cfd5cd', width: 1.5, rx: 10,
       extra: answers ? '' : ` data-vk-target="${i}" data-name="${esc(lbl)}"${geoAttrs} data-x="${x}" data-y="${y}"`,

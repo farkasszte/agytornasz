@@ -840,8 +840,82 @@ try {
     `Anatómia interaktív kitöltés hibás: ${JSON.stringify(anDone)}`
   );
 
+  // 16) Táj és vízrajz, Európa, Budapest vaktérképek (választós + poligon-zónás holvan kattintás + inline opciók)
+  await cdp.send('Page.navigate', {
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['termeszet', 'europa', 'budapest'], l: 1, a: 0, tm: 'holvan', em: 'holvan', bm: 'holvan' }))}`,
+  });
+  await Bun.sleep(700);
+  await cdp.eval(() => {
+    const ink = document.getElementById('inkBtn');
+    if (ink && ink.getAttribute('aria-pressed') !== 'true') ink.click();
+  });
+  await Bun.sleep(150);
+
+  const map3Inline = await cdp.eval(() => ({
+    tn: Boolean(document.getElementById('tnMode') && document.getElementById('tnLayer')),
+    eu: Boolean(document.getElementById('euMode')),
+    bp: Boolean(document.getElementById('bpMode')),
+  }));
+  assert(map3Inline.tn && map3Inline.eu && map3Inline.bp, `Új vaktérkép inline opciók hiányoznak: ${JSON.stringify(map3Inline)}`);
+
+  for (const kind of ['termeszet', 'europa', 'budapest']) {
+    for (let ti = 0; ti < 3; ti++) {
+      const pt = await cdp.eval(`() => {
+        const t = document.querySelector('#previewStage [data-kind="${kind}"]');
+        const svg = t.querySelector('svg');
+        const card = t.querySelector('[data-vk-target="${ti}"]');
+        svg.scrollIntoView({ block: 'center' });
+        const p = svg.createSVGPoint();
+        p.x = Number(card.dataset.x);
+        p.y = Number(card.dataset.y);
+        const sp = p.matrixTransform(svg.getScreenCTM());
+        return { x: sp.x, y: sp.y };
+      }`);
+      await cdp.mouseClick(pt.x, pt.y);
+    }
+  }
+  const map3Done = await cdp.eval(() => ({
+    statuses: ['termeszet', 'europa', 'budapest'].map((k) => document.querySelector(`#previewStage [data-kind="${k}"]`)?.dataset.taskStatus),
+    prog: document.getElementById('workProgText')?.textContent,
+  }));
+  assert(
+    map3Done.statuses.every((s) => s === 'ok') && map3Done.prog?.includes('Minden kész (3/3)'),
+    `Új vaktérképek interaktív kitöltése hibás: ${JSON.stringify(map3Done)}`
+  );
+
+  // Választós módok is működnek mindhárom új típusnál (termeszet, europa, budapest)
+  await cdp.send('Page.navigate', {
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['termeszet', 'europa', 'budapest'], l: 1, a: 0, tm: 'vizrajz', em: 'fovaros', bm: 'hidak' }))}`,
+  });
+  await Bun.sleep(600);
+  await cdp.eval(() => {
+    const ink = document.getElementById('inkBtn');
+    if (ink && ink.getAttribute('aria-pressed') !== 'true') ink.click();
+  });
+  await Bun.sleep(150);
+  for (const kind of ['termeszet', 'europa', 'budapest']) {
+    for (let qi = 0; qi < 3; qi++) {
+      const pt = await cdp.eval(`() => {
+        const t = document.querySelector('#previewStage [data-kind="${kind}"]');
+        const el = t.querySelector('[data-vk-choice="${qi}"][data-ans="1"]');
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }`);
+      await cdp.mouseClick(pt.x, pt.y);
+    }
+  }
+  const map3ChoiceDone = await cdp.eval(() => ({
+    statuses: ['termeszet', 'europa', 'budapest'].map((k) => document.querySelector(`#previewStage [data-kind="${k}"]`)?.dataset.taskStatus),
+    prog: document.getElementById('workProgText')?.textContent,
+  }));
+  assert(
+    map3ChoiceDone.statuses.every((s) => s === 'ok') && map3ChoiceDone.prog?.includes('Minden kész (3/3)'),
+    `Új vaktérképek választós módja hibás: ${JSON.stringify(map3ChoiceDone)}`
+  );
+
   ws.close();
-  console.log('UI füstteszt rendben (21 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
+  console.log('UI füstteszt rendben (24 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
 } finally {
   try { browser?.kill(); } catch {}
   try { preview.kill(); } catch {}

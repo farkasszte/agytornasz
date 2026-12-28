@@ -187,7 +187,7 @@ export class Interactions {
       else if (kind === 'kepes') this._kepes(task);
       else if (kind === 'jelkod') this._jelkod(task);
       else if (kind === 'ora') this._ora(task);
-      else if (kind === 'vakterkep' || kind === 'kozigazgatas' || kind === 'megyei' || kind === 'anatomia') this._vakterkep(task);
+      else if (kind === 'vakterkep' || kind === 'kozigazgatas' || kind === 'megyei' || kind === 'anatomia' || kind === 'termeszet' || kind === 'europa' || kind === 'budapest') this._vakterkep(task);
       this._blanks(task); // a szám- és betűbeírós mezők (számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék, bűvös)
       this._bindA11y(task); // billentyűzetes fókusz és 2D rácsnavigáció
     });
@@ -2747,7 +2747,8 @@ export class Interactions {
         const pin = pins.get(i);
         const stEl = svg.querySelector(`[data-vk-status="${i}"]`);
         const isAct = i === activeIdx;
-        const ok = pin && pin.km <= maxTol;
+        const tol = Number(card.dataset.vkTol) || maxTol;
+        const ok = pin && pin.km <= tol;
 
         if (complete) {
           const col = ok ? OK : BAD;
@@ -2760,12 +2761,12 @@ export class Interactions {
               : `${ok ? '✓' : '✗'} ${Math.round(pin.km)} km eltérés`;
             stEl.setAttribute('style', `fill:${col}`);
           }
-          // Valódi hely + 20 km kör megjelenítése kiértékeléskor
+          // Valódi hely + tűréshatár megjelenítése kiértékeléskor
           const wx = Number(card.dataset.x), wy = Number(card.dataset.y);
           const ring = document.createElementNS(NS, 'circle');
           ring.setAttribute('cx', String(wx));
           ring.setAttribute('cy', String(wy));
-          ring.setAttribute('r', r20.toFixed(1));
+          ring.setAttribute('r', tol.toFixed(1));
           ring.setAttribute('fill', OK);
           ring.setAttribute('fill-opacity', '0.12');
           ring.setAttribute('stroke', OK);
@@ -2829,12 +2830,18 @@ export class Interactions {
       const card = targets[activeIdx];
       if (!card) return;
       const prev = snapshot();
-      const km = pixelMode
-        ? Math.hypot(sp.x - Number(card.dataset.x), sp.y - Number(card.dataset.y))
-        : (() => {
-            const { lat, lon } = toLatLon(sp.x, sp.y);
-            return haversineKm(lat, lon, Number(card.dataset.lat), Number(card.dataset.lon));
-          })();
+      const zone = card.dataset.vkZone;
+      const zoneHit = Boolean(
+        zone && document.elementsFromPoint(e.clientX, e.clientY).some((el) => el.dataset?.vkZone === zone)
+      );
+      const km = zoneHit
+        ? 0
+        : pixelMode
+          ? Math.hypot(sp.x - Number(card.dataset.x), sp.y - Number(card.dataset.y))
+          : (() => {
+              const { lat, lon } = toLatLon(sp.x, sp.y);
+              return haversineKm(lat, lon, Number(card.dataset.lat), Number(card.dataset.lon));
+            })();
       pins.set(activeIdx, { x: sp.x, y: sp.y, km });
       const nextFree = targets.findIndex((_, i) => !pins.has(i));
       if (nextFree >= 0) activeIdx = nextFree;
@@ -2844,7 +2851,7 @@ export class Interactions {
 
     this._regStatus(task, () => {
       const done = pins.size === targets.length;
-      const ok = done && targets.every((_, i) => (pins.get(i)?.km ?? 999) <= maxTol);
+      const ok = done && targets.every((card, i) => (pins.get(i)?.km ?? 999) <= (Number(card.dataset.vkTol) || maxTol));
       return { done, ok };
     });
     this._reg(

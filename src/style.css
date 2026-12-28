@@ -523,6 +523,9 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="vakterkep"] canvas.ink-task,
 .preview.ink-on .task[data-kind="kozigazgatas"] canvas.ink-task,
 .preview.ink-on .task[data-kind="megyei"] canvas.ink-task,
+.preview.ink-on .task[data-kind="termeszet"] canvas.ink-task,
+.preview.ink-on .task[data-kind="europa"] canvas.ink-task,
+.preview.ink-on .task[data-kind="budapest"] canvas.ink-task,
 .preview.ink-on .task[data-kind="anatomia"] canvas.ink-task,
 .preview.ink-on .task[data-kind="sudoku"] canvas.ink-task{ pointer-events:none }
 /* a nonogram cellái fill:none-nal készülnek: a belsejük is legyen találat */
@@ -576,6 +579,12 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .task[data-kind="szokereso"] rect[data-cell],
 .task[data-kind="vakterkep"] [data-vk-map],
 .task[data-kind="megyei"] [data-vk-map],
+.task[data-kind="termeszet"] [data-vk-map],
+.task[data-kind="termeszet"] [data-vk-zone],
+.task[data-kind="europa"] [data-vk-map],
+.task[data-kind="europa"] [data-vk-zone],
+.task[data-kind="budapest"] [data-vk-map],
+.task[data-kind="budapest"] [data-vk-zone],
 .task[data-kind="anatomia"] [data-vk-map],
 .task[data-kind="sudoku"] rect[data-cell]{ pointer-events:all }
 .preview.ink-on .task[data-kind="sudoku"] rect[data-cell]{ cursor:pointer }

@@ -153,6 +153,9 @@ export const TASK_LIST = [
   lazyTask({ id: 'vakterkep', name: 'Vaktérkép (országos)', hint: 'Magyarország 3 játékmódban', cat: 'vakterkep', loader: () => import('./vakterkep.js') }),
   lazyTask({ id: 'kozigazgatas', name: 'Vaktérkép (közigazgatás)', hint: 'megyék és járások', cat: 'vakterkep', loader: () => import('./kozigazgatas.js') }),
   lazyTask({ id: 'megyei', name: 'Vaktérkép (megyei)', hint: 'megyén belüli települések', cat: 'vakterkep', loader: () => import('./megyei.js') }),
+  lazyTask({ id: 'termeszet', name: 'Vaktérkép (táj és vízrajz)', hint: 'folyók, tavak, hegységek és tájak', cat: 'vakterkep', loader: () => import('./termeszet.js') }),
+  lazyTask({ id: 'europa', name: 'Vaktérkép (Európa)', hint: 'országok és fővárosok', cat: 'vakterkep', loader: () => import('./europa.js') }),
+  lazyTask({ id: 'budapest', name: 'Vaktérkép (Budapest)', hint: '23 kerület és Duna-hidak', cat: 'vakterkep', loader: () => import('./budapest.js') }),
   lazyTask({
     id: 'anatomia',
     name: 'Anatómia',
@@ -250,6 +253,12 @@ export const ICONS = {
     '<path d="M3 10.5l4-3.5 5 1 5-3 4 2.5-1.5 6-5 3.5-5.5-1-4 1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 7.5L8.5 16.5M14.5 6.8l1 9.8M5 12.2l14-1.2" stroke="currentColor" stroke-width="1.2"/>',
   megyei:
     '<path d="M4.5 7.5L11 4.5l7.5 2.5 1.5 6.5-5.5 6-7.5-1.5-2.5-5.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="10.5" cy="11.5" r="1.6" fill="currentColor"/><circle cx="15" cy="14" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+  termeszet:
+    '<path d="M3 16l4.5-7 3.5 4.5 3-4 4 6.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 19.5c2.5-1.2 4.5 1.2 7 0s4.5-1.2 7 0 2.5.6 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  europa:
+    '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 7.5c1.5 1 3 .5 4.5 1.5s1 3 3 3.5M7 14c2 .5 3 2 5 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+  budapest:
+    '<path d="M12.5 3c-.5 4 1.5 7.5 0 11.5s-1.5 4.5-1 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 9h14M5 15h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/>',
   anatomia:
     '<path d="M12 21s-6.5-4.2-8.2-8.5C2.5 9 4.7 5.5 8 5.5c1.8 0 3.2 1 4 2.4.8-1.4 2.2-2.4 4-2.4 3.3 0 5.5 3.5 4.2 7C18.5 16.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9.2" cy="10.5" r="1.2" fill="currentColor"/><circle cx="14.8" cy="10.5" r="1.2" fill="currentColor"/>',
 };

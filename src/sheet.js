@@ -38,6 +38,10 @@ function cachedUnit(task, job, cfg, side, key) {
     megyeiMode: cfg.megyeiMode || 'mix',
     megyeiLayer: cfg.megyeiLayer || 'teljes',
     megyeiCounty: cfg.megyeiCounty || 'mix',
+    termeszetMode: cfg.termeszetMode || 'mix',
+    termeszetLayer: cfg.termeszetLayer || 'teljes',
+    europaMode: cfg.europaMode || 'mix',
+    budapestMode: cfg.budapestMode || 'mix',
     anatomiaMode: cfg.anatomiaMode || 'mix',
     anatomiaTopic: cfg.anatomiaTopic || 'mix',
     palette: PALETTE,
@@ -129,6 +133,9 @@ export function buildSheet(cfg) {
       : (job.id === 'vakterkep') ? `${cfg.vakterkepMode || 'mix'}:${cfg.vakterkepLayer || 'teljes'}`
       : (job.id === 'kozigazgatas') ? `${cfg.kozigazgatasMode || 'mix'}:${cfg.kozigazgatasLayer || 'teljes'}`
       : (job.id === 'megyei') ? `${cfg.megyeiMode || 'mix'}:${cfg.megyeiCounty || 'mix'}:${cfg.megyeiLayer || 'teljes'}`
+      : (job.id === 'termeszet') ? `${cfg.termeszetMode || 'mix'}:${cfg.termeszetLayer || 'teljes'}`
+      : (job.id === 'europa') ? (cfg.europaMode || 'mix')
+      : (job.id === 'budapest') ? (cfg.budapestMode || 'mix')
       : (job.id === 'anatomia') ? `${cfg.anatomiaMode || 'mix'}:${cfg.anatomiaTopic || 'mix'}`
       : '';
     const uid = `${job.id}-${job.k}-${variant}`;
