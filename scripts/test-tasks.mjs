@@ -103,5 +103,11 @@ for (const n of [1, 2, 4, 9]) {
   }
 }
 
+const emptyHtml = sheetHTML({ counts: {}, level: 2, seed: 321, head: {} });
+if (!emptyHtml.includes('sheet-body--empty')) {
+  errors++;
+  console.log('Üres feladatlap nem renderelődött helyesen');
+}
+
 console.log(`\n${count} feladatgenerálás, ${errors} hiba.`);
 process.exit(errors ? 1 : 0);

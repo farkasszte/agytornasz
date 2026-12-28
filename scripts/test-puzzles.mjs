@@ -13,6 +13,7 @@ import { solvePairing } from '../src/tasks/nyomozas.js';
 import { solveMap } from '../src/tasks/terkep.js';
 import { findPatternMatches } from '../src/tasks/szinminta.js';
 import { solveShikaku } from '../src/tasks/shikaku.js';
+import { HU_LAKES, HU_RIVERS } from '../src/data/hu-map.js';
 import { validCubeViews } from '../src/tasks/kocka.js';
 import { qrMatrix, qrSVG } from '../src/qr.js';
 
@@ -1190,6 +1191,48 @@ for (const id of ['trail', 'trail-letter']) {
   if (!units[0].customLevel || !units[1].customLevel) fail('customLevel jelző hiányzik');
   const htmlAiry = sheetHTML({ items: [{ id: 'szokereso', v: 0 }], level: 2, seed: 101, airy: true, head: {} });
   if (!htmlAiry.includes('page--airy')) fail('page--airy osztály hiányzik');
+}
+
+/* ── országos vaktérkép: 3 mód, 3 szint, 3 alaptérkép, érvényes adatok ── */
+{
+  for (const level of [1, 2, 3]) {
+    for (const vakterkepMode of ['valasztos', 'holvan', 'hianyzo']) {
+      for (const vakterkepLayer of ['teljes', 'megyek', 'vizek', 'hatar']) {
+        const b = task('vakterkep').build(new Rng(`vk|${level}|${vakterkepMode}|${vakterkepLayer}`), level, { vakterkepMode, vakterkepLayer });
+        const m = b.model;
+        if (m.mode !== vakterkepMode) fail(`vakterkep mód eltér: ${m.mode}`);
+        const html = b.body(false);
+        const ansHtml = b.body(true);
+        if (vakterkepMode === 'valasztos') {
+          if (m.questions.length !== 3) fail(`vakterkep választós L${level}: ${m.questions.length} kérdés`);
+          for (const q of m.questions) {
+            if (new Set(q.choices).size !== 4) fail(`vakterkep választós L${level}: ismétlődő opció`);
+            if (level === 1 && q.target.cap !== 1) fail(`vakterkep választós L1: ${q.target.name} nem megyeszékhely`);
+            if (level === 2 && q.target.pop < 20000 && q.target.cap !== 1) fail(`vakterkep választós L2: ${q.target.name} < 20e (${q.target.pop})`);
+          }
+          if ((html.match(/data-vk-choice="/g) || []).length !== 12) fail('vakterkep választós: hibás gombszám');
+        } else if (vakterkepMode === 'holvan') {
+          if (m.targets.length !== 3) fail(`vakterkep holvan L${level}: ${m.targets.length} cél`);
+          if (level === 1 && m.targets.some((t) => t.cap !== 1)) fail('vakterkep holvan L1: nem csak megyeszékhely');
+          if (!html.includes('data-vk-map="1"')) fail('vakterkep holvan: hiányzó térképmező');
+        } else {
+          const shownSet = new Set(m.shown.map((c) => c.name));
+          if (shownSet.has(m.missing.name)) fail('vakterkep hiányzó: a hiányzó város a térképen van');
+          if (level === 1 && m.missing.cap !== 1) fail(`vakterkep hiányzó L1: ${m.missing.name} nem megyeszékhely`);
+          if (new Set(m.choices).size !== 4) fail('vakterkep hiányzó: ismétlődő választási lehetőség');
+          const inShown = m.choices.filter((c) => shownSet.has(c)).length;
+          if (inShown !== 3) fail(`vakterkep hiányzó: ${inShown} jelölt van a térképen 3 helyett`);
+        }
+        if (HU_LAKES.length < 4) fail(`vakterkep tavak hiányosak (${HU_LAKES.length})`);
+        if (HU_RIVERS.length < 20) fail(`vakterkep folyók hiányosak (${HU_RIVERS.length})`);
+        for (const out of [html, ansHtml]) {
+          for (const mt of out.matchAll(/ y="([\d.]+)"/g)) {
+            if (+mt[1] > 635) fail(`vakterkep ${vakterkepMode} L${level}: kifut a lapról (y=${mt[1]})`);
+          }
+        }
+      }
+    }
+  }
 }
 
 console.log(errors ? `\n${errors} hiba.` : '\nMinden belső ellenőrzés rendben.');

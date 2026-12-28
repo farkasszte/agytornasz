@@ -27,6 +27,7 @@ import shikaku from './shikaku.js';
 import kocka from './kocka.js';
 import kepes from './kepes.js';
 import iranykez from './iranykez.js';
+import vakterkep from './vakterkep.js';
 
 /* A szám–betű vonal két külön típus (a sorrend nem beállítás, hanem a
    feladat természete), és a tükörrajz is kettévált: négyzetek tükrözése
@@ -126,6 +127,7 @@ export const TASK_LIST = [
   { ...kocka, cat: 'ter', weight: 1 },
   { ...kepes, cat: 'eszleles', weight: 1 },
   { ...iranykez, cat: 'mozgas', weight: 1 },
+  { ...vakterkep, cat: 'eszleles', weight: 1 },
 ].sort((a, b) => a.name.localeCompare(b.name, 'hu-HU'));
 
 export const TASKS = Object.fromEntries(TASK_LIST.map((t) => [t.id, t]));
@@ -201,4 +203,6 @@ export const ICONS = {
     '<path d="M4 4h11v5H4zM9 4v16h5V4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 9h5" stroke="currentColor" stroke-width="1.4"/><circle cx="18.5" cy="16.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
   iranykez:
     '<path d="M7 4v14M7 4l-3 3M7 4l3 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="13" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="13" r="1.1" fill="currentColor"/>',
+  vakterkep:
+    '<path d="M3 10.5l4-3.5 5 1 5-3 4 2.5-1.5 6-5 3.5-5.5-1-4 1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="11.5" r="1.8" fill="currentColor"/>',
 };

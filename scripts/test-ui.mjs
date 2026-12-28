@@ -593,6 +593,100 @@ try {
   const sudTyped = await cdp.eval(() => document.querySelector('#previewStage [data-kind="sudoku"] text[data-user="1"]')?.textContent);
   assert(sudTyped === '2', `sudoku közvetlen billentyűbevitel hibás: ${sudTyped}`);
 
+  // 12) Országos vaktérkép mindhárom módja interaktívan (Település választós, Hol van?, Hiányzó település)
+  await cdp.send('Page.navigate', {
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['vakterkep', 'vakterkep', 'vakterkep'], l: 1, a: 0 }))}&m=lap`,
+  });
+  await Bun.sleep(800);
+  const vkCounts = await cdp.eval(() => document.querySelectorAll('#previewStage [data-kind="vakterkep"]').length);
+  assert(vkCounts === 3, `vaktérkép 3 mód nem jelent meg: ${vkCounts}`);
+
+  // 12a) Választós mód: kattintsunk mind a 3 helyes válaszra
+  for (let qi = 0; qi < 3; qi++) {
+    const pt = await centerOf(`[data-kind="vakterkep"] [data-vk-choice="${qi}"][data-ans="1"]`);
+    await cdp.mouseClick(pt.x, pt.y);
+  }
+  const vkValStatus = await cdp.eval(() => document.querySelector('#previewStage [data-kind="vakterkep"]')?.dataset?.taskStatus);
+  assert(vkValStatus === 'ok', `vaktérkép választós státusz hibás: ${vkValStatus}`);
+
+  // 12b) Hol van? mód: bökjünk pontosan a 3 cél koordinátájára
+  for (let ti = 0; ti < 3; ti++) {
+    const pt = await cdp.eval(`() => {
+      const t = document.querySelectorAll('#previewStage [data-kind="vakterkep"]')[1];
+      const svg = t.querySelector('svg');
+      const card = t.querySelector('[data-vk-target="${ti}"]');
+      svg.scrollIntoView({ block: 'center' });
+      const p = svg.createSVGPoint();
+      p.x = Number(card.dataset.x);
+      p.y = Number(card.dataset.y);
+      const sp = p.matrixTransform(svg.getScreenCTM());
+      return { x: sp.x, y: sp.y };
+    }`);
+    await cdp.mouseClick(pt.x, pt.y);
+  }
+  const vkHolStatus = await cdp.eval(() => ({
+    st: document.querySelectorAll('#previewStage [data-kind="vakterkep"]')[1]?.dataset?.taskStatus,
+    msg: document.querySelectorAll('#previewStage [data-kind="vakterkep"]')[1]?.querySelector('[data-vk-status="0"]')?.textContent,
+  }));
+  assert(vkHolStatus.st === 'ok' && vkHolStatus.msg?.includes('✓'), `vaktérkép holvan státusz hibás: ${JSON.stringify(vkHolStatus)}`);
+
+  // 12c) Hiányzó település mód: válasszuk ki a helyes nevet
+  const missPt = await cdp.eval(() => {
+    const t = document.querySelectorAll('#previewStage [data-kind="vakterkep"]')[2];
+    const el = t.querySelector('[data-vk-miss][data-ans="1"]');
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await cdp.mouseClick(missPt.x, missPt.y);
+  const vkMissStatus = await cdp.eval(() => ({
+    st: document.querySelectorAll('#previewStage [data-kind="vakterkep"]')[2]?.dataset?.taskStatus,
+    prog: document.getElementById('workProgText')?.textContent,
+  }));
+  assert(vkMissStatus.st === 'ok' && vkMissStatus.prog?.includes('Minden kész (3/3)'), `vaktérkép hiányzó státusz hibás: ${JSON.stringify(vkMissStatus)}`);
+
+  // 12d) A Játékok fülön is azonnal látszik a vaktérkép játékmód- és alaptérkép-váltója
+  await cdp.send('Page.navigate', {
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['vakterkep'], l: 1, a: 0 }))}`,
+  });
+  await Bun.sleep(600);
+  const vkInline = await cdp.eval(() => {
+    const modeEl = document.getElementById('vkMode');
+    const layerEl = document.getElementById('vkLayer');
+    if (modeEl) {
+      modeEl.value = 'holvan';
+      modeEl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (layerEl) {
+      layerEl.value = 'megyek';
+      layerEl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    return {
+      visible: Boolean(modeEl && modeEl.offsetParent !== null && layerEl && layerEl.offsetParent !== null),
+      hasMapHit: Boolean(document.querySelector('#previewStage [data-kind="vakterkep"] [data-vk-map]')),
+    };
+  });
+  assert(vkInline.visible && vkInline.hasMapHit, `vaktérkép játékmód váltó nem látható a Játékok fülön: ${JSON.stringify(vkInline)}`);
+
+  // 12e) Utolsó feladat elvétele (-) és Nullázás: a lap tényleg üres lesz (sheet-body--empty)
+  await cdp.eval(() => document.querySelector('[data-step="-1"][data-type="vakterkep"]')?.click());
+  await Bun.sleep(100);
+  const emptyAfterStep = await cdp.eval(() => ({
+    tasks: document.querySelectorAll('#previewStage .task').length,
+    emptyBox: Boolean(document.querySelector('#previewStage .sheet-body--empty')),
+  }));
+  assert(emptyAfterStep.tasks === 0 && emptyAfterStep.emptyBox, `utolsó feladat elvétele után maradt feladat a lapon: ${JSON.stringify(emptyAfterStep)}`);
+
+  await cdp.eval(() => document.querySelector('[data-types="random"]')?.click());
+  await Bun.sleep(100);
+  await cdp.eval(() => document.querySelector('[data-types="none"]')?.click());
+  await Bun.sleep(100);
+  const emptyAfterReset = await cdp.eval(() => ({
+    tasks: document.querySelectorAll('#previewStage .task').length,
+    emptyBox: Boolean(document.querySelector('#previewStage .sheet-body--empty')),
+  }));
+  assert(emptyAfterReset.tasks === 0 && emptyAfterReset.emptyBox, `Nullázás után maradt feladat a lapon: ${JSON.stringify(emptyAfterReset)}`);
+
   ws.close();
   console.log('UI füstteszt rendben (18 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
 } finally {

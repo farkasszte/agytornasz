@@ -276,6 +276,13 @@ body.student-mode .preview--app{ grid-column:1; display:flex !important }
 
 /* katalógus kártya + darabszám */
 .typewrap{ display:block }
+.typewrap__opts{
+  display:flex; flex-direction:column; gap:6px;
+  padding:8px 10px 9px; margin-top:-1px;
+  background:#f8f9f5; border:1px solid #b9c0ba; border-top:1px dashed var(--line);
+  border-radius:0 0 3px 3px;
+}
+.typewrap.is-open .typerow.is-active{ border-radius:3px 3px 0 0 }
 .typerow{
   display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px;
   padding:6px 8px; border:1px solid transparent; border-radius:3px;
@@ -513,6 +520,7 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="kepes"] canvas.ink-task,
 .preview.ink-on .task[data-kind="ora"] canvas.ink-task,
 .preview.ink-on .task[data-kind="jelkod"] canvas.ink-task,
+.preview.ink-on .task[data-kind="vakterkep"] canvas.ink-task,
 .preview.ink-on .task[data-kind="sudoku"] canvas.ink-task{ pointer-events:none }
 /* a nonogram cellái fill:none-nal készülnek: a belsejük is legyen találat */
 .preview.ink-on .task[data-kind="nonogram"] rect[data-cell]{ pointer-events:all }
@@ -563,6 +571,7 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 /* az átlátszó cellarács is kapjon mutatót (a fill:transparent nem mindig festett) */
 .task[data-kind="szamkereso"] rect[data-cell],
 .task[data-kind="szokereso"] rect[data-cell],
+.task[data-kind="vakterkep"] [data-vk-map],
 .task[data-kind="sudoku"] rect[data-cell]{ pointer-events:all }
 .preview.ink-on .task[data-kind="sudoku"] rect[data-cell]{ cursor:pointer }
 .preview.ink-on .task[data-kind="szokereso"] rect[data-cell]{ cursor:crosshair }
@@ -575,7 +584,11 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .seq__blank.is-bad{ background:#f6d7d2; color:#bd3a2b }
 .clock-ui{ display:none }
 .preview.ink-on .clock-ui{ display:block }
-.preview.ink-on [data-clock-hand]{ cursor:pointer }
+.preview.ink-on [data-clock-hand],
+.preview.ink-on [data-vk-choice],
+.preview.ink-on [data-vk-miss],
+.preview.ink-on [data-vk-target]{ cursor:pointer }
+.preview.ink-on [data-vk-map]{ cursor:crosshair }
 .preview.ink-on svg [tabindex="0"]:focus-visible,
 .preview.ink-on .seq__blank:focus-visible,
 .preview.ink-on [data-jblank]:focus-visible{ outline:2.5px solid #1f4fbf; outline-offset:1px }

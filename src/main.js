@@ -22,6 +22,8 @@ const DEFAULT = {
   side: 'mix',
   sideKep: 'mix',
   oraMode: 'mix',
+  vakterkepMode: 'mix',
+  vakterkepLayer: 'teljes',
   head: { name: '', date: '', group: '' },
   customWords: '',
   customMsg: '',
@@ -123,6 +125,8 @@ function encodeState(s) {
   if (s.side === 'left' || s.side === 'right') obj.f = s.side;
   if (s.sideKep === 'left' || s.sideKep === 'right') obj.fk = s.sideKep;
   if (s.oraMode === 'read' || s.oraMode === 'draw') obj.om = s.oraMode === 'read' ? 'r' : 'd';
+  if (s.vakterkepMode && s.vakterkepMode !== 'mix') obj.vm = s.vakterkepMode;
+  if (s.vakterkepLayer && s.vakterkepLayer !== 'teljes') obj.vl = s.vakterkepLayer;
 
   const h = {};
   if (s.head?.name) h.name = s.head.name;
@@ -288,6 +292,8 @@ function decodeStateFromRaw(raw) {
     const side = o.f === 'left' ? 'left' : o.f === 'right' ? 'right' : 'mix';
     const sideKep = o.fk === 'left' ? 'left' : o.fk === 'right' ? 'right' : (o.fk === 'mix' ? 'mix' : side);
     const oraMode = o.om === 'r' ? 'read' : o.om === 'd' ? 'draw' : 'mix';
+    const vakterkepMode = ['valasztos', 'holvan', 'hianyzo', 'mix'].includes(o.vm) ? o.vm : 'mix';
+    const vakterkepLayer = ['teljes', 'megyek', 'vizek', 'hatar'].includes(o.vl) ? o.vl : 'teljes';
     return {
       items,
       level: [1, 2, 3].includes(o.l) ? o.l : 2,
@@ -298,6 +304,8 @@ function decodeStateFromRaw(raw) {
       side,
       sideKep,
       oraMode,
+      vakterkepMode,
+      vakterkepLayer,
       head: { name: o.h?.name || '', date: o.h?.date || '', group: o.h?.group || '' },
       customWords: '',
       customMsg: '',
@@ -398,6 +406,8 @@ function setTab(tab) {
   $('tabOrder').hidden = activeTab !== 'order';
   if ($('catalogControls')) $('catalogControls').hidden = activeTab !== 'catalog';
   if ($('orderControls')) $('orderControls').hidden = activeTab !== 'order';
+  if ($('typeList')) renderCatalog();
+  if ($('activeOpts')) renderActiveOpts();
 }
 
 function renderCategories() {
@@ -426,7 +436,8 @@ function renderCatalog() {
     const n = counts[t.id] || 0;
     const sizeLabel = t.weight > 1 ? '1 old.' : '½ old.';
     const atMax = n >= MAX_PER_TYPE || total >= MAX_TASKS;
-    return `<div class="typewrap"><div class="typerow${n > 0 ? ' is-active' : ''}">
+    const inlineOpts = activeTab === 'catalog' && n > 0 ? typeOptsHTML(t.id, true) : '';
+    return `<div class="typewrap${inlineOpts ? ' is-open' : ''}"><div class="typerow${n > 0 ? ' is-active' : ''}">
       <button type="button" class="typebtn" data-add="${t.id}" ${atMax ? 'disabled' : ''} title="Hozzáadás a laphoz">
         <svg class="type__icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[t.id] || ''}</svg>
         <span>
@@ -439,8 +450,9 @@ function renderCatalog() {
         <span class="typecount__val" data-count="${t.id}">${n}</span>
         <button type="button" class="typecount__btn" data-step="1" data-type="${t.id}" ${atMax ? 'disabled' : ''} aria-label="több">+</button>
       </div>
-    </div></div>`;
+    </div>${inlineOpts ? `<div class="typewrap__opts">${inlineOpts}</div>` : ''}</div>`;
   }).join('');
+  syncOptValues();
 }
 
 function itemPreviewText(it) {
@@ -448,6 +460,84 @@ function itemPreviewText(it) {
   if (!raw) return '';
   const short = raw.length > 16 ? `${raw.slice(0, 15)}…` : raw;
   return ` · „${short}”`;
+}
+
+function typeOptsHTML(id, inline = false) {
+  const pfx = (full, short) => (inline ? short : full);
+  if (id === 'ora') {
+    return `<div class="typeopt">
+      <label class="typeopt__label" for="oraMode">${pfx('Analóg óra — feladat', 'Feladat')}</label>
+      <select id="oraMode" class="typeopt__select" data-opt="oraMode" name="oraMode">
+        <option value="mix">leolvasás + mutatórajzolás</option>
+        <option value="draw">csak mutatórajzolás</option>
+        <option value="read">csak óra leolvasása</option>
+      </select>
+    </div>`;
+  }
+  if (id === 'vakterkep') {
+    return `<div class="typeopt">
+      <label class="typeopt__label" for="vkMode">${pfx('Vaktérkép — játékmód', 'Játékmód')}</label>
+      <select id="vkMode" class="typeopt__select" data-opt="vakterkepMode" name="vkMode">
+        <option value="mix">felváltva (mind a 3 mód)</option>
+        <option value="valasztos">Település választós</option>
+        <option value="holvan">Hol van? (≤ 20 km)</option>
+        <option value="hianyzo">Hiányzó település</option>
+      </select>
+    </div>
+    <div class="typeopt">
+      <label class="typeopt__label" for="vkLayer">${pfx('Vaktérkép — alaptérkép', 'Alaptérkép')}</label>
+      <select id="vkLayer" class="typeopt__select" data-opt="vakterkepLayer" name="vkLayer">
+        <option value="teljes">teljes (megyehatárok + vizek)</option>
+        <option value="megyek">csak ország- és megyehatárok</option>
+        <option value="vizek">országhatár és vizek</option>
+        <option value="hatar">csak országhatár</option>
+      </select>
+    </div>`;
+  }
+  if (id === 'tukor') {
+    return `<div class="typeopt">
+      <label class="typeopt__label" for="tukorSide">${pfx('Tükörrajz — megadott fél', 'Megadott fél')}</label>
+      <select id="tukorSide" class="typeopt__select" data-opt="side" name="tukorSide">
+        <option value="mix">felváltva (bal, jobb, bal…)</option>
+        <option value="left">bal oldalon</option>
+        <option value="right">jobb oldalon</option>
+      </select>
+    </div>`;
+  }
+  if (id === 'tukor-kep') {
+    const hasImg = Boolean(state.customImage);
+    const scale = Math.max(35, Math.min(100, Number(state.customImageScale) || 80));
+    return `<div class="typeopt">
+      <label class="typeopt__label" for="tukorKepSide">${pfx('Tükörkép — megadott fél', 'Megadott fél')}</label>
+      <select id="tukorKepSide" class="typeopt__select" data-opt="sideKep" name="tukorKepSide">
+        <option value="mix">felváltva (bal, jobb, bal…)</option>
+        <option value="left">bal oldalon</option>
+        <option value="right">jobb oldalon</option>
+      </select>
+    </div>
+    <div class="typeopt typeopt--stack">
+      <span class="typeopt__label">${pfx('Tükörkép — saját kép', 'Saját kép')} <span class="field__hint">raszteres kép felezve</span></span>
+      <input type="file" id="tukorKepFile" accept="image/*" hidden>
+      <div class="typeopt__file">
+        <button type="button" class="btn btn--ghost btn--sm" id="tukorKepPick">${hasImg ? 'Másik kép…' : 'Saját kép feltöltése…'}</button>
+        ${hasImg ? `<button type="button" class="btn btn--ghost btn--sm" id="tukorKepClear">Visszaállítás</button>` : ''}
+        ${hasImg && state.customImage.name ? `<span class="typeopt__fname" title="${esc(state.customImage.name)}">${esc(state.customImage.name)}</span>` : ''}
+      </div>
+      ${hasImg ? `
+        <label class="typeopt__label" for="tukorKepScale">Méret a rácson: <strong id="tukorKepScaleVal">${scale}%</strong></label>
+        <input type="range" id="tukorKepScale" class="typeopt__range" min="35" max="100" step="1" value="${scale}">
+      ` : ''}
+    </div>`;
+  }
+  return '';
+}
+
+function syncOptValues() {
+  if ($('oraMode')) $('oraMode').value = state.oraMode || 'mix';
+  if ($('vkMode')) $('vkMode').value = state.vakterkepMode || 'mix';
+  if ($('vkLayer')) $('vkLayer').value = state.vakterkepLayer || 'teljes';
+  if ($('tukorSide')) $('tukorSide').value = state.side || 'mix';
+  if ($('tukorKepSide')) $('tukorKepSide').value = state.sideKep || 'mix';
 }
 
 function renderActiveOpts() {
@@ -467,56 +557,14 @@ function renderActiveOpts() {
       </div>`);
     }
   });
-  if (present.has('ora')) {
-    blocks.push(`<div class="typeopt">
-      <label class="typeopt__label" for="oraMode">Analóg óra — feladat</label>
-      <select id="oraMode" class="typeopt__select" data-opt="oraMode" name="oraMode">
-        <option value="mix">leolvasás + mutatórajzolás</option>
-        <option value="draw">csak mutatórajzolás</option>
-        <option value="read">csak óra leolvasása</option>
-      </select>
-    </div>`);
-  }
-  if (present.has('tukor')) {
-    blocks.push(`<div class="typeopt">
-      <label class="typeopt__label" for="tukorSide">Tükörrajz — megadott fél</label>
-      <select id="tukorSide" class="typeopt__select" data-opt="side" name="tukorSide">
-        <option value="mix">felváltva (bal, jobb, bal…)</option>
-        <option value="left">bal oldalon</option>
-        <option value="right">jobb oldalon</option>
-      </select>
-    </div>`);
-  }
-  if (present.has('tukor-kep')) {
-    blocks.push(`<div class="typeopt">
-      <label class="typeopt__label" for="tukorKepSide">Tükörkép — megadott fél</label>
-      <select id="tukorKepSide" class="typeopt__select" data-opt="sideKep" name="tukorKepSide">
-        <option value="mix">felváltva (bal, jobb, bal…)</option>
-        <option value="left">bal oldalon</option>
-        <option value="right">jobb oldalon</option>
-      </select>
-    </div>`);
-    const hasImg = Boolean(state.customImage);
-    const scale = Math.max(35, Math.min(100, Number(state.customImageScale) || 80));
-    blocks.push(`<div class="typeopt typeopt--stack">
-      <span class="typeopt__label">Tükörkép — saját kép <span class="field__hint">raszteres kép felezve</span></span>
-      <input type="file" id="tukorKepFile" accept="image/*" hidden>
-      <div class="typeopt__file">
-        <button type="button" class="btn btn--ghost btn--sm" id="tukorKepPick">${hasImg ? 'Másik kép…' : 'Saját kép feltöltése…'}</button>
-        ${hasImg ? `<button type="button" class="btn btn--ghost btn--sm" id="tukorKepClear">Visszaállítás</button>` : ''}
-        ${hasImg && state.customImage.name ? `<span class="typeopt__fname" title="${esc(state.customImage.name)}">${esc(state.customImage.name)}</span>` : ''}
-      </div>
-      ${hasImg ? `
-        <label class="typeopt__label" for="tukorKepScale">Méret a rácson: <strong id="tukorKepScaleVal">${scale}%</strong></label>
-        <input type="range" id="tukorKepScale" class="typeopt__range" min="35" max="100" step="1" value="${scale}">
-      ` : ''}
-    </div>`);
+  if (activeTab === 'order') {
+    for (const id of ['ora', 'vakterkep', 'tukor', 'tukor-kep']) {
+      if (present.has(id)) blocks.push(typeOptsHTML(id, false));
+    }
   }
 
   $('activeOpts').innerHTML = blocks.join('');
-  if ($('oraMode')) $('oraMode').value = state.oraMode || 'mix';
-  if ($('tukorSide')) $('tukorSide').value = state.side || 'mix';
-  if ($('tukorKepSide')) $('tukorKepSide').value = state.sideKep || 'mix';
+  syncOptValues();
 }
 
 function renderOrderList() {
@@ -531,6 +579,7 @@ function renderOrderList() {
   if (!total) {
     $('orderList').innerHTML = '<div class="order__empty">Még nincs feladat a lapon. Válassz a „Játékok” fülön!</div>';
     renderActiveOpts();
+    renderSavedSets();
     return;
   }
 
@@ -752,6 +801,14 @@ function readForm() {
     const om = $('oraMode').value;
     state.oraMode = ['read', 'draw', 'mix'].includes(om) ? om : 'mix';
   }
+  if ($('vkMode')) {
+    const vm = $('vkMode').value;
+    state.vakterkepMode = ['valasztos', 'holvan', 'hianyzo', 'mix'].includes(vm) ? vm : 'mix';
+  }
+  if ($('vkLayer')) {
+    const vl = $('vkLayer').value;
+    state.vakterkepLayer = ['teljes', 'megyek', 'vizek', 'hatar'].includes(vl) ? vl : 'teljes';
+  }
   if ($('tukorSide')) {
     const s1 = $('tukorSide').value;
     state.side = ['left', 'right', 'mix'].includes(s1) ? s1 : 'mix';
@@ -788,7 +845,7 @@ const imgTagOf = () => (state.customImage
   ? `${state.customImage.w}x${state.customImage.h}:${state.customImage.src.length}:${state.customImage.src.slice(-24)}`
   : '');
 const workKeyOf = () => [
-  state.level, state.seed, state.side, state.sideKep, state.oraMode,
+  state.level, state.seed, state.side, state.sideKep, state.oraMode, state.vakterkepMode, state.vakterkepLayer,
   state.customWords, state.customMsg, imgTagOf(),
   state.items.map((it) => `${it.id}:${Number(it.v) || 0}:${Number(it.l) || 0}:${it.m || ''}:${it.w || ''}`).join(','),
 ].join('|');
@@ -849,7 +906,7 @@ function syncPrintRoot(qrUrl = qrUrlForState()) {
 }
 
 function render() {
-  const genKey = [state.level, state.seed, state.side, state.sideKep, state.oraMode, state.customWords, state.customMsg].join('|');
+  const genKey = [state.level, state.seed, state.side, state.sideKep, state.oraMode, state.vakterkepMode, state.vakterkepLayer, state.customWords, state.customMsg].join('|');
   const isFirst = lastGenKey === null;
   let restoreInter = null;
   if (isFirst) {
@@ -1080,7 +1137,7 @@ function bind() {
     if (e.target.id === 'tukorKepClear') {
       state.customImage = null;
       saveCustomImage();
-      renderActiveOpts();
+      renderBuilder();
       render();
       return;
     }
@@ -1156,7 +1213,7 @@ function bind() {
       try {
         state.customImage = await loadRasterImage(file);
         saveCustomImage();
-        renderActiveOpts();
+        renderBuilder();
         render();
       } catch { /* hibás képfájl esetén marad a jelenlegi */ }
       return;

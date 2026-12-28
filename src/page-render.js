@@ -58,3 +58,29 @@ export function renderPageHTML(page, { cfg, index, total, answer, totalJobs, qrH
     </footer>
   </div></div>`;
 }
+
+export function renderEmptyPageHTML(cfg) {
+  const mono = cfg.color === false ? ' page--mono' : '';
+  const airy = cfg.airy ? ' page--airy' : '';
+  return `<div class="page-stage"><div class="page${mono}${airy}">
+    <header class="sheet-head">
+      <div class="sheet-brand">agytornász<small>feladatlap · ${LEVELS[cfg.level]}</small></div>
+      <div class="sheet-fields">
+        ${field('Név', cfg.head.name, { key: 'name', editable: cfg.headEditable ?? cfg.editable, answer: false })}
+        ${field('Dátum', cfg.head.date, { key: 'date', editable: cfg.headEditable ?? cfg.editable, answer: false })}
+        ${field('Csoport', cfg.head.group, { key: 'group', editable: cfg.headEditable ?? cfg.editable, answer: false })}
+      </div>
+    </header>
+    <div class="sheet-body sheet-body--empty">
+      <div class="sheet-empty">
+        <p class="sheet-empty__title">Még nincs kiválasztott feladat</p>
+        <p class="sheet-empty__text">Válassz egy vagy több feladattípust a bal oldali listából, és azonnal megjelenik a lapon.</p>
+      </div>
+    </div>
+    <footer class="sheet-foot">
+      <span>agytornász — feladatlap-műhely</span>
+      <span>változat ${esc(String(cfg.seed))}</span>
+      <span>1 / 1</span>
+    </footer>
+  </div></div>`;
+}

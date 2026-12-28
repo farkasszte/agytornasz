@@ -2,7 +2,7 @@ import { Rng } from './rng.js';
 import { TASKS, TASK_LIST } from './tasks/index.js';
 import { PALETTE } from './palette.js';
 import { qrSVG } from './qr.js';
-import { LEVELS, renderPageHTML } from './page-render.js';
+import { LEVELS, renderPageHTML, renderEmptyPageHTML } from './page-render.js';
 
 export { LEVELS };
 
@@ -31,6 +31,8 @@ function cachedUnit(task, job, cfg, side, key) {
     color: cfg.color !== false,
     airy: Boolean(cfg.airy),
     oraMode: cfg.oraMode || 'mix',
+    vakterkepMode: cfg.vakterkepMode || 'mix',
+    vakterkepLayer: cfg.vakterkepLayer || 'teljes',
     palette: PALETTE,
     side,
     deckSeed: `${cfg.seed}|${job.id}|${variant}|${jobLevel}`,
@@ -117,6 +119,7 @@ export function buildSheet(cfg) {
       : (job.id === 'tukor-kep' && cfg.customImage)
         ? `${cfg.customImage.w}x${cfg.customImage.h}:${cfg.customImage.src.length}:${cfg.customImage.src.slice(-24)}@${Number(cfg.customImageScale) || 80}`
       : (job.id === 'ora') ? (cfg.oraMode || 'mix')
+      : (job.id === 'vakterkep') ? `${cfg.vakterkepMode || 'mix'}:${cfg.vakterkepLayer || 'teljes'}`
       : '';
     const uid = `${job.id}-${job.k}-${variant}`;
     const jobLevel = [1, 2, 3].includes(Number(job.l)) ? Number(job.l) : cfg.level;
@@ -144,36 +147,9 @@ function pageHTML(page, { cfg, index, total, answer, totalJobs }) {
   return renderPageHTML(page, { cfg, index, total, answer, totalJobs, qrHtml });
 }
 
-/* Üres lap: nincs mit nyomtatni, de a felület ne tűnjön el és mondja meg, mit kell tenni. */
-function emptySheetHTML(cfg) {
-  const mono = cfg.color === false ? ' page--mono' : '';
-  const airy = cfg.airy ? ' page--airy' : '';
-  return `<div class="page-stage"><div class="page${mono}${airy}">
-    <header class="sheet-head">
-      <div class="sheet-brand">agytornász<small>feladatlap · ${LEVELS[cfg.level]}</small></div>
-      <div class="sheet-fields">
-        <span class="sheet-field"><b>Név</b><i data-head-out="name"></i></span>
-        <span class="sheet-field"><b>Dátum</b><i data-head-out="date"></i></span>
-        <span class="sheet-field"><b>Csoport</b><i data-head-out="group"></i></span>
-      </div>
-    </header>
-    <div class="sheet-body sheet-body--empty">
-      <div class="sheet-empty">
-        <p class="sheet-empty__title">Még nincs kiválasztott feladat</p>
-        <p class="sheet-empty__text">Válassz egy vagy több feladattípust a bal oldali listából, és azonnal megjelenik a lapon.</p>
-      </div>
-    </div>
-    <footer class="sheet-foot">
-      <span>agytornász — feladatlap-műhely</span>
-      <span>változat ${esc(String(cfg.seed))}</span>
-      <span>1 / 1</span>
-    </footer>
-  </div></div>`;
-}
-
 export function sheetHTML(cfg) {
   const { pages } = buildSheet(cfg);
-  if (!pages.length) return emptySheetHTML(cfg);
+  if (!pages.length) return renderEmptyPageHTML(cfg);
   const totalJobs = pages.reduce((s, p) => s + p.length, 0);
   const out = [];
   pages.forEach((page, i) => {

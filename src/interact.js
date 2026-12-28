@@ -5,6 +5,7 @@
 import { closeNumberPad, openNumberPad } from './numpad.js';
 import { closeLetterPad, openLetterPad } from './letterpad.js';
 import { INK_BLUE, INK_GREEN, INK_RED, PALETTE } from './palette.js';
+import { haversineKm } from './tasks/vakterkep.js';
 
 const OK = INK_GREEN;
 const BAD = INK_RED;
@@ -119,8 +120,8 @@ export class Interactions {
       c.setAttribute('stroke', 'none');
       c.setAttribute('stroke-width', '0');
     });
-    // nonogram, kakukk, különbség, térkép, színminta, színkéz, shikaku, kockaháló, óra és jelkód jelölések törlése
-    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover],[data-sk-mark],[data-shikaku-mark],[data-shikaku-preview],[data-kocka-mark],[data-clock-user]').forEach((el) => el.remove());
+    // nonogram, kakukk, különbség, térkép, színminta, színkéz, shikaku, kockaháló, óra, vaktérkép és jelkód jelölések törlése
+    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover],[data-sk-mark],[data-shikaku-mark],[data-shikaku-preview],[data-kocka-mark],[data-clock-user],[data-vk-pin]').forEach((el) => el.remove());
     root.querySelectorAll('.task[data-task-status]').forEach((el) => delete el.dataset.taskStatus);
     root.querySelectorAll('[data-blank],[data-jblank]').forEach((el) => el.classList.remove('is-peer', 'is-active-blank'));
     root.querySelectorAll('[data-jblank] i').forEach((el) => {
@@ -186,6 +187,7 @@ export class Interactions {
       else if (kind === 'kepes') this._kepes(task);
       else if (kind === 'jelkod') this._jelkod(task);
       else if (kind === 'ora') this._ora(task);
+      else if (kind === 'vakterkep') this._vakterkep(task);
       this._blanks(task); // a szám- és betűbeírós mezők (számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék, bűvös)
       this._bindA11y(task); // billentyűzetes fókusz és 2D rácsnavigáció
     });
@@ -2554,11 +2556,301 @@ export class Interactions {
     );
   }
 
+  /* ── országos vaktérkép: 3 interaktív mód (választós, hol van? ≤ 20 km, hiányzó) ── */
+  _vakterkep(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+
+    // 1) Település választós mód (3 kérdés × 4 gomb)
+    const choiceEls = [...svg.querySelectorAll('[data-vk-choice]')];
+    if (choiceEls.length) {
+      const qCount = new Set(choiceEls.map((e) => e.dataset.vkChoice)).size;
+      const picked = new Map();
+
+      const refresh = () => {
+        const complete = picked.size === qCount;
+        for (const el of choiceEls) {
+          const qi = el.dataset.vkChoice;
+          const ci = el.dataset.ci;
+          const isPicked = picked.get(qi) === ci;
+          const ok = el.dataset.ans === '1';
+          const lbl = svg.querySelector(`[data-vk-label="${qi},${ci}"]`);
+          if (!isPicked) {
+            el.setAttribute('fill', '#ffffff');
+            el.setAttribute('stroke', '#cfd5cd');
+            el.setAttribute('stroke-width', '1.2');
+            lbl?.setAttribute('style', 'fill:#14181a');
+          } else if (!complete) {
+            el.setAttribute('fill', '#eef3ff');
+            el.setAttribute('stroke', INK);
+            el.setAttribute('stroke-width', '2.2');
+            lbl?.setAttribute('style', `fill:${INK}`);
+          } else {
+            const col = ok ? OK : BAD;
+            el.setAttribute('fill', ok ? '#e7f5eb' : '#fdecea');
+            el.setAttribute('stroke', col);
+            el.setAttribute('stroke-width', '2.2');
+            lbl?.setAttribute('style', `fill:${col}`);
+          }
+        }
+      };
+
+      const setPick = (qi, ci) => {
+        if (ci == null) picked.delete(qi);
+        else picked.set(qi, ci);
+        refresh();
+      };
+
+      this._resetters.push(() => { picked.clear(); refresh(); });
+      refresh();
+
+      choiceEls.forEach((el) => {
+        el.addEventListener('click', () => {
+          if (!this.active) return;
+          const qi = el.dataset.vkChoice;
+          const ci = el.dataset.ci;
+          const prev = picked.get(qi) ?? null;
+          const next = prev === ci ? null : ci;
+          setPick(qi, next);
+          this._pushUndo(() => setPick(qi, prev));
+        });
+      });
+
+      this._regStatus(task, () => {
+        const done = picked.size === qCount;
+        const ok = done && [...picked.entries()].every(([qi, ci]) => {
+          const hit = choiceEls.find((e) => e.dataset.vkChoice === qi && e.dataset.ci === ci);
+          return hit?.dataset.ans === '1';
+        });
+        return { done, ok };
+      });
+      this._reg(
+        task,
+        () => (picked.size ? Object.fromEntries(picked) : null),
+        (obj) => {
+          if (!obj || typeof obj !== 'object') return;
+          picked.clear();
+          for (const [k, v] of Object.entries(obj)) picked.set(String(k), String(v));
+          refresh();
+        }
+      );
+      return;
+    }
+
+    // 2) Hiányzó település mód (4 választógomb)
+    const missEls = [...svg.querySelectorAll('[data-vk-miss]')];
+    if (missEls.length) {
+      let chosen = null;
+
+      const refresh = () => {
+        for (const el of missEls) {
+          const ci = el.dataset.vkMiss;
+          const isPicked = chosen === ci;
+          const ok = el.dataset.ans === '1';
+          const lbl = svg.querySelector(`[data-vk-miss-label="${ci}"]`);
+          if (!isPicked) {
+            el.setAttribute('fill', '#ffffff');
+            el.setAttribute('stroke', '#cfd5cd');
+            el.setAttribute('stroke-width', '1.3');
+            lbl?.setAttribute('style', 'fill:#14181a');
+          } else {
+            const col = ok ? OK : BAD;
+            el.setAttribute('fill', ok ? '#e7f5eb' : '#fdecea');
+            el.setAttribute('stroke', col);
+            el.setAttribute('stroke-width', '2.4');
+            lbl?.setAttribute('style', `fill:${col}`);
+          }
+        }
+      };
+
+      const setChosen = (ci) => { chosen = ci; refresh(); };
+      this._resetters.push(() => { chosen = null; refresh(); });
+      refresh();
+
+      missEls.forEach((el) => {
+        el.addEventListener('click', () => {
+          if (!this.active) return;
+          const prev = chosen;
+          const next = prev === el.dataset.vkMiss ? null : el.dataset.vkMiss;
+          setChosen(next);
+          this._pushUndo(() => setChosen(prev));
+        });
+      });
+
+      this._regStatus(task, () => {
+        const done = chosen != null;
+        const ok = done && missEls.find((e) => e.dataset.vkMiss === chosen)?.dataset.ans === '1';
+        return { done, ok };
+      });
+      this._reg(
+        task,
+        () => (chosen != null ? chosen : null),
+        (v) => { chosen = v == null ? null : String(v); refresh(); }
+      );
+      return;
+    }
+
+    // 3) Hol van? mód (térképre bökés, ≤ 20 km pontosan mérve)
+    const mapHit = svg.querySelector('[data-vk-map]');
+    const targets = [...svg.querySelectorAll('[data-vk-target]')];
+    if (!mapHit || !targets.length) return;
+
+    const tx = Number(mapHit.dataset.tx), ty = Number(mapHit.dataset.ty), scale = Number(mapHit.dataset.scale);
+    const r20 = Number(mapHit.dataset.r20) || 20;
+    const minLon = Number(mapHit.dataset.minlon), maxLon = Number(mapHit.dataset.maxlon);
+    const minLat = Number(mapHit.dataset.minlat), maxLat = Number(mapHit.dataset.maxlat);
+    const boxW = Number(mapHit.dataset.boxw), boxH = Number(mapHit.dataset.boxh);
+
+    let activeIdx = 0;
+    const pins = new Map(); // idx -> { x, y, km }
+
+    const toLatLon = (sx, sy) => {
+      const rx = (sx - tx) / scale;
+      const ry = (sy - ty) / scale;
+      const lon = minLon + (rx / boxW) * (maxLon - minLon);
+      const lat = maxLat - (ry / boxH) * (maxLat - minLat);
+      return { lat, lon };
+    };
+
+    const drawPin = (x, y, col, label, r = 10) => {
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('data-vk-pin', '1');
+      g.setAttribute('pointer-events', 'none');
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', x.toFixed(1));
+      c.setAttribute('cy', y.toFixed(1));
+      c.setAttribute('r', String(r));
+      c.setAttribute('fill', col);
+      c.setAttribute('stroke', '#ffffff');
+      c.setAttribute('stroke-width', '2.2');
+      const t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', x.toFixed(1));
+      t.setAttribute('y', (y + 0.5).toFixed(1));
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('dominant-baseline', 'central');
+      t.setAttribute('font-size', '12');
+      t.setAttribute('font-weight', '700');
+      t.setAttribute('style', 'fill:#ffffff');
+      t.textContent = label;
+      g.append(c, t);
+      return g;
+    };
+
+    const refresh = () => {
+      svg.querySelectorAll('[data-vk-pin]').forEach((el) => el.remove());
+      const complete = pins.size === targets.length;
+
+      targets.forEach((card, i) => {
+        const pin = pins.get(i);
+        const stEl = svg.querySelector(`[data-vk-status="${i}"]`);
+        const isAct = i === activeIdx;
+        const ok = pin && pin.km <= 20;
+
+        if (complete) {
+          const col = ok ? OK : BAD;
+          card.setAttribute('fill', ok ? '#e7f5eb' : '#fdecea');
+          card.setAttribute('stroke', col);
+          card.setAttribute('stroke-width', '2.2');
+          if (stEl) {
+            stEl.textContent = `${ok ? '✓' : '✗'} ${Math.round(pin.km)} km eltérés`;
+            stEl.setAttribute('style', `fill:${col}`);
+          }
+          // Valódi hely + 20 km kör megjelenítése kiértékeléskor
+          const wx = Number(card.dataset.x), wy = Number(card.dataset.y);
+          const ring = document.createElementNS(NS, 'circle');
+          ring.setAttribute('cx', String(wx));
+          ring.setAttribute('cy', String(wy));
+          ring.setAttribute('r', r20.toFixed(1));
+          ring.setAttribute('fill', OK);
+          ring.setAttribute('fill-opacity', '0.12');
+          ring.setAttribute('stroke', OK);
+          ring.setAttribute('stroke-width', '1.5');
+          ring.setAttribute('stroke-dasharray', '4 3');
+          ring.setAttribute('pointer-events', 'none');
+          ring.setAttribute('data-vk-pin', '1');
+          svg.appendChild(ring);
+          if (!ok) {
+            const line = document.createElementNS(NS, 'line');
+            line.setAttribute('x1', pin.x.toFixed(1)); line.setAttribute('y1', pin.y.toFixed(1));
+            line.setAttribute('x2', String(wx)); line.setAttribute('y2', String(wy));
+            line.setAttribute('stroke', BAD); line.setAttribute('stroke-width', '1.6');
+            line.setAttribute('stroke-dasharray', '3 3'); line.setAttribute('pointer-events', 'none');
+            line.setAttribute('data-vk-pin', '1');
+            svg.appendChild(line);
+            svg.appendChild(drawPin(wx, wy, OK, '✓', 8));
+          }
+          svg.appendChild(drawPin(pin.x, pin.y, col, String(i + 1)));
+        } else {
+          card.setAttribute('fill', isAct ? '#eef3ff' : '#fbfbf7');
+          card.setAttribute('stroke', isAct ? INK : '#cfd5cd');
+          card.setAttribute('stroke-width', isAct ? '2.2' : '1.5');
+          if (stEl) {
+            stEl.textContent = pin ? 'Bejelölve (módosítható)' : isAct ? 'Kattints a térképre!' : 'Várakozik';
+            stEl.setAttribute('style', `fill:${isAct ? INK : '#68716d'}`);
+          }
+          if (pin) svg.appendChild(drawPin(pin.x, pin.y, INK, String(i + 1)));
+        }
+      });
+    };
+
+    const snapshot = () => ({ activeIdx, pins: Object.fromEntries(pins) });
+    const applySnap = (snap) => {
+      pins.clear();
+      if (snap?.pins) {
+        for (const [k, v] of Object.entries(snap.pins)) {
+          if (v && Number.isFinite(v.x) && Number.isFinite(v.y)) pins.set(Number(k), v);
+        }
+      }
+      activeIdx = Number.isFinite(snap?.activeIdx) ? snap.activeIdx : 0;
+      refresh();
+    };
+
+    this._resetters.push(() => { activeIdx = 0; pins.clear(); refresh(); });
+    refresh();
+
+    targets.forEach((card, i) => {
+      card.addEventListener('click', () => {
+        if (!this.active) return;
+        activeIdx = i;
+        refresh();
+      });
+    });
+
+    mapHit.addEventListener('click', (e) => {
+      if (!this.active) return;
+      const p = svg.createSVGPoint();
+      p.x = e.clientX; p.y = e.clientY;
+      const sp = p.matrixTransform(svg.getScreenCTM().inverse());
+      const { lat, lon } = toLatLon(sp.x, sp.y);
+      const card = targets[activeIdx];
+      if (!card) return;
+      const prev = snapshot();
+      const km = haversineKm(lat, lon, Number(card.dataset.lat), Number(card.dataset.lon));
+      pins.set(activeIdx, { x: sp.x, y: sp.y, km });
+      const nextFree = targets.findIndex((_, i) => !pins.has(i));
+      if (nextFree >= 0) activeIdx = nextFree;
+      refresh();
+      this._pushUndo(() => applySnap(prev));
+    });
+
+    this._regStatus(task, () => {
+      const done = pins.size === targets.length;
+      const ok = done && targets.every((_, i) => (pins.get(i)?.km ?? 999) <= 20);
+      return { done, ok };
+    });
+    this._reg(
+      task,
+      () => (pins.size ? snapshot() : null),
+      (snap) => applySnap(snap)
+    );
+  }
+
   /* ── billentyűzetes fókusz, 2D rácsnavigáció és Enter/Space aktiválás ── */
   _bindA11y(task) {
     const NAV_SEL = 'rect[data-cell]:not([data-given="1"]), [data-map-cell], [data-pz-cell], [data-diff-cell], [data-kp-cell], [data-blank]';
     const targets = task.querySelectorAll(
-      'rect[data-cell]:not([data-given="1"]), [data-blank], [data-jblank], [data-hole], [data-fg-check], [data-kakukk-row], [data-diff-cell], [data-pz-cell], [data-map-cell], [data-map-check], [data-sm-vertex], [data-sm-card], [data-sk-left], [data-sk-right], [data-kocka-row], [data-kp-cell], .seq__blank'
+      'rect[data-cell]:not([data-given="1"]), [data-blank], [data-jblank], [data-hole], [data-fg-check], [data-kakukk-row], [data-diff-cell], [data-pz-cell], [data-map-cell], [data-map-check], [data-sm-vertex], [data-sm-card], [data-sk-left], [data-sk-right], [data-kocka-row], [data-kp-cell], [data-vk-choice], [data-vk-miss], [data-vk-target], .seq__blank'
     );
     const navEls = [...task.querySelectorAll(NAV_SEL)];
     const centerOf = (el) => {
