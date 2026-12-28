@@ -113,7 +113,7 @@ export function buildSheet(cfg) {
   const jobs = taskJobs(cfg);
   jobs.forEach((job, i) => {
     const task = TASKS[job.id];
-    if (!task) return;
+    if (!task || !task.build) return;
     const variant = Number(job.v ?? cfg.variants?.[job.id] ?? 0);
     // a generálást meghatározó beállítások: a szín és az oldal is számít,
     // mert a feladat a build során beégeti őket a saját HTML-jébe.

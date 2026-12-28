@@ -1,4 +1,4 @@
-const CACHE = 'agytornasz-v3';
+const CACHE = 'agytornasz-v4';
 
 async function fetchAndPut(cache, url) {
   if (await cache.match(url)) return null;
@@ -31,19 +31,50 @@ async function cachePageAndAssets(cache, pageUrl) {
     return { url, aRes };
   }));
   const fontUrls = [];
-  for (const { url, aRes } of fetched) {
-    if (!url.endsWith('.css') || !aRes) continue;
-    try {
-      const css = await aRes.text();
-      for (const fm of css.matchAll(/url\(([^)]+\.woff2)\)/g)) {
-        const fontPath = fm[1].replace(/^["']|["']$/g, '');
-        const fontUrl = new URL(fontPath, url).href;
-        if (!live.has(fontUrl)) {
-          live.add(fontUrl);
-          fontUrls.push(fontUrl);
-        }
+  const jsQueue = [];
+  const scannedJs = new Set();
+  const enqueueJsFrom = (jsText, baseUrl) => {
+    for (const jm of jsText.matchAll(/["'`]((?:\/?assets\/|\.\/)[A-Za-z0-9_-]+\.js)["'`]/g)) {
+      const ref = jm[1];
+      const subUrl = ref.startsWith('./')
+        ? new URL(ref, baseUrl).href
+        : new URL(ref.startsWith('/') ? ref : `/${ref}`, self.location.origin).href;
+      if (!live.has(subUrl)) {
+        live.add(subUrl);
+        jsQueue.push(subUrl);
       }
-    } catch { /* css olvasási hiba */ }
+    }
+  };
+  for (const { url, aRes } of fetched) {
+    if (!aRes) continue;
+    if (url.endsWith('.css')) {
+      try {
+        const css = await aRes.text();
+        for (const fm of css.matchAll(/url\(([^)]+\.woff2)\)/g)) {
+          const fontPath = fm[1].replace(/^["']|["']$/g, '');
+          const fontUrl = new URL(fontPath, url).href;
+          if (!live.has(fontUrl)) {
+            live.add(fontUrl);
+            fontUrls.push(fontUrl);
+          }
+        }
+      } catch { /* css olvasási hiba */ }
+    } else if (url.endsWith('.js')) {
+      scannedJs.add(url);
+      try {
+        enqueueJsFrom(await aRes.text(), url);
+      } catch { /* js olvasási hiba */ }
+    }
+  }
+  while (jsQueue.length) {
+    const subUrl = jsQueue.shift();
+    if (scannedJs.has(subUrl)) continue;
+    scannedJs.add(subUrl);
+    const subRes = (await cache.match(subUrl)) || (await fetchAndPut(cache, subUrl));
+    if (!subRes) continue;
+    try {
+      enqueueJsFrom(await subRes.text(), subUrl);
+    } catch { /* js olvasási hiba */ }
   }
   await Promise.allSettled(fontUrls.map((fontUrl) => fetchAndPut(cache, fontUrl)));
   return live;

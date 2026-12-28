@@ -1,9 +1,11 @@
 /* Generátor-teszt: minden típus × minden szint × sok seed.
    Futtatás: bun scripts/test-tasks.mjs  (vagy node --experimental-... )
    Cél: kivétel nélkül generáljon, és ne szivárogjon NaN / undefined a kimenetbe. */
-import { TASK_LIST } from '../src/tasks/index.js';
+import { TASK_LIST, ensureTasksLoaded } from '../src/tasks/index.js';
 import { buildSheet, sheetHTML, MAX_TASKS } from '../src/sheet.js';
 import { Rng } from '../src/rng.js';
+
+await ensureTasksLoaded(TASK_LIST.map((t) => t.id));
 
 const bad = ['NaN', 'undefined', 'Infinity', '[object', 'null'];
 

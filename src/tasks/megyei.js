@@ -6,7 +6,7 @@
 
 import { HU_BOX, HU_BORDER, HU_COUNTIES, HU_RIVERS, HU_LAKES } from '../data/hu-map.js';
 import { HU_DISTRICTS, HU_COUNTY_POINTS } from '../data/hu-admin.js';
-import { haversineKm } from './vakterkep.js';
+import { COUNTY_NAMES, haversineKm } from '../geo.js';
 import { svgWrap, text, rect, esc } from '../svg.js';
 
 const W = 1000, H = 640;
@@ -51,7 +51,7 @@ const COUNTY_SETTLEMENTS = new Map(
   ])
 );
 
-export const COUNTY_NAMES = [...COUNTY_GEO.keys()].sort((a, b) => a.localeCompare(b, 'hu-HU'));
+export { COUNTY_NAMES };
 
 function countyTierPool(county, level) {
   const all = COUNTY_SETTLEMENTS.get(county) || [];

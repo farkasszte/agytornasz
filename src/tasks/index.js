@@ -27,9 +27,24 @@ import shikaku from './shikaku.js';
 import kocka from './kocka.js';
 import kepes from './kepes.js';
 import iranykez from './iranykez.js';
-import vakterkep from './vakterkep.js';
-import kozigazgatas from './kozigazgatas.js';
-import megyei from './megyei.js';
+
+function lazyTask({ id, name, hint, cat, weight = 1, loader }) {
+  const entry = {
+    id,
+    name,
+    hint,
+    cat,
+    weight,
+    build: null,
+    async load() {
+      if (entry.build) return entry;
+      const mod = await loader();
+      entry.build = mod.default.build;
+      return entry;
+    },
+  };
+  return entry;
+}
 
 /* A szám–betű vonal két külön típus (a sorrend nem beállítás, hanem a
    feladat természete), és a tükörrajz is kettévált: négyzetek tükrözése
@@ -91,6 +106,7 @@ export const CATEGORIES = [
   { id: 'ter', name: 'Tér & Tükör' },
   { id: 'mozgas', name: 'Kétkezes' },
   { id: 'eszleles', name: 'Észlelés' },
+  { id: 'vakterkep', name: 'Vaktérkép' },
 ];
 
 export const TASK_LIST = [
@@ -129,12 +145,19 @@ export const TASK_LIST = [
   { ...kocka, cat: 'ter', weight: 1 },
   { ...kepes, cat: 'eszleles', weight: 1 },
   { ...iranykez, cat: 'mozgas', weight: 1 },
-  { ...vakterkep, cat: 'eszleles', weight: 1 },
-  { ...kozigazgatas, cat: 'eszleles', weight: 1 },
-  { ...megyei, cat: 'eszleles', weight: 1 },
+  lazyTask({ id: 'vakterkep', name: 'Vaktérkép (országos)', hint: 'Magyarország 3 játékmódban', cat: 'vakterkep', loader: () => import('./vakterkep.js') }),
+  lazyTask({ id: 'kozigazgatas', name: 'Vaktérkép (közigazgatás)', hint: 'megyék és járások', cat: 'vakterkep', loader: () => import('./kozigazgatas.js') }),
+  lazyTask({ id: 'megyei', name: 'Vaktérkép (megyei)', hint: 'megyén belüli települések', cat: 'vakterkep', loader: () => import('./megyei.js') }),
 ].sort((a, b) => a.name.localeCompare(b.name, 'hu-HU'));
 
 export const TASKS = Object.fromEntries(TASK_LIST.map((t) => [t.id, t]));
+
+export async function ensureTasksLoaded(ids = []) {
+  const todo = [...new Set(ids)]
+    .map((id) => TASKS[id])
+    .filter((t) => t && !t.build && typeof t.load === 'function');
+  if (todo.length) await Promise.all(todo.map((t) => t.load()));
+}
 
 export const ICONS = {
   szamkereso:

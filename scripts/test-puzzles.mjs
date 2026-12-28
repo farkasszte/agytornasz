@@ -1,6 +1,6 @@
 /* Belső konzisztencia-tesztek: a kirajzolt SVG-ből visszaolvasva
    ellenőrzi, hogy a rejtvény tényleg megoldható / helyes. */
-import { TASK_LIST } from '../src/tasks/index.js';
+import { TASK_LIST, ensureTasksLoaded } from '../src/tasks/index.js';
 import { Rng } from '../src/rng.js';
 import { ICONS, SIL_SAME } from '../src/icons.js';
 import { pathCrossings } from '../src/route.js';
@@ -18,6 +18,8 @@ import { HU_DISTRICTS, HU_COUNTY_SETTLEMENTS } from '../src/data/hu-admin.js';
 import { COUNTY_NAMES } from '../src/tasks/megyei.js';
 import { validCubeViews } from '../src/tasks/kocka.js';
 import { qrMatrix, qrSVG } from '../src/qr.js';
+
+await ensureTasksLoaded(TASK_LIST.map((t) => t.id));
 
 const task = (id) => TASK_LIST.find((t) => t.id === id);
 

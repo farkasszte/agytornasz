@@ -1,5 +1,5 @@
-import { TASK_LIST, TASKS, CATEGORIES, ICONS } from './tasks/index.js';
-import { COUNTY_NAMES } from './tasks/megyei.js';
+import { TASK_LIST, TASKS, CATEGORIES, ICONS, ensureTasksLoaded } from './tasks/index.js';
+import { COUNTY_NAMES } from './geo.js';
 import { sheetHTML, LEVELS, MAX_TASKS, MAX_PER_TYPE, taskJobs, packPages } from './sheet.js';
 import { InkLayer } from './ink.js';
 import { Interactions } from './interact.js';
@@ -986,6 +986,11 @@ function syncPrintRoot(qrUrl = qrUrlForState()) {
 }
 
 function render() {
+  const missing = state.items.map((it) => it.id).filter((id) => TASKS[id] && !TASKS[id].build && TASKS[id].load);
+  if (missing.length) {
+    ensureTasksLoaded(missing).then(() => render());
+    return;
+  }
   const genKey = [state.level, state.seed, state.side, state.sideKep, state.oraMode, state.vakterkepMode, state.vakterkepLayer, state.kozigazgatasMode, state.kozigazgatasLayer, state.megyeiMode, state.megyeiCounty, state.megyeiLayer, state.customWords, state.customMsg].join('|');
   const isFirst = lastGenKey === null;
   let restoreInter = null;
@@ -1559,6 +1564,7 @@ function bind() {
 }
 
 /* ── indítás ─────────────────────────────────────────────── */
+await ensureTasksLoaded(state.items.map((it) => it.id));
 setTab('catalog');
 syncForm();
 render();

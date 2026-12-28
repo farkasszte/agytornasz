@@ -5,7 +5,7 @@
 import { closeNumberPad, openNumberPad } from './numpad.js';
 import { closeLetterPad, openLetterPad } from './letterpad.js';
 import { INK_BLUE, INK_GREEN, INK_RED, PALETTE } from './palette.js';
-import { haversineKm } from './tasks/vakterkep.js';
+import { haversineKm } from './geo.js';
 
 const OK = INK_GREEN;
 const BAD = INK_RED;
