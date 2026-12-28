@@ -7,11 +7,10 @@
 import { HU_BOX, HU_COUNTIES } from '../data/hu-map.js';
 import { HU_DISTRICTS, HU_COUNTY_SETTLEMENTS } from '../data/hu-admin.js';
 import { mapBaseSVG } from './vakterkep.js';
+import { LETTERS, PIN_COLORS, drawChoiceCardsSVG } from './choice-ui.js';
 import { svgWrap, text, rect } from '../svg.js';
 
 const W = 1000, H = 640;
-const LETTERS = ['A', 'B', 'C', 'D'];
-const PIN_COLORS = ['#c2402a', '#1f4fbf', '#157a43'];
 
 const COUNTY_CENTERS = {
   Baranya: [309, 552],
@@ -252,31 +251,9 @@ function buildMegyeTerkep(rng, level, layer, isColor) {
       }
     });
 
-    const rx = 668, rw = 318;
-    questions.forEach((q, qi) => {
-      const y0 = 22 + qi * 196;
-      const col = isColor ? PIN_COLORS[qi % PIN_COLORS.length] : '#14181a';
-      s += rect(rx, y0, rw, 184, { fill: '#fbfbf7', stroke: '#cfd5cd', width: 1.4, rx: 10 });
-      s += `<circle cx="${rx + 22}" cy="${y0 + 22}" r="11.5" fill="${col}"/>`;
-      s += text(rx + 22, y0 + 22.5, String(q.pin), { size: 13, weight: 700, fill: '#ffffff' });
-      s += text(rx + 42, y0 + 22.5, 'Melyik megye látható?', { size: 14.5, weight: 700, fill: '#14181a', anchor: 'start' });
-
-      q.choices.forEach((ch, ci) => {
-        const by = y0 + 44 + ci * 33;
-        const isAns = ci === q.ansIdx;
-        const fill = answers && isAns ? '#e7f5eb' : '#ffffff';
-        const stroke = answers && isAns ? '#157a43' : '#cfd5cd';
-        const sw = answers && isAns ? 2.2 : 1.2;
-        const txtCol = answers && isAns ? '#157a43' : '#14181a';
-        s += rect(rx + 12, by, rw - 24, 28, {
-          fill, stroke, width: sw, rx: 6,
-          extra: answers ? '' : ` data-vk-choice="${qi}" data-ci="${ci}" data-ans="${isAns ? 1 : 0}"`,
-        });
-        s += text(rx + 23, by + 14.5, `${LETTERS[ci]}) ${ch}`, {
-          size: 13, weight: answers && isAns ? 700 : 500, fill: txtCol, anchor: 'start',
-          extra: ` pointer-events="none" data-vk-label="${qi},${ci}"`,
-        });
-      });
+    s += drawChoiceCardsSVG({
+      questions, answers, isColor, rx: 668, rw: 318, yStart: 22, cardStep: 196, cardH: 184,
+      btnStep: 33, btnH: 28, questionTitle: 'Melyik megye látható?',
     });
 
     s += text(W / 2, H - 14, 'Forrás: OpenStreetMap / geoHungary · Nevezd meg a térképen kiemelt megyéket!', { size: 12.5, fill: '#59625f' });
@@ -345,31 +322,9 @@ function buildJarasTerkep(rng, level, layer, isColor) {
       }
     });
 
-    const rx = 668, rw = 318;
-    questions.forEach((q, qi) => {
-      const y0 = 22 + qi * 196;
-      const col = isColor ? PIN_COLORS[qi % PIN_COLORS.length] : '#14181a';
-      s += rect(rx, y0, rw, 184, { fill: '#fbfbf7', stroke: '#cfd5cd', width: 1.4, rx: 10 });
-      s += `<circle cx="${rx + 22}" cy="${y0 + 22}" r="11.5" fill="${col}"/>`;
-      s += text(rx + 22, y0 + 22.5, String(q.pin), { size: 13, weight: 700, fill: '#ffffff' });
-      s += text(rx + 42, y0 + 22.5, 'Melyik járás ez?', { size: 14.5, weight: 700, fill: '#14181a', anchor: 'start' });
-
-      q.choices.forEach((ch, ci) => {
-        const by = y0 + 44 + ci * 33;
-        const isAns = ci === q.ansIdx;
-        const fill = answers && isAns ? '#e7f5eb' : '#ffffff';
-        const stroke = answers && isAns ? '#157a43' : '#cfd5cd';
-        const sw = answers && isAns ? 2.2 : 1.2;
-        const txtCol = answers && isAns ? '#157a43' : '#14181a';
-        s += rect(rx + 12, by, rw - 24, 28, {
-          fill, stroke, width: sw, rx: 6,
-          extra: answers ? '' : ` data-vk-choice="${qi}" data-ci="${ci}" data-ans="${isAns ? 1 : 0}"`,
-        });
-        s += text(rx + 23, by + 14.5, `${LETTERS[ci]}) ${ch} járás`, {
-          size: 13, weight: answers && isAns ? 700 : 500, fill: txtCol, anchor: 'start',
-          extra: ` pointer-events="none" data-vk-label="${qi},${ci}"`,
-        });
-      });
+    s += drawChoiceCardsSVG({
+      questions, answers, isColor, rx: 668, rw: 318, yStart: 22, cardStep: 196, cardH: 184,
+      btnStep: 33, btnH: 28, questionTitle: 'Melyik járás ez?', formatChoice: (ch) => `${ch} járás`,
     });
 
     s += text(W / 2, H - 14, 'Forrás: OpenStreetMap, KSH / Praxisterkep · Melyik járás látható kiemelten a térképen?', { size: 12.5, fill: '#59625f' });

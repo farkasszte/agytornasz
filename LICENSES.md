@@ -20,16 +20,20 @@ A projektben helyben tárolt betűtípusok a SIL Open Font License 1.1 alatt
 
 A woff2 fájlok a Google Fonts API-ból származnak, változatlanul.
 
-## Feladatok és grafika
+## Feladatok, grafika és adatok
 
-Minden feladat saját generátorral készül. A tükörrajz B változatának
-fél képei a **Lucide** ikonkészletből származnak (változatlan vonalrajz,
-csak méretezve és tükrözve). Harmadik féltől származó rejtvény, szólista
-vagy fotó nincs a projektben.
+Minden feladattípus saját generátorral készül; a tükörrajz, a vaktérképek és az
+anatómiai feladatok nyílt licencű vektoros ábrákat és közigazgatási/települési
+adatokat használnak:
 
-| Készlet | Szerzői jog | Licenc |
-|---|---|---|
-| Lucide (106 ikon, `src/icons.js`) | © Lucide Contributors | ISC |
+| Készlet | Forrás / Szerzői jog | Licenc | Használat |
+|---|---|---|---|
+| Lucide (106 ikon, `src/icons.js`) | © Lucide Contributors | ISC | tükörkép, képes, árnyék, számláló |
+| Ország- és megyehatárok (`src/data/hu-map.js`) | OpenStreetMap / geoHungary | ODbL 1.0 | vaktérképek |
+| Folyók és tavak (`src/data/hu-map.js`) | Natural Earth | Public Domain | vaktérképek |
+| Járások és településadatok (`src/data/hu-admin.js`) | KSH / `ZoliQua/Praxisterkep` + OpenStreetMap | MIT / ODbL 1.0 | közigazgatás és megyei vaktérkép |
+| Emberi csontváz (`src/data/anat-csontvaz.js`) | Wikimedia Commons / LadyofHats | Public Domain | anatómia (csontváz) |
+| Anatómiai ábrák (`src/data/anat-*.js`: agy, emésztő, szív, izomzat, szem, fül, bőr) | Bioicons / Servier Medical Art (`smart.servier.com`) | CC BY 3.0 | anatómia |
 
 Az ISC licenc szövege:
 

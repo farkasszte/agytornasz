@@ -28,7 +28,8 @@ import kocka from './kocka.js';
 import kepes from './kepes.js';
 import iranykez from './iranykez.js';
 
-function lazyTask({ id, name, hint, cat, weight = 1, loader }) {
+function lazyTask({ id, name, hint, cat, weight = 1, loader, ready, prepare }) {
+  let modCache = null;
   const entry = {
     id,
     name,
@@ -36,10 +37,14 @@ function lazyTask({ id, name, hint, cat, weight = 1, loader }) {
     cat,
     weight,
     build: null,
-    async load() {
-      if (entry.build) return entry;
-      const mod = await loader();
-      entry.build = mod.default.build;
+    isReady(cfg) {
+      if (!entry.build) return false;
+      return ready ? ready(modCache, cfg) : true;
+    },
+    async load(cfg) {
+      if (!modCache) modCache = await loader();
+      entry.build = modCache.default.build;
+      if (prepare) await prepare(modCache, cfg);
       return entry;
     },
   };
@@ -148,15 +153,24 @@ export const TASK_LIST = [
   lazyTask({ id: 'vakterkep', name: 'Vaktérkép (országos)', hint: 'Magyarország 3 játékmódban', cat: 'vakterkep', loader: () => import('./vakterkep.js') }),
   lazyTask({ id: 'kozigazgatas', name: 'Vaktérkép (közigazgatás)', hint: 'megyék és járások', cat: 'vakterkep', loader: () => import('./kozigazgatas.js') }),
   lazyTask({ id: 'megyei', name: 'Vaktérkép (megyei)', hint: 'megyén belüli települések', cat: 'vakterkep', loader: () => import('./megyei.js') }),
+  lazyTask({
+    id: 'anatomia',
+    name: 'Anatómia',
+    hint: '8 témakör: csontváz, izomzat…',
+    cat: 'eszleles',
+    loader: () => import('./anatomia.js'),
+    ready: (m, cfg) => m.isAnatomyReady(cfg?.anatomiaTopic || 'mix'),
+    prepare: (m, cfg) => m.ensureAnatomyTopics(cfg?.anatomiaTopic || 'mix'),
+  }),
 ].sort((a, b) => a.name.localeCompare(b.name, 'hu-HU'));
 
 export const TASKS = Object.fromEntries(TASK_LIST.map((t) => [t.id, t]));
 
-export async function ensureTasksLoaded(ids = []) {
+export async function ensureTasksLoaded(ids = [], cfg = null) {
   const todo = [...new Set(ids)]
     .map((id) => TASKS[id])
-    .filter((t) => t && !t.build && typeof t.load === 'function');
-  if (todo.length) await Promise.all(todo.map((t) => t.load()));
+    .filter((t) => t && typeof t.load === 'function' && (typeof t.isReady === 'function' ? !t.isReady(cfg) : !t.build));
+  if (todo.length) await Promise.all(todo.map((t) => t.load(cfg)));
 }
 
 export const ICONS = {
@@ -236,4 +250,6 @@ export const ICONS = {
     '<path d="M3 10.5l4-3.5 5 1 5-3 4 2.5-1.5 6-5 3.5-5.5-1-4 1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 7.5L8.5 16.5M14.5 6.8l1 9.8M5 12.2l14-1.2" stroke="currentColor" stroke-width="1.2"/>',
   megyei:
     '<path d="M4.5 7.5L11 4.5l7.5 2.5 1.5 6.5-5.5 6-7.5-1.5-2.5-5.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="10.5" cy="11.5" r="1.6" fill="currentColor"/><circle cx="15" cy="14" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+  anatomia:
+    '<path d="M12 21s-6.5-4.2-8.2-8.5C2.5 9 4.7 5.5 8 5.5c1.8 0 3.2 1 4 2.4.8-1.4 2.2-2.4 4-2.4 3.3 0 5.5 3.5 4.2 7C18.5 16.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9.2" cy="10.5" r="1.2" fill="currentColor"/><circle cx="14.8" cy="10.5" r="1.2" fill="currentColor"/>',
 };

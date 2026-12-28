@@ -187,7 +187,7 @@ export class Interactions {
       else if (kind === 'kepes') this._kepes(task);
       else if (kind === 'jelkod') this._jelkod(task);
       else if (kind === 'ora') this._ora(task);
-      else if (kind === 'vakterkep' || kind === 'kozigazgatas' || kind === 'megyei') this._vakterkep(task);
+      else if (kind === 'vakterkep' || kind === 'kozigazgatas' || kind === 'megyei' || kind === 'anatomia') this._vakterkep(task);
       this._blanks(task); // a szám- és betűbeírós mezők (számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék, bűvös)
       this._bindA11y(task); // billentyűzetes fókusz és 2D rácsnavigáció
     });
@@ -2696,8 +2696,10 @@ export class Interactions {
     const targets = [...svg.querySelectorAll('[data-vk-target]')];
     if (!mapHit || !targets.length) return;
 
+    const pixelMode = mapHit.dataset.vkPixel === '1';
     const tx = Number(mapHit.dataset.tx), ty = Number(mapHit.dataset.ty), scale = Number(mapHit.dataset.scale);
     const r20 = Number(mapHit.dataset.r20) || 20;
+    const maxTol = pixelMode ? r20 : 20;
     const minLon = Number(mapHit.dataset.minlon), maxLon = Number(mapHit.dataset.maxlon);
     const minLat = Number(mapHit.dataset.minlat), maxLat = Number(mapHit.dataset.maxlat);
     const boxW = Number(mapHit.dataset.boxw), boxH = Number(mapHit.dataset.boxh);
@@ -2745,7 +2747,7 @@ export class Interactions {
         const pin = pins.get(i);
         const stEl = svg.querySelector(`[data-vk-status="${i}"]`);
         const isAct = i === activeIdx;
-        const ok = pin && pin.km <= 20;
+        const ok = pin && pin.km <= maxTol;
 
         if (complete) {
           const col = ok ? OK : BAD;
@@ -2753,7 +2755,9 @@ export class Interactions {
           card.setAttribute('stroke', col);
           card.setAttribute('stroke-width', '2.2');
           if (stEl) {
-            stEl.textContent = `${ok ? '✓' : '✗'} ${Math.round(pin.km)} km eltérés`;
+            stEl.textContent = pixelMode
+              ? (ok ? '✓ Találat' : '✗ Eltért')
+              : `${ok ? '✓' : '✗'} ${Math.round(pin.km)} km eltérés`;
             stEl.setAttribute('style', `fill:${col}`);
           }
           // Valódi hely + 20 km kör megjelenítése kiértékeléskor
@@ -2786,7 +2790,7 @@ export class Interactions {
           card.setAttribute('stroke', isAct ? INK : '#cfd5cd');
           card.setAttribute('stroke-width', isAct ? '2.2' : '1.5');
           if (stEl) {
-            stEl.textContent = pin ? 'Bejelölve (módosítható)' : isAct ? 'Kattints a térképre!' : 'Várakozik';
+            stEl.textContent = pin ? 'Bejelölve (módosítható)' : isAct ? (pixelMode ? 'Kattints az ábrára!' : 'Kattints a térképre!') : 'Várakozik';
             stEl.setAttribute('style', `fill:${isAct ? INK : '#68716d'}`);
           }
           if (pin) svg.appendChild(drawPin(pin.x, pin.y, INK, String(i + 1)));
@@ -2822,11 +2826,15 @@ export class Interactions {
       const p = svg.createSVGPoint();
       p.x = e.clientX; p.y = e.clientY;
       const sp = p.matrixTransform(svg.getScreenCTM().inverse());
-      const { lat, lon } = toLatLon(sp.x, sp.y);
       const card = targets[activeIdx];
       if (!card) return;
       const prev = snapshot();
-      const km = haversineKm(lat, lon, Number(card.dataset.lat), Number(card.dataset.lon));
+      const km = pixelMode
+        ? Math.hypot(sp.x - Number(card.dataset.x), sp.y - Number(card.dataset.y))
+        : (() => {
+            const { lat, lon } = toLatLon(sp.x, sp.y);
+            return haversineKm(lat, lon, Number(card.dataset.lat), Number(card.dataset.lon));
+          })();
       pins.set(activeIdx, { x: sp.x, y: sp.y, km });
       const nextFree = targets.findIndex((_, i) => !pins.has(i));
       if (nextFree >= 0) activeIdx = nextFree;
@@ -2836,7 +2844,7 @@ export class Interactions {
 
     this._regStatus(task, () => {
       const done = pins.size === targets.length;
-      const ok = done && targets.every((_, i) => (pins.get(i)?.km ?? 999) <= 20);
+      const ok = done && targets.every((_, i) => (pins.get(i)?.km ?? 999) <= maxTol);
       return { done, ok };
     });
     this._reg(

@@ -16,6 +16,7 @@ import { solveShikaku } from '../src/tasks/shikaku.js';
 import { HU_LAKES, HU_RIVERS } from '../src/data/hu-map.js';
 import { HU_DISTRICTS, HU_COUNTY_SETTLEMENTS } from '../src/data/hu-admin.js';
 import { COUNTY_NAMES } from '../src/tasks/megyei.js';
+import { ANATOMY_TOPIC_IDS } from '../src/data/anat-meta.js';
 import { validCubeViews } from '../src/tasks/kocka.js';
 import { qrMatrix, qrSVG } from '../src/qr.js';
 
@@ -1330,6 +1331,44 @@ for (const id of ['trail', 'trail-letter']) {
         for (const out of [html, ansHtml]) {
           for (const mt of out.matchAll(/ y="([\d.]+)"/g)) {
             if (+mt[1] > 635) fail(`megyei ${megyeiCounty} ${megyeiMode} L${level}: kifut a lapról (y=${mt[1]})`);
+          }
+        }
+      }
+    }
+  }
+}
+
+/* ── anatómia: 4 téma × 2 mód × 3 szint ── */
+{
+  const anMeta = task('anatomia');
+  for (const anatomiaTopic of ANATOMY_TOPIC_IDS) {
+    for (const level of [1, 2, 3]) {
+      for (const anatomiaMode of ['valasztos', 'mutasd']) {
+        const b = anMeta.build(new Rng(`an|${anatomiaTopic}|${level}|${anatomiaMode}`), level, {
+          anatomiaMode,
+          anatomiaTopic,
+          color: level !== 2,
+          uid: `${anatomiaTopic}-${level}-${anatomiaMode}`,
+        });
+        const m = b.model;
+        if (m.topic !== anatomiaTopic) fail(`anatomia téma eltér: ${m.topic}`);
+        if (m.mode !== anatomiaMode) fail(`anatomia mód eltér: ${m.mode}`);
+        const html = b.body(false);
+        const ansHtml = b.body(true);
+        if (html.includes('<image')) fail(`anatomia ${anatomiaTopic}: nem megengedett raszteres <image>`);
+        if (anatomiaMode === 'valasztos') {
+          if (m.questions.length !== 3) fail(`anatomia választós ${anatomiaTopic}: ${m.questions.length} kérdés`);
+          for (const q of m.questions) {
+            if (new Set(q.choices).size !== 4) fail(`anatomia választós ${anatomiaTopic} L${level}: ismétlődő opció`);
+          }
+          if ((html.match(/data-vk-choice="/g) || []).length !== 12) fail(`anatomia választós ${anatomiaTopic}: hibás gombszám`);
+        } else {
+          if (m.targets.length !== 3) fail(`anatomia mutasd ${anatomiaTopic}: ${m.targets.length} cél`);
+          if (!html.includes('data-vk-pixel="1"')) fail(`anatomia mutasd ${anatomiaTopic}: hiányzó pixel-térkép`);
+        }
+        for (const out of [html, ansHtml]) {
+          for (const mt of out.matchAll(/ y="([\d.]+)"/g)) {
+            if (+mt[1] > 635) fail(`anatomia ${anatomiaTopic} ${anatomiaMode} L${level}: kifut a lapról (y=${mt[1]})`);
           }
         }
       }

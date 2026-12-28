@@ -785,8 +785,63 @@ try {
     `Megyei vaktérkép interaktív kitöltés hibás: ${JSON.stringify(mgDone)}`
   );
 
+  // 15) Anatómia (Névválasztós + Mutasd meg! Szív témakörön, inline #anMode/#anTopic)
+  await cdp.send('Page.navigate', {
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['anatomia', 'anatomia'], l: 1, a: 0, at: 'sziv' }))}`,
+  });
+  await Bun.sleep(700);
+  await cdp.eval(() => {
+    const ink = document.getElementById('inkBtn');
+    if (ink && ink.getAttribute('aria-pressed') !== 'true') ink.click();
+  });
+  await Bun.sleep(150);
+
+  const anInline = await cdp.eval(() => {
+    const m = document.getElementById('anMode');
+    const t = document.getElementById('anTopic');
+    return {
+      visible: Boolean(m && m.offsetParent !== null && t && t.offsetParent !== null),
+      topicVal: t?.value,
+      count: document.querySelectorAll('#previewStage [data-kind="anatomia"]').length,
+    };
+  });
+  assert(anInline.visible && anInline.topicVal === 'sziv' && anInline.count === 2, `Anatómia inline opciók hibásak: ${JSON.stringify(anInline)}`);
+
+  for (let qi = 0; qi < 3; qi++) {
+    const pt = await cdp.eval(`() => {
+      const t = document.querySelectorAll('#previewStage [data-kind="anatomia"]')[0];
+      const el = t.querySelector('[data-vk-choice="${qi}"][data-ans="1"]');
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }`);
+    await cdp.mouseClick(pt.x, pt.y);
+  }
+  for (let ti = 0; ti < 3; ti++) {
+    const pt = await cdp.eval(`() => {
+      const t = document.querySelectorAll('#previewStage [data-kind="anatomia"]')[1];
+      const svg = t.querySelector('svg');
+      const card = t.querySelector('[data-vk-target="${ti}"]');
+      svg.scrollIntoView({ block: 'center' });
+      const p = svg.createSVGPoint();
+      p.x = Number(card.dataset.x);
+      p.y = Number(card.dataset.y);
+      const sp = p.matrixTransform(svg.getScreenCTM());
+      return { x: sp.x, y: sp.y };
+    }`);
+    await cdp.mouseClick(pt.x, pt.y);
+  }
+  const anDone = await cdp.eval(() => ({
+    statuses: [...document.querySelectorAll('#previewStage [data-kind="anatomia"]')].map((t) => t.dataset.taskStatus),
+    prog: document.getElementById('workProgText')?.textContent,
+  }));
+  assert(
+    anDone.statuses.every((s) => s === 'ok') && anDone.prog?.includes('Minden kész (2/2)'),
+    `Anatómia interaktív kitöltés hibás: ${JSON.stringify(anDone)}`
+  );
+
   ws.close();
-  console.log('UI füstteszt rendben (20 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
+  console.log('UI füstteszt rendben (21 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
 } finally {
   try { browser?.kill(); } catch {}
   try { preview.kill(); } catch {}

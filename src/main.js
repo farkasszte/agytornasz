@@ -1,5 +1,5 @@
 import { TASK_LIST, TASKS, CATEGORIES, ICONS, ensureTasksLoaded } from './tasks/index.js';
-import { COUNTY_NAMES } from './geo.js';
+import { COUNTY_NAMES, ANATOMY_MENU, ANATOMY_IDS } from './geo.js';
 import { sheetHTML, LEVELS, MAX_TASKS, MAX_PER_TYPE, taskJobs, packPages } from './sheet.js';
 import { InkLayer } from './ink.js';
 import { Interactions } from './interact.js';
@@ -30,6 +30,8 @@ const DEFAULT = {
   megyeiMode: 'mix',
   megyeiLayer: 'teljes',
   megyeiCounty: 'mix',
+  anatomiaMode: 'mix',
+  anatomiaTopic: 'mix',
   head: { name: '', date: '', group: '' },
   customWords: '',
   customMsg: '',
@@ -138,6 +140,8 @@ function encodeState(s) {
   if (s.megyeiMode && s.megyeiMode !== 'mix') obj.mgm = s.megyeiMode;
   if (s.megyeiLayer && s.megyeiLayer !== 'teljes') obj.mgl = s.megyeiLayer;
   if (s.megyeiCounty && s.megyeiCounty !== 'mix') obj.mgc = s.megyeiCounty;
+  if (s.anatomiaMode && s.anatomiaMode !== 'mix') obj.am = s.anatomiaMode;
+  if (s.anatomiaTopic && s.anatomiaTopic !== 'mix') obj.at = s.anatomiaTopic;
 
   const h = {};
   if (s.head?.name) h.name = s.head.name;
@@ -310,6 +314,8 @@ function decodeStateFromRaw(raw) {
     const megyeiMode = ['valasztos', 'holvan', 'mix'].includes(o.mgm) ? o.mgm : 'mix';
     const megyeiLayer = ['teljes', 'megyek', 'vizek', 'hatar'].includes(o.mgl) ? o.mgl : 'teljes';
     const megyeiCounty = COUNTY_NAMES.includes(o.mgc) ? o.mgc : 'mix';
+    const anatomiaMode = ['valasztos', 'mutasd', 'mix'].includes(o.am) ? o.am : 'mix';
+    const anatomiaTopic = ANATOMY_IDS.includes(o.at) ? o.at : 'mix';
     return {
       items,
       level: [1, 2, 3].includes(o.l) ? o.l : 2,
@@ -327,6 +333,8 @@ function decodeStateFromRaw(raw) {
       megyeiMode,
       megyeiLayer,
       megyeiCounty,
+      anatomiaMode,
+      anatomiaTopic,
       head: { name: o.h?.name || '', date: o.h?.date || '', group: o.h?.group || '' },
       customWords: '',
       customMsg: '',
@@ -547,6 +555,24 @@ function typeOptsHTML(id, inline = false) {
     </div>
     ${mapLayerOpt('mgLayer', 'megyeiLayer', pfx('Vaktérkép (megyei) — alaptérkép', 'Alaptérkép'))}`;
   }
+  if (id === 'anatomia') {
+    const topicOpts = ANATOMY_MENU.map(([tid, tname]) => `<option value="${esc(tid)}">${esc(tname)}</option>`).join('');
+    return `<div class="typeopt">
+      <label class="typeopt__label" for="anMode">${pfx('Anatómia — játékmód', 'Játékmód')}</label>
+      <select id="anMode" class="typeopt__select" data-opt="anatomiaMode" name="anMode">
+        <option value="mix">felváltva (mindkét mód)</option>
+        <option value="valasztos">Névválasztós</option>
+        <option value="mutasd">Mutasd meg!</option>
+      </select>
+    </div>
+    <div class="typeopt">
+      <label class="typeopt__label" for="anTopic">${pfx('Anatómia — témakör', 'Témakör')}</label>
+      <select id="anTopic" class="typeopt__select" data-opt="anatomiaTopic" name="anTopic">
+        <option value="mix">váltakozó (mind a ${ANATOMY_MENU.length} téma)</option>
+        ${topicOpts}
+      </select>
+    </div>`;
+  }
   if (id === 'tukor') {
     return `<div class="typeopt">
       <label class="typeopt__label" for="tukorSide">${pfx('Tükörrajz — megadott fél', 'Megadott fél')}</label>
@@ -594,6 +620,8 @@ function syncOptValues() {
   if ($('mgMode')) $('mgMode').value = state.megyeiMode || 'mix';
   if ($('mgCounty')) $('mgCounty').value = state.megyeiCounty || 'mix';
   if ($('mgLayer')) $('mgLayer').value = state.megyeiLayer || 'teljes';
+  if ($('anMode')) $('anMode').value = state.anatomiaMode || 'mix';
+  if ($('anTopic')) $('anTopic').value = state.anatomiaTopic || 'mix';
   if ($('tukorSide')) $('tukorSide').value = state.side || 'mix';
   if ($('tukorKepSide')) $('tukorKepSide').value = state.sideKep || 'mix';
 }
@@ -616,7 +644,7 @@ function renderActiveOpts() {
     }
   });
   if (activeTab === 'order') {
-    for (const id of ['ora', 'vakterkep', 'kozigazgatas', 'megyei', 'tukor', 'tukor-kep']) {
+    for (const id of ['ora', 'vakterkep', 'kozigazgatas', 'megyei', 'anatomia', 'tukor', 'tukor-kep']) {
       if (present.has(id)) blocks.push(typeOptsHTML(id, false));
     }
   }
@@ -887,6 +915,14 @@ function readForm() {
     const ml = $('mgLayer').value;
     state.megyeiLayer = ['teljes', 'megyek', 'vizek', 'hatar'].includes(ml) ? ml : 'teljes';
   }
+  if ($('anMode')) {
+    const am = $('anMode').value;
+    state.anatomiaMode = ['valasztos', 'mutasd', 'mix'].includes(am) ? am : 'mix';
+  }
+  if ($('anTopic')) {
+    const at = $('anTopic').value;
+    state.anatomiaTopic = ANATOMY_IDS.includes(at) ? at : 'mix';
+  }
   if ($('tukorSide')) {
     const s1 = $('tukorSide').value;
     state.side = ['left', 'right', 'mix'].includes(s1) ? s1 : 'mix';
@@ -925,7 +961,7 @@ const imgTagOf = () => (state.customImage
 const workKeyOf = () => [
   state.level, state.seed, state.side, state.sideKep, state.oraMode,
   state.vakterkepMode, state.vakterkepLayer, state.kozigazgatasMode, state.kozigazgatasLayer,
-  state.megyeiMode, state.megyeiCounty, state.megyeiLayer,
+  state.megyeiMode, state.megyeiCounty, state.megyeiLayer, state.anatomiaMode, state.anatomiaTopic,
   state.customWords, state.customMsg, imgTagOf(),
   state.items.map((it) => `${it.id}:${Number(it.v) || 0}:${Number(it.l) || 0}:${it.m || ''}:${it.w || ''}`).join(','),
 ].join('|');
@@ -986,12 +1022,17 @@ function syncPrintRoot(qrUrl = qrUrlForState()) {
 }
 
 function render() {
-  const missing = state.items.map((it) => it.id).filter((id) => TASKS[id] && !TASKS[id].build && TASKS[id].load);
+  const missing = state.items
+    .map((it) => it.id)
+    .filter((id) => {
+      const t = TASKS[id];
+      return t && (typeof t.isReady === 'function' ? !t.isReady(state) : (!t.build && t.load));
+    });
   if (missing.length) {
-    ensureTasksLoaded(missing).then(() => render());
+    ensureTasksLoaded(missing, state).then(() => render());
     return;
   }
-  const genKey = [state.level, state.seed, state.side, state.sideKep, state.oraMode, state.vakterkepMode, state.vakterkepLayer, state.kozigazgatasMode, state.kozigazgatasLayer, state.megyeiMode, state.megyeiCounty, state.megyeiLayer, state.customWords, state.customMsg].join('|');
+  const genKey = [state.level, state.seed, state.side, state.sideKep, state.oraMode, state.vakterkepMode, state.vakterkepLayer, state.kozigazgatasMode, state.kozigazgatasLayer, state.megyeiMode, state.megyeiCounty, state.megyeiLayer, state.anatomiaMode, state.anatomiaTopic, state.customWords, state.customMsg].join('|');
   const isFirst = lastGenKey === null;
   let restoreInter = null;
   if (isFirst) {
@@ -1564,7 +1605,7 @@ function bind() {
 }
 
 /* ── indítás ─────────────────────────────────────────────── */
-await ensureTasksLoaded(state.items.map((it) => it.id));
+await ensureTasksLoaded(state.items.map((it) => it.id), state);
 setTab('catalog');
 syncForm();
 render();

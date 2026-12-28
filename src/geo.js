@@ -23,6 +23,19 @@ export const COUNTY_NAMES = [
   'Zala',
 ].sort((a, b) => a.localeCompare(b, 'hu-HU'));
 
+export const ANATOMY_MENU = [
+  ['csontvaz', 'Csontváz'],
+  ['izomzat', 'Izomzat'],
+  ['agy', 'Agy'],
+  ['emeszto', 'Emésztőrendszer'],
+  ['sziv', 'Szív'],
+  ['szem', 'Szem'],
+  ['ful', 'Fül'],
+  ['bor', 'Bőr'],
+];
+
+export const ANATOMY_IDS = ANATOMY_MENU.map((x) => x[0]);
+
 export function haversineKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
   const toRad = (d) => (d * Math.PI) / 180;

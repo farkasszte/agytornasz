@@ -6,10 +6,10 @@
 
 import { HU_BOX, HU_BORDER, HU_COUNTIES, HU_RIVERS, HU_LAKES, HU_CITIES } from '../data/hu-map.js';
 import { haversineKm } from '../geo.js';
-import { svgWrap, text, rect, esc } from '../svg.js';
+import { LETTERS, PIN_COLORS, drawChoiceCardsSVG, drawLocateCardsSVG } from './choice-ui.js';
+import { svgWrap, text, rect } from '../svg.js';
 
 const W = 1000, H = 640;
-const LETTERS = ['A', 'B', 'C', 'D'];
 
 export { haversineKm };
 
@@ -79,7 +79,6 @@ export function mapBaseSVG(layer, isColor, { tx, ty, scale }) {
   return s;
 }
 
-const PIN_COLORS = ['#c2402a', '#1f4fbf', '#157a43'];
 
 function buildValasztos(rng, level, layer, isColor) {
   const pool = tierPool(level);
@@ -119,31 +118,9 @@ function buildValasztos(rng, level, layer, isColor) {
     });
 
     // Jobb oldali 3 kérdéskártya, kártyánként 4 válaszgombbal
-    const rx = 708, rw = 278;
-    questions.forEach((q, qi) => {
-      const y0 = 26 + qi * 194;
-      const col = isColor ? PIN_COLORS[qi % PIN_COLORS.length] : '#14181a';
-      s += rect(rx, y0, rw, 180, { fill: '#fbfbf7', stroke: '#cfd5cd', width: 1.4, rx: 10 });
-      s += `<circle cx="${rx + 22}" cy="${y0 + 22}" r="11.5" fill="${col}"/>`;
-      s += text(rx + 22, y0 + 22.5, String(q.pin), { size: 13, weight: 700, fill: '#ffffff' });
-      s += text(rx + 42, y0 + 22.5, 'Melyik település ez?', { size: 14.5, weight: 700, fill: '#14181a', anchor: 'start' });
-
-      q.choices.forEach((ch, ci) => {
-        const by = y0 + 44 + ci * 32;
-        const isAns = ci === q.ansIdx;
-        const fill = answers && isAns ? '#e7f5eb' : '#ffffff';
-        const stroke = answers && isAns ? '#157a43' : '#cfd5cd';
-        const sw = answers && isAns ? 2.2 : 1.2;
-        const txtCol = answers && isAns ? '#157a43' : '#14181a';
-        s += rect(rx + 12, by, rw - 24, 27, {
-          fill, stroke, width: sw, rx: 6,
-          extra: answers ? '' : ` data-vk-choice="${qi}" data-ci="${ci}" data-ans="${isAns ? 1 : 0}"`,
-        });
-        s += text(rx + 24, by + 13.5, `${LETTERS[ci]}) ${ch}`, {
-          size: 13.5, weight: answers && isAns ? 700 : 500, fill: txtCol, anchor: 'start',
-          extra: ` pointer-events="none" data-vk-label="${qi},${ci}"`,
-        });
-      });
+    s += drawChoiceCardsSVG({
+      questions, answers, isColor, rx: 708, rw: 278, yStart: 26,
+      questionTitle: 'Melyik település ez?', baseFontSize: 13.5,
     });
 
     s += text(W / 2, H - 14, 'Forrás: OpenStreetMap / geoHungary, Natural Earth, KSH · Karikázd be vagy válaszd ki a térképen jelölt településeket!', { size: 12.5, fill: '#59625f' });
@@ -196,25 +173,13 @@ function buildHolVan(rng, level, layer, isColor) {
     }
 
     // Jobb oldali 3 megkeresendő település-kártya
-    const rx = 772, rw = 214;
-    s += text(rx + rw / 2, 46, 'Jelöld a térképen!', { size: 15, weight: 700, fill: '#14181a' });
-    s += text(rx + rw / 2, 66, 'Eltérés legfeljebb 20 km', { size: 12.5, fill: '#59625f' });
-
-    targets.forEach((t, i) => {
-      const y0 = 92 + i * 144;
-      const col = isColor ? PIN_COLORS[i % PIN_COLORS.length] : '#14181a';
-      s += rect(rx, y0, rw, 126, {
-        fill: '#fbfbf7', stroke: '#cfd5cd', width: 1.5, rx: 10,
-        extra: answers ? '' : ` data-vk-target="${i}" data-name="${esc(t.name)}" data-lat="${t.lat}" data-lon="${t.lon}" data-x="${mapX(t).toFixed(1)}" data-y="${mapY(t).toFixed(1)}"`,
-      });
-      s += `<circle cx="${rx + 24}" cy="${y0 + 28}" r="13" fill="${col}"/>`;
-      s += text(rx + 24, y0 + 28.5, String(i + 1), { size: 14, weight: 700, fill: '#ffffff' });
-      s += text(rx + 46, y0 + 29, t.name, { size: 15.5, weight: 700, fill: '#14181a', anchor: 'start' });
-      s += text(rx + 18, y0 + 62, t.county, { size: 12.5, fill: '#59625f', anchor: 'start' });
-      s += text(rx + 18, y0 + 96, answers ? `✓ ${t.lat.toFixed(2)}° É, ${t.lon.toFixed(2)}° K` : 'Kattints vagy rajzolj a helyére', {
-        size: 12, fill: answers ? col : '#68716d', anchor: 'start',
-        extra: ` data-vk-status="${i}" pointer-events="none"`,
-      });
+    s += drawLocateCardsSVG({
+      targets, answers, isColor, rx: 772, rw: 214,
+      heading: 'Jelöld a térképen!', subheading: 'Eltérés legfeljebb 20 km',
+      labelOf: (t) => t.name,
+      subtitleOf: (t) => t.county,
+      answerStatusOf: (t) => `✓ ${t.lat.toFixed(2)}° É, ${t.lon.toFixed(2)}° K`,
+      coordsOf: (t) => ({ x: mapX(t).toFixed(1), y: mapY(t).toFixed(1), lat: t.lat, lon: t.lon }),
     });
 
     s += text(W / 2, H - 14, 'Forrás: OpenStreetMap / geoHungary, Natural Earth, KSH · Jelöld a települések helyét a vaktérképen (20 km-es sugár)!', { size: 12.5, fill: '#59625f' });

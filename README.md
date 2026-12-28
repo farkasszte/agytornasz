@@ -1,8 +1,9 @@
 # agytornász — feladatlap-műhely
 
-Nyomtatható, generált agytornász-feladatlapok böngészőben. Huszonnégy
-feladattípus, A4-es nyomtatás (és PDF a nyomtatási párbeszédből), megoldókulcs,
-kérhető. Típusonként 0–10 darab keverhető egy lapra.
+Nyomtatható és képernyőn kitölthető, generált agytornász-feladatlapok böngészőben.
+**Harminckilenc** feladattípus 6 kategóriában, A4-es nyomtatás (és vektoros PDF),
+megoldókulcs, szabadon összeállítható és átrendezhető sorrend (legfeljebb 20 feladat
+laponként, típusonként 0–10 db).
 
 Az oldal szándékosan nem állítja, hogy fejleszti a figyelmet vagy az iskolai
 teljesítményt: ez nem program, hanem feladatlap, és a „brain training”
@@ -31,34 +32,49 @@ bun run preview    # a build ellenőrzése, 3211
 Nincs backend, nincs fiók: minden a böngészőben készül. A látogatottságot
 anonim, süti nélküli Vercel Analytics méri, személyes adat nélkül.
 
-## Feladattípusok
+## Feladattípusok (39 db)
 
-| id | név | mit generál | súly |
+| id | név | rövid leírás | súly |
 |---|---|---|---|
-| `szamkereso` | Számkereső | rejtett számsorok rácsban (egyedi előfordulás ellenőrzéssel) | 1 |
-| `szokereso` | Szókereső | magyar szavak 8 irányban, témánként | 1 |
-| `jelkod` | Jelkód | szimbólumkulcs + kódolt üzenet (48 jelvariáns) | 1 |
-| `labirintus` | Labirintus | DFS-labirintus, megoldásútvonallal | 2 |
-| `trail` | Szám–betű vonal | 1 → A → 2 → B pontok, jitterelt elrendezés | 1 |
-| `trail-letter` | Betű–szám vonal | ugyanaz a lap, de a megoldás A → 1 → B → 2 sorrendben | 1 |
-| `sorozat` | Számsorozatok | 8 szabálytípus (+, −, ×, váltakozó, lépcső, négyzet, Fibonacci) | 1 |
-| `tukor` | Tükörrajz | négyzetrács fele, tengelyre tükrözve | 1 |
-| `tukor-kep` | Tükörkép | fél kép (Lucide ikon) kiegészítése tükörképként | 1 |
-| `ketkez` | Kétkezes vonal | két tükrözött vonal, egyszerre végighúzva (spirál, cikk-cakk, hullám, hurkok, ívek, sokszögek, nyolcas) | 1 |
-| `ketkez-par` | Kétkezes vonal | ugyanaz, de a két oldalon két különböző (hasonló hosszú) vonal | 1 |
-| `sudoku-4` | Mikro sudoku | 4×4, egyedi megoldás ellenőrzéssel | 1 |
-| `sudoku` | Minisudoku | 6×6, egyedi megoldás ellenőrzéssel | 1 |
-| `sudoku-9` | Sudoku | 9×9, egyedi megoldás ellenőrzéssel | 2 |
-| `szamolj` | Számláld meg | zsúfolt mező többféle ikonnal, a darabszámokat kell beírni | 1 |
-| `kakukk` | Kakukktojás | soronként egy jelvény kilóg (forgatás, pontszám, rovátka) | 1 |
-| `arnyek` | Árnyékpárosítás | körvonalas ábrák és tömör árnyékok összekötése | 1 |
-| `forgatas` | Forgatás-rács | az ábra celláról cellára fordul, a hiányzókat kell rajzolni | 1 |
-| `utvonal` | Útvonal-építés | hiányzó útdarabok a darabbankból (betűjel beírása) | 1 |
-| `kodolt` | Kódolt üzenet | betűk számokkal, eltolásos kulccsal | 1 |
-| `nonogram` | Nonogram | 5×5–7×7 kép-logika, egyedi megoldással | 1 |
-| `merleg` | Mérleg | láncolt helyettesítés képekkel, egy ismeretlen | 1 |
-| `kereszt` | Számkereszt | keresztező számsorok összegekkel, egyedi megoldással | 1 |
-| `tukor-atlo` | Átlós tükörrajz | tükrözés a főátlóra (a cella (r,c) párja a (c,r)) | 1 |
+| `ora` | Analóg óra | óra leolvasása és mutatórajzolás | 1 |
+| `anatomia` | Anatómia | 8 témakör: csontváz, izomzat, agy, emésztőrendszer, szív, szem, fül, bőr | 1 |
+| `arnyek` | Árnyékpárosítás | melyik az árnyéka? | 1 |
+| `tukor-atlo` | Átlós tükörrajz | átlóra tükrözés | 1 |
+| `trail-letter` | Betű–szám vonal | A → 1 → B → 2 … | 1 |
+| `buvos` | Bűvös négyzet | sor, oszlop, átló egyforma | 1 |
+| `forgatas` | Forgatás-rács | merre fordul tovább? | 1 |
+| `jelkod` | Jelkód | titkos üzenet | 1 |
+| `kakukk` | Kakukktojás | melyik más? | 1 |
+| `kepes` | Képes keresztrejtvény | ikonokból szavak a rácsba | 1 |
+| `iranykez` | Kétkezes irány–jel | bal kézzel irány, jobb kézzel szám | 1 |
+| `ketkez-par` | Kétkezes vonal (eltérő) | két kéz, két különböző vonal | 1 |
+| `ketkez` | Kétkezes vonal (tükör) | két kéz, egymás tükörképe | 1 |
+| `nyomozas` | Kié micsoda? | logikai párosítás nyomok alapján | 1 |
+| `terkep` | Kincstérkép | hol rejtőzik a kincs? | 1 |
+| `kocka` | Kockaháló | melyik kocka hajtható ki belőle? | 1 |
+| `kodolt` | Kódolt üzenet | számokból betűk | 1 |
+| `kulonbseg` | Különbségkereső | keresd az eltéréseket | 1 |
+| `labirintus` | Labirintus | út a kijáratig | 2 |
+| `merleg` | Mérleg | mennyit nyom? | 1 |
+| `sudoku-4` | Mikro sudoku | 4×4, négy mezős dobozok | 1 |
+| `sudoku` | Minisudoku | 6×6, hat mezős dobozok | 1 |
+| `nonogram` | Nonogram | színezd ki a képet | 1 |
+| `sudoku-9` | Sudoku | 9×9, kilenc mezős dobozok | 2 |
+| `trail` | Szám–betű vonal | 1 → A → 2 → B … | 1 |
+| `szamkereso` | Számkereső | számsorok a rácsban | 1 |
+| `kereszt` | Számkereszt | összegek találkoznak | 1 |
+| `szamolj` | Számláld meg | mennyi van belőle? | 1 |
+| `sorozat` | Számsorozatok | mi jön a következő helyre? | 1 |
+| `szinkez` | Szín és forma | bal kézzel szín, jobb kézzel forma | 1 |
+| `szinminta` | Színminta-kereső | hol bújik a 2×2-es minta? | 1 |
+| `szokereso` | Szókereső | rejtett szavak | 1 |
+| `shikaku` | Téglalap-felosztás | rács vágása területekre | 1 |
+| `tukor-kep` | Tükörkép | fél kép kiegészítése (saját kép feltöltéssel is) | 1 |
+| `tukor` | Tükörrajz | négyzetek tükrözése | 1 |
+| `utvonal` | Útvonal-építés | melyik darab hiányzik? | 1 |
+| `kozigazgatas` | Vaktérkép (közigazgatás) | megyék és járások | 1 |
+| `megyei` | Vaktérkép (megyei) | megyén belüli települések | 1 |
+| `vakterkep` | Vaktérkép (országos) | Magyarország 3 játékmódban | 1 |
 
 ## Színes mód
 
@@ -85,19 +101,24 @@ harmadik paraméterében kapják meg (`opts.color`).
 ## Szerkezet
 
 ```
-index.html            tartalom (magyar, egy oldal)
+index.html            bemutató oldal (magyar)
+muhely/index.html     feladatlap-szerkesztő műhely
+public/sw.js          offline PWA Service Worker (lazy chunkokkal együtt)
 src/style.css         design + A4 oldal-stílus + print media
 src/fonts.css         helyben tárolt woff2 (Zilla Slab, IBM Plex Sans)
-src/main.js           űrlap ⇄ állapot, előnézet, méretezés, nyomtatás
+src/main.js           űrlap ⇄ állapot, előnézet, méretezés, export/import, nyomtatás
 src/sheet.js          lapösszeállítás, tördelés, oldal-HTML
+src/interact.js       Rajz mód interaktív ellenőrzés és billentyűzet-kezelés
+src/geo.js            könnyű földrajzi és anatómiai segédadatok
 src/rng.js            mulberry32 + seed → determinisztikus lap
-src/svg.js            SVG-segédek (mindent SVG-be rajzolunk: vektoros nyomtatás)
+src/svg.js            SVG-segédek (vektoros nyomtatás)
 src/palette.js        színes mód palettája
 src/ink.js            érintőképernyős rajzréteg a lapok fölött
-src/tasks/*.js        egy fájl = egy generátor
-scripts/test-*.mjs    generátor- és rejtvény-tesztek
+src/data/*            térkép- és anatómia-adatok (lazy chunkok)
+src/tasks/*.js        feladatgenerátorok és közös UI-segédek
+scripts/test-*.mjs    generátor-, konzisztencia- és Chromium CDP UI-füsttesztek
 LICENSE               MIT (forráskód)
-LICENSES.md           licencek: MIT + SIL OFL (betűtípusok)
+LICENSES.md           licencek: MIT + SIL OFL + nyílt adatforrások
 ```
 
 ### Egy generátor szerződése
@@ -141,14 +162,8 @@ export default {
 ## Tesztek
 
 ```bash
-bun scripts/test-tasks.mjs     # 1080 generálás: nincs kivétel, nincs NaN/undefined
-bun scripts/test-puzzles.mjs   # a kirajzolt SVG visszaolvasása:
-                               #   szókereső: minden szó benne van a rácsban
-                               #   számkereső: minden célsorozat megtalálható
-                               #   sudoku: érvényes, egyedi megoldás
-                               #   tükör: a megoldás tényleg tükröz
-                               #   vonal: 1, A, 2, B sorrend
-                               #   labirintus: van összefüggő útvonal
+bun run test                   # 4680 generálás + belső SVG-konzisztencia ellenőrzések
+bun run test:ui                # Chromium CDP böngészős UI-füstteszt (21 interaktív folyamattal)
 ```
 
 ## Licenc és jogi oldal
@@ -163,7 +178,8 @@ bun scripts/test-puzzles.mjs   # a kirajzolt SVG visszaolvasása:
 
 - A szókereső 8 irányban dolgozik, a magyar kétjegyű betűk (CS, SZ, GY…)
   külön cellába kerülnek — ez a műfaj szokásos kompromisszuma.
-- A feladatok nem adaptívak: nincs mérés, nincs nehézségállítás játék közben.
-- Nincs mentés: a „változat” szám és a link őrzi meg az összeállítást.
+- A feladatok nem adaptívak: nincs nehézségállítás játék közben.
+- A mentett összeállítások és a munkaállapot helyben a böngészőben (`localStorage`)
+  tárolódnak, exportálhatók JSON fájlba, illetve a megosztható linkekbe kódolódnak.
 - A nyomtatási margó nulla; ha a nyomtató nem tud margó nélkül, 100%-os
   méretezést kell választani, különben a szélső feladat levágódhat.
