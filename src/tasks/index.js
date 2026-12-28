@@ -28,6 +28,8 @@ import kocka from './kocka.js';
 import kepes from './kepes.js';
 import iranykez from './iranykez.js';
 import vakterkep from './vakterkep.js';
+import kozigazgatas from './kozigazgatas.js';
+import megyei from './megyei.js';
 
 /* A szám–betű vonal két külön típus (a sorrend nem beállítás, hanem a
    feladat természete), és a tükörrajz is kettévált: négyzetek tükrözése
@@ -128,6 +130,8 @@ export const TASK_LIST = [
   { ...kepes, cat: 'eszleles', weight: 1 },
   { ...iranykez, cat: 'mozgas', weight: 1 },
   { ...vakterkep, cat: 'eszleles', weight: 1 },
+  { ...kozigazgatas, cat: 'eszleles', weight: 1 },
+  { ...megyei, cat: 'eszleles', weight: 1 },
 ].sort((a, b) => a.name.localeCompare(b.name, 'hu-HU'));
 
 export const TASKS = Object.fromEntries(TASK_LIST.map((t) => [t.id, t]));
@@ -205,4 +209,8 @@ export const ICONS = {
     '<path d="M7 4v14M7 4l-3 3M7 4l3 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="13" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="13" r="1.1" fill="currentColor"/>',
   vakterkep:
     '<path d="M3 10.5l4-3.5 5 1 5-3 4 2.5-1.5 6-5 3.5-5.5-1-4 1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="11.5" r="1.8" fill="currentColor"/>',
+  kozigazgatas:
+    '<path d="M3 10.5l4-3.5 5 1 5-3 4 2.5-1.5 6-5 3.5-5.5-1-4 1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 7.5L8.5 16.5M14.5 6.8l1 9.8M5 12.2l14-1.2" stroke="currentColor" stroke-width="1.2"/>',
+  megyei:
+    '<path d="M4.5 7.5L11 4.5l7.5 2.5 1.5 6.5-5.5 6-7.5-1.5-2.5-5.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="10.5" cy="11.5" r="1.6" fill="currentColor"/><circle cx="15" cy="14" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/>',
 };

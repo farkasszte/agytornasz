@@ -687,8 +687,106 @@ try {
   }));
   assert(emptyAfterReset.tasks === 0 && emptyAfterReset.emptyBox, `Nullázás után maradt feladat a lapon: ${JSON.stringify(emptyAfterReset)}`);
 
+  // 13) Közigazgatás (megye-nev, megye-terkep, jaras-terkep mix) valódi kattintással + inline opciók
+  await cdp.send('Page.navigate', {
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['kozigazgatas', 'kozigazgatas', 'kozigazgatas'], l: 2, a: 0 }))}`,
+  });
+  await Bun.sleep(600);
+  await cdp.eval(() => {
+    const ink = document.getElementById('inkBtn');
+    if (ink && ink.getAttribute('aria-pressed') !== 'true') ink.click();
+  });
+  await Bun.sleep(150);
+
+  const kzInline = await cdp.eval(() => {
+    const modeEl = document.getElementById('kzMode');
+    const layerEl = document.getElementById('kzLayer');
+    return {
+      visible: Boolean(modeEl && modeEl.offsetParent !== null && layerEl && layerEl.offsetParent !== null),
+      count: document.querySelectorAll('#previewStage [data-kind="kozigazgatas"]').length,
+    };
+  });
+  assert(kzInline.visible && kzInline.count === 3, `Közigazgatás inline opciók vagy feladatok hibásak: ${JSON.stringify(kzInline)}`);
+
+  for (let ti = 0; ti < 3; ti++) {
+    for (let qi = 0; qi < 3; qi++) {
+      const pt = await cdp.eval(`() => {
+        const t = document.querySelectorAll('#previewStage [data-kind="kozigazgatas"]')[${ti}];
+        const el = t.querySelector('[data-vk-choice="${qi}"][data-ans="1"]');
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }`);
+      await cdp.mouseClick(pt.x, pt.y);
+    }
+  }
+  const kzDone = await cdp.eval(() => ({
+    statuses: [...document.querySelectorAll('#previewStage [data-kind="kozigazgatas"]')].map((t) => t.dataset.taskStatus),
+    prog: document.getElementById('workProgText')?.textContent,
+  }));
+  assert(
+    kzDone.statuses.every((s) => s === 'ok') && kzDone.prog?.includes('Minden kész (3/3)'),
+    `Közigazgatás interaktív kitöltés hibás: ${JSON.stringify(kzDone)}`
+  );
+
+  // 14) Megyei vaktérkép (választós + holvan Pest megyén, inline #mgMode/#mgCounty/#mgLayer)
+  await cdp.send('Page.navigate', {
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['megyei', 'megyei'], l: 1, a: 0, mgc: 'Pest' }))}`,
+  });
+  await Bun.sleep(600);
+  await cdp.eval(() => {
+    const ink = document.getElementById('inkBtn');
+    if (ink && ink.getAttribute('aria-pressed') !== 'true') ink.click();
+  });
+  await Bun.sleep(150);
+
+  const mgInline = await cdp.eval(() => {
+    const m = document.getElementById('mgMode');
+    const c = document.getElementById('mgCounty');
+    const l = document.getElementById('mgLayer');
+    return {
+      visible: Boolean(m && m.offsetParent !== null && c && c.offsetParent !== null && l && l.offsetParent !== null),
+      countyVal: c?.value,
+      count: document.querySelectorAll('#previewStage [data-kind="megyei"]').length,
+    };
+  });
+  assert(mgInline.visible && mgInline.countyVal === 'Pest' && mgInline.count === 2, `Megyei inline opciók hibásak: ${JSON.stringify(mgInline)}`);
+
+  for (let qi = 0; qi < 3; qi++) {
+    const pt = await cdp.eval(`() => {
+      const t = document.querySelectorAll('#previewStage [data-kind="megyei"]')[0];
+      const el = t.querySelector('[data-vk-choice="${qi}"][data-ans="1"]');
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }`);
+    await cdp.mouseClick(pt.x, pt.y);
+  }
+  for (let ti = 0; ti < 3; ti++) {
+    const pt = await cdp.eval(`() => {
+      const t = document.querySelectorAll('#previewStage [data-kind="megyei"]')[1];
+      const svg = t.querySelector('svg');
+      const card = t.querySelector('[data-vk-target="${ti}"]');
+      svg.scrollIntoView({ block: 'center' });
+      const p = svg.createSVGPoint();
+      p.x = Number(card.dataset.x);
+      p.y = Number(card.dataset.y);
+      const sp = p.matrixTransform(svg.getScreenCTM());
+      return { x: sp.x, y: sp.y };
+    }`);
+    await cdp.mouseClick(pt.x, pt.y);
+  }
+  const mgDone = await cdp.eval(() => ({
+    statuses: [...document.querySelectorAll('#previewStage [data-kind="megyei"]')].map((t) => t.dataset.taskStatus),
+    prog: document.getElementById('workProgText')?.textContent,
+  }));
+  assert(
+    mgDone.statuses.every((s) => s === 'ok') && mgDone.prog?.includes('Minden kész (2/2)'),
+    `Megyei vaktérkép interaktív kitöltés hibás: ${JSON.stringify(mgDone)}`
+  );
+
   ws.close();
-  console.log('UI füstteszt rendben (18 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
+  console.log('UI füstteszt rendben (20 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
 } finally {
   try { browser?.kill(); } catch {}
   try { preview.kill(); } catch {}

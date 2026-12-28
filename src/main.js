@@ -1,4 +1,5 @@
 import { TASK_LIST, TASKS, CATEGORIES, ICONS } from './tasks/index.js';
+import { COUNTY_NAMES } from './tasks/megyei.js';
 import { sheetHTML, LEVELS, MAX_TASKS, MAX_PER_TYPE, taskJobs, packPages } from './sheet.js';
 import { InkLayer } from './ink.js';
 import { Interactions } from './interact.js';
@@ -24,6 +25,11 @@ const DEFAULT = {
   oraMode: 'mix',
   vakterkepMode: 'mix',
   vakterkepLayer: 'teljes',
+  kozigazgatasMode: 'mix',
+  kozigazgatasLayer: 'teljes',
+  megyeiMode: 'mix',
+  megyeiLayer: 'teljes',
+  megyeiCounty: 'mix',
   head: { name: '', date: '', group: '' },
   customWords: '',
   customMsg: '',
@@ -127,6 +133,11 @@ function encodeState(s) {
   if (s.oraMode === 'read' || s.oraMode === 'draw') obj.om = s.oraMode === 'read' ? 'r' : 'd';
   if (s.vakterkepMode && s.vakterkepMode !== 'mix') obj.vm = s.vakterkepMode;
   if (s.vakterkepLayer && s.vakterkepLayer !== 'teljes') obj.vl = s.vakterkepLayer;
+  if (s.kozigazgatasMode && s.kozigazgatasMode !== 'mix') obj.km = s.kozigazgatasMode;
+  if (s.kozigazgatasLayer && s.kozigazgatasLayer !== 'teljes') obj.kl = s.kozigazgatasLayer;
+  if (s.megyeiMode && s.megyeiMode !== 'mix') obj.mgm = s.megyeiMode;
+  if (s.megyeiLayer && s.megyeiLayer !== 'teljes') obj.mgl = s.megyeiLayer;
+  if (s.megyeiCounty && s.megyeiCounty !== 'mix') obj.mgc = s.megyeiCounty;
 
   const h = {};
   if (s.head?.name) h.name = s.head.name;
@@ -294,6 +305,11 @@ function decodeStateFromRaw(raw) {
     const oraMode = o.om === 'r' ? 'read' : o.om === 'd' ? 'draw' : 'mix';
     const vakterkepMode = ['valasztos', 'holvan', 'hianyzo', 'mix'].includes(o.vm) ? o.vm : 'mix';
     const vakterkepLayer = ['teljes', 'megyek', 'vizek', 'hatar'].includes(o.vl) ? o.vl : 'teljes';
+    const kozigazgatasMode = ['megye-nev', 'megye-terkep', 'jaras-terkep', 'mix'].includes(o.km) ? o.km : 'mix';
+    const kozigazgatasLayer = ['teljes', 'megyek', 'vizek', 'hatar'].includes(o.kl) ? o.kl : 'teljes';
+    const megyeiMode = ['valasztos', 'holvan', 'mix'].includes(o.mgm) ? o.mgm : 'mix';
+    const megyeiLayer = ['teljes', 'megyek', 'vizek', 'hatar'].includes(o.mgl) ? o.mgl : 'teljes';
+    const megyeiCounty = COUNTY_NAMES.includes(o.mgc) ? o.mgc : 'mix';
     return {
       items,
       level: [1, 2, 3].includes(o.l) ? o.l : 2,
@@ -306,6 +322,11 @@ function decodeStateFromRaw(raw) {
       oraMode,
       vakterkepMode,
       vakterkepLayer,
+      kozigazgatasMode,
+      kozigazgatasLayer,
+      megyeiMode,
+      megyeiLayer,
+      megyeiCounty,
       head: { name: o.h?.name || '', date: o.h?.date || '', group: o.h?.group || '' },
       customWords: '',
       customMsg: '',
@@ -474,9 +495,18 @@ function typeOptsHTML(id, inline = false) {
       </select>
     </div>`;
   }
+  const mapLayerOpt = (elId, optName, label) => `<div class="typeopt">
+      <label class="typeopt__label" for="${elId}">${label}</label>
+      <select id="${elId}" class="typeopt__select" data-opt="${optName}" name="${elId}">
+        <option value="teljes">teljes (megyehatárok + vizek)</option>
+        <option value="megyek">csak ország- és megyehatárok</option>
+        <option value="vizek">országhatár és vizek</option>
+        <option value="hatar">csak országhatár</option>
+      </select>
+    </div>`;
   if (id === 'vakterkep') {
     return `<div class="typeopt">
-      <label class="typeopt__label" for="vkMode">${pfx('Vaktérkép — játékmód', 'Játékmód')}</label>
+      <label class="typeopt__label" for="vkMode">${pfx('Vaktérkép (országos) — játékmód', 'Játékmód')}</label>
       <select id="vkMode" class="typeopt__select" data-opt="vakterkepMode" name="vkMode">
         <option value="mix">felváltva (mind a 3 mód)</option>
         <option value="valasztos">Település választós</option>
@@ -484,15 +514,38 @@ function typeOptsHTML(id, inline = false) {
         <option value="hianyzo">Hiányzó település</option>
       </select>
     </div>
-    <div class="typeopt">
-      <label class="typeopt__label" for="vkLayer">${pfx('Vaktérkép — alaptérkép', 'Alaptérkép')}</label>
-      <select id="vkLayer" class="typeopt__select" data-opt="vakterkepLayer" name="vkLayer">
-        <option value="teljes">teljes (megyehatárok + vizek)</option>
-        <option value="megyek">csak ország- és megyehatárok</option>
-        <option value="vizek">országhatár és vizek</option>
-        <option value="hatar">csak országhatár</option>
+    ${mapLayerOpt('vkLayer', 'vakterkepLayer', pfx('Vaktérkép (országos) — alaptérkép', 'Alaptérkép'))}`;
+  }
+  if (id === 'kozigazgatas') {
+    return `<div class="typeopt">
+      <label class="typeopt__label" for="kzMode">${pfx('Vaktérkép (közigazgatás) — játékmód', 'Játékmód')}</label>
+      <select id="kzMode" class="typeopt__select" data-opt="kozigazgatasMode" name="kzMode">
+        <option value="mix">felváltva (mind a 3 mód)</option>
+        <option value="megye-nev">Megye (település alapján)</option>
+        <option value="megye-terkep">Megye térkép</option>
+        <option value="jaras-terkep">Járás térkép</option>
       </select>
-    </div>`;
+    </div>
+    ${mapLayerOpt('kzLayer', 'kozigazgatasLayer', pfx('Vaktérkép (közigazgatás) — alaptérkép', 'Alaptérkép'))}`;
+  }
+  if (id === 'megyei') {
+    const countyOpts = COUNTY_NAMES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    return `<div class="typeopt">
+      <label class="typeopt__label" for="mgMode">${pfx('Vaktérkép (megyei) — játékmód', 'Játékmód')}</label>
+      <select id="mgMode" class="typeopt__select" data-opt="megyeiMode" name="mgMode">
+        <option value="mix">felváltva (mindkét mód)</option>
+        <option value="valasztos">Település választós</option>
+        <option value="holvan">Hol van? (≤ 20 km)</option>
+      </select>
+    </div>
+    <div class="typeopt">
+      <label class="typeopt__label" for="mgCounty">${pfx('Vaktérkép (megyei) — megye', 'Megye')}</label>
+      <select id="mgCounty" class="typeopt__select" data-opt="megyeiCounty" name="mgCounty">
+        <option value="mix">váltakozó (véletlen megye)</option>
+        ${countyOpts}
+      </select>
+    </div>
+    ${mapLayerOpt('mgLayer', 'megyeiLayer', pfx('Vaktérkép (megyei) — alaptérkép', 'Alaptérkép'))}`;
   }
   if (id === 'tukor') {
     return `<div class="typeopt">
@@ -536,6 +589,11 @@ function syncOptValues() {
   if ($('oraMode')) $('oraMode').value = state.oraMode || 'mix';
   if ($('vkMode')) $('vkMode').value = state.vakterkepMode || 'mix';
   if ($('vkLayer')) $('vkLayer').value = state.vakterkepLayer || 'teljes';
+  if ($('kzMode')) $('kzMode').value = state.kozigazgatasMode || 'mix';
+  if ($('kzLayer')) $('kzLayer').value = state.kozigazgatasLayer || 'teljes';
+  if ($('mgMode')) $('mgMode').value = state.megyeiMode || 'mix';
+  if ($('mgCounty')) $('mgCounty').value = state.megyeiCounty || 'mix';
+  if ($('mgLayer')) $('mgLayer').value = state.megyeiLayer || 'teljes';
   if ($('tukorSide')) $('tukorSide').value = state.side || 'mix';
   if ($('tukorKepSide')) $('tukorKepSide').value = state.sideKep || 'mix';
 }
@@ -558,7 +616,7 @@ function renderActiveOpts() {
     }
   });
   if (activeTab === 'order') {
-    for (const id of ['ora', 'vakterkep', 'tukor', 'tukor-kep']) {
+    for (const id of ['ora', 'vakterkep', 'kozigazgatas', 'megyei', 'tukor', 'tukor-kep']) {
       if (present.has(id)) blocks.push(typeOptsHTML(id, false));
     }
   }
@@ -809,6 +867,26 @@ function readForm() {
     const vl = $('vkLayer').value;
     state.vakterkepLayer = ['teljes', 'megyek', 'vizek', 'hatar'].includes(vl) ? vl : 'teljes';
   }
+  if ($('kzMode')) {
+    const km = $('kzMode').value;
+    state.kozigazgatasMode = ['megye-nev', 'megye-terkep', 'jaras-terkep', 'mix'].includes(km) ? km : 'mix';
+  }
+  if ($('kzLayer')) {
+    const kl = $('kzLayer').value;
+    state.kozigazgatasLayer = ['teljes', 'megyek', 'vizek', 'hatar'].includes(kl) ? kl : 'teljes';
+  }
+  if ($('mgMode')) {
+    const mm = $('mgMode').value;
+    state.megyeiMode = ['valasztos', 'holvan', 'mix'].includes(mm) ? mm : 'mix';
+  }
+  if ($('mgCounty')) {
+    const mc = $('mgCounty').value;
+    state.megyeiCounty = COUNTY_NAMES.includes(mc) ? mc : 'mix';
+  }
+  if ($('mgLayer')) {
+    const ml = $('mgLayer').value;
+    state.megyeiLayer = ['teljes', 'megyek', 'vizek', 'hatar'].includes(ml) ? ml : 'teljes';
+  }
   if ($('tukorSide')) {
     const s1 = $('tukorSide').value;
     state.side = ['left', 'right', 'mix'].includes(s1) ? s1 : 'mix';
@@ -845,7 +923,9 @@ const imgTagOf = () => (state.customImage
   ? `${state.customImage.w}x${state.customImage.h}:${state.customImage.src.length}:${state.customImage.src.slice(-24)}`
   : '');
 const workKeyOf = () => [
-  state.level, state.seed, state.side, state.sideKep, state.oraMode, state.vakterkepMode, state.vakterkepLayer,
+  state.level, state.seed, state.side, state.sideKep, state.oraMode,
+  state.vakterkepMode, state.vakterkepLayer, state.kozigazgatasMode, state.kozigazgatasLayer,
+  state.megyeiMode, state.megyeiCounty, state.megyeiLayer,
   state.customWords, state.customMsg, imgTagOf(),
   state.items.map((it) => `${it.id}:${Number(it.v) || 0}:${Number(it.l) || 0}:${it.m || ''}:${it.w || ''}`).join(','),
 ].join('|');
@@ -906,7 +986,7 @@ function syncPrintRoot(qrUrl = qrUrlForState()) {
 }
 
 function render() {
-  const genKey = [state.level, state.seed, state.side, state.sideKep, state.oraMode, state.vakterkepMode, state.vakterkepLayer, state.customWords, state.customMsg].join('|');
+  const genKey = [state.level, state.seed, state.side, state.sideKep, state.oraMode, state.vakterkepMode, state.vakterkepLayer, state.kozigazgatasMode, state.kozigazgatasLayer, state.megyeiMode, state.megyeiCounty, state.megyeiLayer, state.customWords, state.customMsg].join('|');
   const isFirst = lastGenKey === null;
   let restoreInter = null;
   if (isFirst) {

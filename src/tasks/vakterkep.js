@@ -48,7 +48,7 @@ function pickSpaced(rng, pool, count, minKm, preferCap = false) {
   return ordered.slice(0, count);
 }
 
-function mapBaseSVG(layer, isColor, { tx, ty, scale }) {
+export function mapBaseSVG(layer, isColor, { tx, ty, scale }) {
   const showCounties = layer === 'teljes' || layer === 'megyek';
   const showWater = layer === 'teljes' || layer === 'vizek';
   const landFill = isColor ? '#f8f9f3' : '#ffffff';
@@ -159,7 +159,7 @@ function buildValasztos(rng, level, layer, isColor) {
 
   return {
     model: { mode: 'valasztos', layer, questions },
-    title: 'Országos vaktérkép — Település választós',
+    title: 'Vaktérkép (országos) — Település választós',
     instruction: level === 1
       ? 'Mely megyeszékhelyek láthatók a térképen megjelölve? Válaszd ki a négy lehetőség közül a helyeset!'
       : level === 2
@@ -230,7 +230,7 @@ function buildHolVan(rng, level, layer, isColor) {
 
   return {
     model: { mode: 'holvan', layer, targets },
-    title: 'Országos vaktérkép — Hol van?',
+    title: 'Vaktérkép (országos) — Hol van?',
     instruction: 'Keresd meg és jelöld be a vaktérképen a megadott települések helyét (legfeljebb 20 km eltéréssel)!',
     body,
   };
@@ -310,7 +310,7 @@ function buildHianyzo(rng, level, layer, isColor) {
 
   return {
     model: { mode: 'hianyzo', layer, shown, missing, choices, ansIdx },
-    title: 'Országos vaktérkép — Hiányzó település',
+    title: 'Vaktérkép (országos) — Hiányzó település',
     instruction: 'A térképen több település helyét pontok jelölik. Válaszd ki azt az egy nevet, amelyik NEM látható a térképen!',
     body,
   };
@@ -318,7 +318,7 @@ function buildHianyzo(rng, level, layer, isColor) {
 
 export default {
   id: 'vakterkep',
-  name: 'Országos vaktérkép',
+  name: 'Vaktérkép (országos)',
   hint: 'Magyarország 3 játékmódban',
   build(rng, level, opts = {}) {
     const reqMode = ['valasztos', 'holvan', 'hianyzo', 'mix'].includes(opts.vakterkepMode)

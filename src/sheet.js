@@ -33,6 +33,11 @@ function cachedUnit(task, job, cfg, side, key) {
     oraMode: cfg.oraMode || 'mix',
     vakterkepMode: cfg.vakterkepMode || 'mix',
     vakterkepLayer: cfg.vakterkepLayer || 'teljes',
+    kozigazgatasMode: cfg.kozigazgatasMode || 'mix',
+    kozigazgatasLayer: cfg.kozigazgatasLayer || 'teljes',
+    megyeiMode: cfg.megyeiMode || 'mix',
+    megyeiLayer: cfg.megyeiLayer || 'teljes',
+    megyeiCounty: cfg.megyeiCounty || 'mix',
     palette: PALETTE,
     side,
     deckSeed: `${cfg.seed}|${job.id}|${variant}|${jobLevel}`,
@@ -120,6 +125,8 @@ export function buildSheet(cfg) {
         ? `${cfg.customImage.w}x${cfg.customImage.h}:${cfg.customImage.src.length}:${cfg.customImage.src.slice(-24)}@${Number(cfg.customImageScale) || 80}`
       : (job.id === 'ora') ? (cfg.oraMode || 'mix')
       : (job.id === 'vakterkep') ? `${cfg.vakterkepMode || 'mix'}:${cfg.vakterkepLayer || 'teljes'}`
+      : (job.id === 'kozigazgatas') ? `${cfg.kozigazgatasMode || 'mix'}:${cfg.kozigazgatasLayer || 'teljes'}`
+      : (job.id === 'megyei') ? `${cfg.megyeiMode || 'mix'}:${cfg.megyeiCounty || 'mix'}:${cfg.megyeiLayer || 'teljes'}`
       : '';
     const uid = `${job.id}-${job.k}-${variant}`;
     const jobLevel = [1, 2, 3].includes(Number(job.l)) ? Number(job.l) : cfg.level;

@@ -14,6 +14,8 @@ import { solveMap } from '../src/tasks/terkep.js';
 import { findPatternMatches } from '../src/tasks/szinminta.js';
 import { solveShikaku } from '../src/tasks/shikaku.js';
 import { HU_LAKES, HU_RIVERS } from '../src/data/hu-map.js';
+import { HU_DISTRICTS, HU_COUNTY_SETTLEMENTS } from '../src/data/hu-admin.js';
+import { COUNTY_NAMES } from '../src/tasks/megyei.js';
 import { validCubeViews } from '../src/tasks/kocka.js';
 import { qrMatrix, qrSVG } from '../src/qr.js';
 
@@ -1228,6 +1230,104 @@ for (const id of ['trail', 'trail-letter']) {
         for (const out of [html, ansHtml]) {
           for (const mt of out.matchAll(/ y="([\d.]+)"/g)) {
             if (+mt[1] > 635) fail(`vakterkep ${vakterkepMode} L${level}: kifut a lapról (y=${mt[1]})`);
+          }
+        }
+      }
+    }
+  }
+}
+
+/* ── közigazgatás: 3 mód (megye-nev, megye-terkep, jaras-terkep), 3 szint, színezett & ff ── */
+{
+  if (HU_DISTRICTS.length !== 174) fail(`kozigazgatas: 174 járás helyett ${HU_DISTRICTS.length}`);
+  if (HU_COUNTY_SETTLEMENTS.length !== 19) fail(`kozigazgatas: 19 megye helyett ${HU_COUNTY_SETTLEMENTS.length}`);
+  const countySettlementMap = new Map(HU_COUNTY_SETTLEMENTS.map(([c, gt, lt]) => [c, { gt: new Set(gt), lt: new Set(lt) }]));
+  if (!countySettlementMap.get('Somogy')?.lt.has('Attala') || countySettlementMap.get('Tolna')?.lt.has('Attala')) {
+    fail('Attala megyei besorolása hibás (Somogyhoz kell tartoznia)');
+  }
+  const kzMeta = task('kozigazgatas');
+  if (/vármegy/i.test(`${kzMeta.name} ${kzMeta.hint}`)) fail('kozigazgatas meta: tiltott kifejezés');
+
+  for (const level of [1, 2, 3]) {
+    for (const kozigazgatasMode of ['megye-nev', 'megye-terkep', 'jaras-terkep']) {
+      for (const color of [true, false]) {
+        const b = kzMeta.build(new Rng(`kz|${level}|${kozigazgatasMode}|${color}`), level, {
+          kozigazgatasMode,
+          kozigazgatasLayer: 'teljes',
+          color,
+        });
+        const m = b.model;
+        if (m.mode !== kozigazgatasMode) fail(`kozigazgatas mód eltér: ${m.mode}`);
+        if (m.questions.length !== 3) fail(`kozigazgatas ${kozigazgatasMode} L${level}: ${m.questions.length} kérdés`);
+
+        const targetKeys = m.questions.map((q) => q.county || q.target.name);
+        if (new Set(targetKeys).size !== 3) fail(`kozigazgatas ${kozigazgatasMode} L${level}: ismétlődő cél`);
+
+        for (const q of m.questions) {
+          if (new Set(q.choices).size !== 4) fail(`kozigazgatas ${kozigazgatasMode} L${level}: ismétlődő opció`);
+          if (kozigazgatasMode === 'megye-nev') {
+            if (q.clues.length !== 4 || new Set(q.clues).size !== 4) fail(`kozigazgatas megye-nev L${level}: hibás településszám`);
+            const sets = countySettlementMap.get(q.county);
+            for (const sName of q.clues) {
+              if (sName === q.county) fail(`kozigazgatas megye-nev: egyező név (${sName})`);
+              if (level === 1 && !sets.gt.has(sName)) fail(`kozigazgatas megye-nev L1: ${sName} nem >1000`);
+              if (level === 3 && !sets.lt.has(sName)) fail(`kozigazgatas megye-nev L3: ${sName} nem <1000`);
+            }
+          }
+        }
+
+        const html = b.body(false);
+        const ansHtml = b.body(true);
+        if ((html.match(/data-vk-choice="/g) || []).length !== 12) fail(`kozigazgatas ${kozigazgatasMode}: hibás gombszám`);
+        for (const out of [html, ansHtml, b.title, b.instruction]) {
+          if (/vármegy/i.test(out)) fail(`kozigazgatas ${kozigazgatasMode}: tiltott kifejezés az SVG/szövegben`);
+        }
+        for (const out of [html, ansHtml]) {
+          for (const mt of out.matchAll(/ y="([\d.]+)"/g)) {
+            if (+mt[1] > 635) fail(`kozigazgatas ${kozigazgatasMode} L${level}: kifut a lapról (y=${mt[1]})`);
+          }
+        }
+      }
+    }
+  }
+}
+
+/* ── megyei vaktérkép: mind a 19 megye × 2 mód × 3 szint ── */
+{
+  const mgMeta = task('megyei');
+  if (COUNTY_NAMES.length !== 19) fail(`megyei: 19 megye helyett ${COUNTY_NAMES.length}`);
+  if (/vármegy/i.test(`${mgMeta.name} ${mgMeta.hint}`)) fail('megyei meta: tiltott kifejezés');
+
+  for (const megyeiCounty of COUNTY_NAMES) {
+    for (const level of [1, 2, 3]) {
+      for (const megyeiMode of ['valasztos', 'holvan']) {
+        const b = mgMeta.build(new Rng(`mg|${megyeiCounty}|${level}|${megyeiMode}`), level, {
+          megyeiMode,
+          megyeiCounty,
+          megyeiLayer: 'teljes',
+          color: level % 2 === 1,
+        });
+        const m = b.model;
+        if (m.county !== megyeiCounty) fail(`megyei megye eltér: ${m.county} !== ${megyeiCounty}`);
+        if (m.mode !== megyeiMode) fail(`megyei mód eltér: ${m.mode}`);
+        const html = b.body(false);
+        const ansHtml = b.body(true);
+        if (megyeiMode === 'valasztos') {
+          if (m.questions.length !== 3) fail(`megyei választós ${megyeiCounty}: ${m.questions.length} kérdés`);
+          for (const q of m.questions) {
+            if (new Set(q.choices).size !== 4) fail(`megyei választós ${megyeiCounty} L${level}: ismétlődő opció`);
+          }
+          if ((html.match(/data-vk-choice="/g) || []).length !== 12) fail(`megyei választós ${megyeiCounty}: hibás gombszám`);
+        } else {
+          if (m.targets.length !== 3) fail(`megyei holvan ${megyeiCounty}: ${m.targets.length} cél`);
+          if (!html.includes('data-vk-map="1"')) fail(`megyei holvan ${megyeiCounty}: hiányzó térképmező`);
+        }
+        for (const out of [html, ansHtml, b.title, b.instruction]) {
+          if (/vármegy/i.test(out)) fail(`megyei ${megyeiCounty}: tiltott kifejezés`);
+        }
+        for (const out of [html, ansHtml]) {
+          for (const mt of out.matchAll(/ y="([\d.]+)"/g)) {
+            if (+mt[1] > 635) fail(`megyei ${megyeiCounty} ${megyeiMode} L${level}: kifut a lapról (y=${mt[1]})`);
           }
         }
       }

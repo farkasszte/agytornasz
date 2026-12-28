@@ -187,7 +187,7 @@ export class Interactions {
       else if (kind === 'kepes') this._kepes(task);
       else if (kind === 'jelkod') this._jelkod(task);
       else if (kind === 'ora') this._ora(task);
-      else if (kind === 'vakterkep') this._vakterkep(task);
+      else if (kind === 'vakterkep' || kind === 'kozigazgatas' || kind === 'megyei') this._vakterkep(task);
       this._blanks(task); // a szám- és betűbeírós mezők (számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék, bűvös)
       this._bindA11y(task); // billentyűzetes fókusz és 2D rácsnavigáció
     });
