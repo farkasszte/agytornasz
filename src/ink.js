@@ -105,9 +105,10 @@ export class InkLayer {
 
   _pt(canvas, e) {
     const r = canvas.getBoundingClientRect();
+    const round = (v) => Math.round(v * 10000) / 10000;
     return [
-      (e.clientX - r.left) / Math.max(1, r.width),
-      (e.clientY - r.top) / Math.max(1, r.height),
+      round((e.clientX - r.left) / Math.max(1, r.width)),
+      round((e.clientY - r.top) / Math.max(1, r.height)),
     ];
   }
 

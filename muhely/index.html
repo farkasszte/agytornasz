@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Feladatlap-műhely — Agytornász</title>
   <meta name="description"
-    content="Állítsd össze a nyomtatható A4-es feladatlapot 48 feladattípusból, egyedi sorrenddel és megoldókulccsal.">
+    content="Állítsd össze a nyomtatható A4-es feladatlapot 49 feladattípusból, egyedi sorrenddel és megoldókulccsal.">
   <meta name="theme-color" content="#14181a">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
@@ -194,6 +194,19 @@
         </section>
 
         <div class="preview preview--app">
+          <aside class="reviewbar" id="reviewBar" hidden aria-live="polite">
+            <div class="reviewbar__top">
+              <div class="reviewbar__meta">
+                <span class="reviewbar__badge">Beküldött megoldás</span>
+                <span class="reviewbar__who" id="reviewWho"></span>
+              </div>
+              <div class="reviewbar__stats">
+                <strong class="reviewbar__score" id="reviewScore"></strong>
+                <button type="button" class="linkbtn" id="reviewClose" title="Összesítő elrejtése">Elrejtés</button>
+              </div>
+            </div>
+            <div class="reviewbar__chips" id="reviewChips"></div>
+          </aside>
           <div class="page-stack" id="previewStage"></div>
         </div>
       </div>

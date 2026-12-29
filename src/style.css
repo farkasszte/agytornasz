@@ -535,6 +535,7 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .preview.ink-on .task[data-kind="megyei"] canvas.ink-task,
 .preview.ink-on .task[data-kind="termeszet"] canvas.ink-task,
 .preview.ink-on .task[data-kind="europa"] canvas.ink-task,
+.preview.ink-on .task[data-kind="europa-termeszet"] canvas.ink-task,
 .preview.ink-on .task[data-kind="afrika"] canvas.ink-task,
 .preview.ink-on .task[data-kind="azsia"] canvas.ink-task,
 .preview.ink-on .task[data-kind="eszak-amerika"] canvas.ink-task,
@@ -599,6 +600,8 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .task[data-kind="termeszet"] [data-vk-zone],
 .task[data-kind="europa"] [data-vk-map],
 .task[data-kind="europa"] [data-vk-zone],
+.task[data-kind="europa-termeszet"] [data-vk-map],
+.task[data-kind="europa-termeszet"] [data-vk-zone],
 .task[data-kind="afrika"] [data-vk-map],
 .task[data-kind="afrika"] [data-vk-zone],
 .task[data-kind="azsia"] [data-vk-map],
@@ -617,7 +620,7 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .task[data-kind="sudoku"] rect[data-cell]{ pointer-events:all }
 .preview.ink-on .task[data-kind="sudoku"] rect[data-cell]{ cursor:pointer }
 .preview.ink-on .task[data-kind="szokereso"] rect[data-cell]{ cursor:crosshair }
-.preview.ink-on .task[data-kind="labirintus"] .task__body > svg{ cursor:crosshair; touch-action:none }
+.preview.ink-on .task[data-kind="labirintus"] .task__body > svg{ cursor:crosshair; touch-action:none; pointer-events:all }
 /* a húzással vezérelt feladatokon a húzás ne görgessen (mobil/tablet) */
 .preview.ink-on .task[data-kind="szamkereso"] .task__body > svg,
 .preview.ink-on .task[data-kind="szokereso"] .task__body > svg,
@@ -649,6 +652,41 @@ select.input{ appearance:none; background-image:linear-gradient(45deg,transparen
 .workprog.is-bad .workprog__bar i{ background:#bd3a2b }
 .student-actions{ display:flex; align-items:center; gap:6px }
 .student-actions[hidden]{ display:none }
+.reviewbar{
+  background:var(--panel); border-bottom:1px solid var(--line);
+  padding:10px 18px; display:flex; flex-direction:column; gap:8px;
+}
+.reviewbar[hidden]{ display:none }
+.reviewbar__top{ display:flex; align-items:center; justify-content:space-between; gap:10px 16px; flex-wrap:wrap }
+.reviewbar__meta{ display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.reviewbar__badge{
+  display:inline-flex; align-items:center; padding:2px 8px; border-radius:3px;
+  background:var(--ink); color:#fff; font-size:12px; font-weight:600;
+}
+.reviewbar__who{ font-size:13.5px; font-weight:500; color:var(--ink) }
+.reviewbar__stats{ display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.reviewbar__score{ font-size:13.5px; font-variant-numeric:tabular-nums; color:var(--ink) }
+.reviewbar__score.is-ok{ color:#157a43 }
+.reviewbar__score.is-bad{ color:#bd3a2b }
+.reviewbar__chips{ display:flex; flex-wrap:wrap; gap:6px }
+.reviewchip{
+  display:inline-flex; align-items:center; gap:6px; padding:3px 9px;
+  border:1px solid var(--line); border-radius:4px; background:#fff;
+  font:inherit; font-size:12px; color:var(--ink-2); cursor:pointer;
+}
+.reviewchip:hover{ border-color:var(--ink) }
+.reviewchip b{ font-weight:700 }
+.reviewchip.is-ok{ background:#e7f5eb; border-color:#84c99b; color:#157a43 }
+.reviewchip.is-bad{ background:#fbe9e7; border-color:#e59d95; color:#bd3a2b }
+.reviewchip.is-ink{ background:#eef3ff; border-color:#a5bced; color:#1f4fbf }
+.reviewbar--print{
+  border:1px solid #cfd5cd; border-radius:1.4mm; padding:2mm 3mm; margin-bottom:2.8mm;
+  background:#fafaf7; gap:1.5mm;
+}
+.reviewbar--print .reviewbar__badge{ font-size:7pt; padding:0.4mm 1.6mm }
+.reviewbar--print .reviewbar__who,
+.reviewbar--print .reviewbar__score{ font-size:8pt }
+.reviewbar--print .reviewchip{ font-size:7pt; padding:0.4mm 1.6mm; cursor:default }
 .preview.ink-on .task[data-task-status="ok"] .task__title::after,
 .preview.ink-on .task[data-task-status="bad"] .task__title::after{
   display:inline-flex; align-items:center; justify-content:center;

@@ -1,7 +1,7 @@
 # Agytornász — feladatlap-műhely
 
 Nyomtatható és képernyőn kitölthető, generált agytornász-feladatlapok böngészőben.
-**Negyvennyolc** feladattípus 6 kategóriában, A4-es nyomtatás (és vektoros PDF),
+**Negyvenkilenc** feladattípus 6 kategóriában, A4-es nyomtatás (és vektoros PDF),
 megoldókulcs, szabadon összeállítható és átrendezhető sorrend (legfeljebb 20 feladat
 laponként, típusonként 0–10 db).
 
@@ -32,7 +32,7 @@ bun run preview    # a build ellenőrzése, 3211
 Nincs backend, nincs fiók: minden a böngészőben készül. A látogatottságot
 anonim, süti nélküli Vercel Analytics méri, személyes adat nélkül.
 
-## Feladattípusok (48 db)
+## Feladattípusok (49 db)
 
 | id | név | rövid leírás | súly |
 |---|---|---|---|
@@ -78,6 +78,7 @@ anonim, süti nélküli Vercel Analytics méri, személyes adat nélkül.
 | `del-amerika` | Vaktérkép (Dél-Amerika) | országok és fővárosok | 1 |
 | `eszak-amerika` | Vaktérkép (Észak-Amerika) | országok és fővárosok | 1 |
 | `europa` | Vaktérkép (Európa) | országok és fővárosok | 1 |
+| `europa-termeszet` | Vaktérkép (Európa táj és vízrajz) | folyók, tengerek, hegységek, szigetek | 1 |
 | `kozigazgatas` | Vaktérkép (közigazgatás) | megyék és járások | 1 |
 | `megyei` | Vaktérkép (megyei) | megyén belüli települések | 1 |
 | `oceania` | Vaktérkép (Óceánia) | országok és fővárosok | 1 |

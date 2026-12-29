@@ -544,7 +544,7 @@ try {
   }));
   assert(stActions.shown && stActions.hasLink && stActions.hasExport, `tanulói export gombok hiányoznak: ${JSON.stringify(stActions)}`);
 
-  // tanári ?w=... ellenőrző link: visszaállítja a diák nevét és válaszát megoldókulccsal együtt
+  // tanári ?w=... ellenőrző link: visszaállítja a diák nevét és válaszát megoldókulccsal és tanári összesítő sávval együtt
   const reviewUrl = `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['kodolt'], a: 1 }))}&w=${encodeURIComponent(JSON.stringify({ head: { name: 'Kiss Peti' }, inter: { 'kodolt-0-0': ['M'] } }))}`;
   await cdp.send('Page.navigate', { url: reviewUrl });
   await Bun.sleep(700);
@@ -553,8 +553,16 @@ try {
     val: document.querySelector('#previewStage [data-kind="kodolt"] text[data-user="1"]')?.textContent,
     inkOn: document.querySelector('.preview')?.classList.contains('ink-on'),
     ansPages: document.querySelectorAll('#previewStage .page--answer').length,
+    barShown: !document.getElementById('reviewBar')?.hidden,
+    who: document.getElementById('reviewWho')?.textContent,
+    score: document.getElementById('reviewScore')?.textContent,
+    chips: document.querySelectorAll('#reviewChips .reviewchip').length,
   }));
-  assert(reviewed.name === 'Kiss Peti' && reviewed.val === 'M' && reviewed.inkOn && reviewed.ansPages === 1, `tanári ellenőrző link hibás: ${JSON.stringify(reviewed)}`);
+  assert(
+    reviewed.name === 'Kiss Peti' && reviewed.val === 'M' && reviewed.inkOn && reviewed.ansPages === 1
+      && reviewed.barShown && reviewed.who?.includes('Kiss Peti') && reviewed.chips === 1 && Boolean(reviewed.score),
+    `tanári ellenőrző link / összesítő hibás: ${JSON.stringify(reviewed)}`
+  );
 
   // nyitólap (#heroStage) két mintafeladata hiba nélkül kirajzolódik
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PREVIEW_PORT}/` });
@@ -867,9 +875,9 @@ try {
     `Anatómia interaktív kitöltés hibás: ${JSON.stringify(anDone)}`
   );
 
-  // 16) Táj és vízrajz, Európa, Budapest vaktérképek (választós + poligon-zónás holvan kattintás + inline opciók)
+  // 16) Táj és vízrajz, Európa, Európa táj és vízrajz, Budapest vaktérképek (választós + poligon-zónás holvan kattintás + inline opciók)
   await cdp.send('Page.navigate', {
-    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['termeszet', 'europa', 'budapest'], l: 1, a: 0, tm: 'holvan', em: 'holvan', bm: 'holvan' }))}`,
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['termeszet', 'europa', 'europa-termeszet', 'budapest'], l: 1, a: 0, tm: 'holvan', em: 'holvan', etm: 'holvan', bm: 'holvan' }))}`,
   });
   await Bun.sleep(700);
   await cdp.eval(() => {
@@ -881,11 +889,12 @@ try {
   const map3Inline = await cdp.eval(() => ({
     tn: Boolean(document.getElementById('tnMode') && document.getElementById('tnLayer')),
     eu: Boolean(document.getElementById('euMode')),
+    et: Boolean(document.getElementById('etMode')),
     bp: Boolean(document.getElementById('bpMode')),
   }));
-  assert(map3Inline.tn && map3Inline.eu && map3Inline.bp, `Új vaktérkép inline opciók hiányoznak: ${JSON.stringify(map3Inline)}`);
+  assert(map3Inline.tn && map3Inline.eu && map3Inline.et && map3Inline.bp, `Új vaktérkép inline opciók hiányoznak: ${JSON.stringify(map3Inline)}`);
 
-  for (const kind of ['termeszet', 'europa', 'budapest']) {
+  for (const kind of ['termeszet', 'europa', 'europa-termeszet', 'budapest']) {
     for (let ti = 0; ti < 3; ti++) {
       const pt = await cdp.eval(`() => {
         const t = document.querySelector('#previewStage [data-kind="${kind}"]');
@@ -902,17 +911,17 @@ try {
     }
   }
   const map3Done = await cdp.eval(() => ({
-    statuses: ['termeszet', 'europa', 'budapest'].map((k) => document.querySelector(`#previewStage [data-kind="${k}"]`)?.dataset.taskStatus),
+    statuses: ['termeszet', 'europa', 'europa-termeszet', 'budapest'].map((k) => document.querySelector(`#previewStage [data-kind="${k}"]`)?.dataset.taskStatus),
     prog: document.getElementById('workProgText')?.textContent,
   }));
   assert(
-    map3Done.statuses.every((s) => s === 'ok') && map3Done.prog?.includes('Minden kész (3/3)'),
+    map3Done.statuses.every((s) => s === 'ok') && map3Done.prog?.includes('Minden kész (4/4)'),
     `Új vaktérképek interaktív kitöltése hibás: ${JSON.stringify(map3Done)}`
   );
 
-  // Választós módok is működnek mindhárom új típusnál (termeszet, europa, budapest)
+  // Választós módok is működnek mind a 4 típusnál
   await cdp.send('Page.navigate', {
-    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['termeszet', 'europa', 'budapest'], l: 1, a: 0, tm: 'vizrajz', em: 'fovaros', bm: 'hidak' }))}`,
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['termeszet', 'europa', 'europa-termeszet', 'budapest'], l: 1, a: 0, tm: 'vizrajz', em: 'fovaros', etm: 'domborzat', bm: 'hidak' }))}`,
   });
   await Bun.sleep(600);
   await cdp.eval(() => {
@@ -920,7 +929,7 @@ try {
     if (ink && ink.getAttribute('aria-pressed') !== 'true') ink.click();
   });
   await Bun.sleep(150);
-  for (const kind of ['termeszet', 'europa', 'budapest']) {
+  for (const kind of ['termeszet', 'europa', 'europa-termeszet', 'budapest']) {
     for (let qi = 0; qi < 3; qi++) {
       const pt = await cdp.eval(`() => {
         const t = document.querySelector('#previewStage [data-kind="${kind}"]');
@@ -933,11 +942,11 @@ try {
     }
   }
   const map3ChoiceDone = await cdp.eval(() => ({
-    statuses: ['termeszet', 'europa', 'budapest'].map((k) => document.querySelector(`#previewStage [data-kind="${k}"]`)?.dataset.taskStatus),
+    statuses: ['termeszet', 'europa', 'europa-termeszet', 'budapest'].map((k) => document.querySelector(`#previewStage [data-kind="${k}"]`)?.dataset.taskStatus),
     prog: document.getElementById('workProgText')?.textContent,
   }));
   assert(
-    map3ChoiceDone.statuses.every((s) => s === 'ok') && map3ChoiceDone.prog?.includes('Minden kész (3/3)'),
+    map3ChoiceDone.statuses.every((s) => s === 'ok') && map3ChoiceDone.prog?.includes('Minden kész (4/4)'),
     `Új vaktérképek választós módja hibás: ${JSON.stringify(map3ChoiceDone)}`
   );
 
@@ -980,8 +989,163 @@ try {
     `Kontinensek/USA holvan kitöltés hibás: ${JSON.stringify(regDone)}`
   );
 
+  // 18) Teljes tanár → diák → tanár (?s=...&m=lap → megoldás → ?s=...&w=...) körút
+  // Megnyitunk egy osztály-linket az alap feladatokkal + sudokut + europa-termeszetet is tartalmazva
+  await cdp.send('Page.navigate', {
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['szamkereso', 'labirintus', 'europa-termeszet', 'sudoku-4'], l: 1, a: 1, etm: 'domborzat' }))}`,
+  });
+  await Bun.sleep(700);
+  const classLink = await cdp.eval(async () => {
+    let out = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (txt) => { out = txt; } },
+    });
+    document.getElementById('copyStudentLink')?.click();
+    await new Promise((r) => setTimeout(r, 80));
+    return out;
+  });
+  assert(classLink.includes('m=lap') && classLink.includes('?s='), `Osztály-link hibás: ${classLink}`);
+
+  await cdp.send('Page.navigate', { url: classLink });
+  await Bun.sleep(700);
+
+  // Diák nevének beírása
+  await cdp.eval(() => {
+    const inp = document.querySelector('#previewStage input[data-head="name"]');
+    inp.value = 'Teszt Diák';
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  // a) Számkereső első célpontjának kijelölése egérrel
+  const szSpan = await cdp.eval(() => {
+    const t = document.querySelector('#previewStage .page:not(.page--answer) [data-kind="szamkereso"]');
+    const word = t.querySelector('[data-target]')?.dataset.target;
+    const grid = new Map();
+    let maxR = 0, maxC = 0;
+    for (const txt of t.querySelectorAll('text[data-cell]')) {
+      const [r, c] = txt.dataset.cell.split(',').map(Number);
+      maxR = Math.max(maxR, r); maxC = Math.max(maxC, c);
+      grid.set(txt.dataset.cell, txt.textContent);
+    }
+    const dirs = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
+    for (let r = 0; r <= maxR; r++) {
+      for (let c = 0; c <= maxC; c++) {
+        for (const [dr, dc] of dirs) {
+          let s = '';
+          for (let i = 0; i < word.length; i++) s += grid.get(`${r + dr * i},${c + dc * i}`) || '';
+          if (s === word) {
+            const a = t.querySelector(`rect[data-cell="${r},${c}"]`);
+            const b = t.querySelector(`rect[data-cell="${r + dr * (word.length - 1)},${c + dc * (word.length - 1)}"]`);
+            a.scrollIntoView({ block: 'center' });
+            const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+            return { ax: ra.left + ra.width / 2, ay: ra.top + ra.height / 2, bx: rb.left + rb.width / 2, by: rb.top + rb.height / 2 };
+          }
+        }
+      }
+    }
+    return null;
+  });
+  assert(szSpan, 'Nem található cél-koordináta a számkeresőben');
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: szSpan.ax, y: szSpan.ay });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: szSpan.ax, y: szSpan.ay, button: 'left', clickCount: 1 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: szSpan.bx, y: szSpan.by });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: szSpan.bx, y: szSpan.by, button: 'left', clickCount: 1 });
+
+  // b) Labirintus: indulás a (0,0) cellából
+  const labPt = await cdp.eval(() => {
+    const svg = document.querySelector('#previewStage .page:not(.page--answer) [data-kind="labirintus"] svg');
+    svg.scrollIntoView({ block: 'start' });
+    const cs = Number(svg.dataset.cs), ox = Number(svg.dataset.ox), oy = Number(svg.dataset.oy);
+    const toScreen = (x, y) => {
+      const p = svg.createSVGPoint();
+      p.x = x; p.y = y;
+      return p.matrixTransform(svg.getScreenCTM());
+    };
+    const sp1 = toScreen(ox + cs * 0.5, oy + cs * 0.5);
+    const sp2 = toScreen(ox + cs * 0.85, oy + cs * 0.5);
+    return { x1: sp1.x, y1: sp1.y, x2: sp2.x, y2: sp2.y };
+  });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: labPt.x1, y: labPt.y1 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: labPt.x1, y: labPt.y1, button: 'left', clickCount: 1 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: labPt.x2, y: labPt.y2 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: labPt.x2, y: labPt.y2, button: 'left', clickCount: 1 });
+
+  // c) Európa táj és vízrajz kitöltése
+  for (let qi = 0; qi < 3; qi++) {
+    const pt = await cdp.eval(`() => {
+      const t = document.querySelector('#previewStage .page:not(.page--answer) [data-kind="europa-termeszet"]');
+      const el = t.querySelector('[data-vk-choice="${qi}"][data-ans="1"]');
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }`);
+    await cdp.mouseClick(pt.x, pt.y);
+  }
+
+  // d) 4×4 sudoku első üres cellájába szám beírása
+  const suPt = await centerOf('[data-kind="sudoku"] rect[data-cell]:not([data-given="1"])');
+  await cdp.mouseClick(suPt.x, suPt.y);
+  await cdp.keyChar('1');
+  await cdp.keyCode('Enter', 'Enter', 13);
+
+  // Megoldás-link generálása, majd localStorage törlése (mintha másik tanári gépen nyitnánk meg)
+  const { workLink, studentCheck } = await cdp.eval(async () => {
+    let out = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (txt) => { out = txt; } },
+    });
+    const st = {
+      szFound: document.querySelectorAll('#previewStage .page:not(.page--answer) [data-kind="szamkereso"] [data-mark-found="1"]').length,
+      labPts: document.querySelector('#previewStage .page:not(.page--answer) [data-kind="labirintus"] polyline[data-trace="1"]')?.getAttribute('points') || '',
+      euStatus: document.querySelector('#previewStage .page:not(.page--answer) [data-kind="europa-termeszet"]')?.dataset.taskStatus || '',
+      sudokuUser: document.querySelector('#previewStage .page:not(.page--answer) [data-kind="sudoku"] text[data-user="1"]')?.textContent || '',
+      prog: document.getElementById('workProgText')?.textContent || '',
+    };
+    document.getElementById('copyWorkLinkBtn')?.click();
+    await new Promise((r) => setTimeout(r, 80));
+    localStorage.clear();
+    return { workLink: out, studentCheck: st };
+  });
+  assert(workLink.includes('&w='), `Megoldás-link nem tartalmaz &w= tokent: ${workLink}`);
+
+  await cdp.send('Page.navigate', { url: workLink });
+  await Bun.sleep(750);
+  const teacherReview = await cdp.eval(() => {
+    const q = (sel) => document.querySelector(`#previewStage .page:not(.page--answer) ${sel}`);
+    const qa = (sel) => document.querySelectorAll(`#previewStage .page:not(.page--answer) ${sel}`);
+    const pAns = document.querySelector('#previewStage .page--answer');
+    return {
+      hasAnswerPage: Boolean(pAns),
+      headName: q('[data-head="name"]')?.value || '',
+      szFound: qa('[data-kind="szamkereso"] [data-mark-found="1"]').length,
+      szStrike: qa('[data-kind="szamkereso"] [data-mark-strike="1"]').length,
+      labTrace: Boolean(q('[data-kind="labirintus"] polyline[data-trace="1"]')?.getAttribute('points')),
+      euStatus: q('[data-kind="europa-termeszet"]')?.dataset.taskStatus || '',
+      sudokuUser: q('[data-kind="sudoku"] text[data-user="1"]')?.textContent || '',
+      reviewVisible: !document.getElementById('reviewBar')?.hidden,
+      reviewWho: document.getElementById('reviewWho')?.textContent || '',
+      reviewScore: document.getElementById('reviewScore')?.textContent || '',
+      reviewChips: document.querySelectorAll('#reviewChips .reviewchip').length,
+    };
+  });
+  assert(
+    teacherReview.hasAnswerPage &&
+    teacherReview.headName === 'Teszt Diák' &&
+    teacherReview.szFound === 1 &&
+    teacherReview.szStrike === 1 &&
+    teacherReview.labTrace &&
+    teacherReview.euStatus === 'ok' &&
+    teacherReview.sudokuUser === '1' &&
+    teacherReview.reviewVisible &&
+    teacherReview.reviewWho.includes('Teszt Diák') &&
+    teacherReview.reviewChips === 4,
+    `Tanári Megoldás-link visszatöltése hiányos: ${JSON.stringify({ studentCheck, teacherReview })}`
+  );
+
   ws.close();
-  console.log('UI füstteszt rendben (30 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
+  console.log('UI füstteszt rendben (30+ feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanár-diák linkes körút).');
 } finally {
   try { browser?.kill(); } catch {}
   try { preview.kill(); } catch {}

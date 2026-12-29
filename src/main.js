@@ -43,6 +43,7 @@ const DEFAULT = {
   megyeiCounty: 'mix',
   termeszetMode: 'mix',
   termeszetLayer: 'teljes',
+  europaTermeszetMode: 'mix',
   ...Object.fromEntries(REGION_MAPS.map((r) => [r.optKey, 'mix'])),
   budapestMode: 'mix',
   anatomiaMode: 'mix',
@@ -157,6 +158,7 @@ function encodeState(s) {
   if (s.megyeiCounty && s.megyeiCounty !== 'mix') obj.mgc = s.megyeiCounty;
   if (s.termeszetMode && s.termeszetMode !== 'mix') obj.tm = s.termeszetMode;
   if (s.termeszetLayer && s.termeszetLayer !== 'teljes') obj.tl = s.termeszetLayer;
+  if (s.europaTermeszetMode && s.europaTermeszetMode !== 'mix') obj.etm = s.europaTermeszetMode;
   for (const r of REGION_MAPS) {
     if (s[r.optKey] && s[r.optKey] !== 'mix') obj[r.urlKey] = s[r.optKey];
   }
@@ -337,6 +339,7 @@ function decodeStateFromRaw(raw) {
     const megyeiCounty = COUNTY_NAMES.includes(o.mgc) ? o.mgc : 'mix';
     const termeszetMode = ['vizrajz', 'taj-hegy', 'holvan', 'mix'].includes(o.tm) ? o.tm : 'mix';
     const termeszetLayer = ['teljes', 'megyek', 'vizek', 'hatar'].includes(o.tl) ? o.tl : 'teljes';
+    const europaTermeszetMode = ['vizrajz', 'domborzat', 'holvan', 'mix'].includes(o.etm) ? o.etm : 'mix';
     const regionModes = Object.fromEntries(REGION_MAPS.map((r) => {
       const val = o[r.urlKey];
       return [r.optKey, [r.terkepId, 'fovaros', 'holvan', 'mix'].includes(val) ? val : 'mix'];
@@ -363,6 +366,7 @@ function decodeStateFromRaw(raw) {
       megyeiCounty,
       termeszetMode,
       termeszetLayer,
+      europaTermeszetMode,
       ...regionModes,
       budapestMode,
       anatomiaMode,
@@ -407,8 +411,10 @@ function decodeWorkParam() {
 
 const state = decodeState() || structuredClone(DEFAULT);
 const isStudent = new URLSearchParams(location.search).get('m') === 'lap';
+const initialWorkToken = !isStudent ? (new URLSearchParams(location.search).get('w') || '') : '';
 let pendingWork = !isStudent ? decodeWorkParam() : null;
 const openedReviewWork = Boolean(pendingWork);
+let reviewWorkMode = openedReviewWork;
 if (pendingWork?.head && typeof pendingWork.head === 'object') {
   state.head = {
     name: String(pendingWork.head.name || '').slice(0, 48),
@@ -600,6 +606,17 @@ function typeOptsHTML(id, inline = false) {
     </div>
     ${mapLayerOpt('tnLayer', 'termeszetLayer', pfx('Vaktérkép (táj és vízrajz) — alaptérkép', 'Alaptérkép'))}`;
   }
+  if (id === 'europa-termeszet') {
+    return `<div class="typeopt">
+      <label class="typeopt__label" for="etMode">${pfx('Vaktérkép (Európa táj és vízrajz) — játékmód', 'Játékmód')}</label>
+      <select id="etMode" class="typeopt__select" data-opt="europaTermeszetMode" name="etMode">
+        <option value="mix">felváltva (mind a 3 mód)</option>
+        <option value="vizrajz">Folyók, tavak és tengerek</option>
+        <option value="domborzat">Hegységek, síkságok és szigetek</option>
+        <option value="holvan">Hol van?</option>
+      </select>
+    </div>`;
+  }
   const reg = REGION_BY_ID[id];
   if (reg) {
     return `<div class="typeopt">
@@ -690,6 +707,7 @@ function syncOptValues() {
   if ($('mgLayer')) $('mgLayer').value = state.megyeiLayer || 'teljes';
   if ($('tnMode')) $('tnMode').value = state.termeszetMode || 'mix';
   if ($('tnLayer')) $('tnLayer').value = state.termeszetLayer || 'teljes';
+  if ($('etMode')) $('etMode').value = state.europaTermeszetMode || 'mix';
   for (const r of REGION_MAPS) {
     if ($(r.domId)) $(r.domId).value = state[r.optKey] || 'mix';
   }
@@ -718,7 +736,7 @@ function renderActiveOpts() {
     }
   });
   if (activeTab === 'order') {
-    for (const id of ['ora', 'vakterkep', 'kozigazgatas', 'megyei', 'termeszet', ...REGION_MAPS.map((r) => r.id), 'budapest', 'anatomia', 'tukor', 'tukor-kep']) {
+    for (const id of ['ora', 'vakterkep', 'kozigazgatas', 'megyei', 'termeszet', 'europa-termeszet', ...REGION_MAPS.map((r) => r.id), 'budapest', 'anatomia', 'tukor', 'tukor-kep']) {
       if (present.has(id)) blocks.push(typeOptsHTML(id, false));
     }
   }
@@ -997,6 +1015,10 @@ function readForm() {
     const tl = $('tnLayer').value;
     state.termeszetLayer = ['teljes', 'megyek', 'vizek', 'hatar'].includes(tl) ? tl : 'teljes';
   }
+  if ($('etMode')) {
+    const em = $('etMode').value;
+    state.europaTermeszetMode = ['vizrajz', 'domborzat', 'holvan', 'mix'].includes(em) ? em : 'mix';
+  }
   for (const r of REGION_MAPS) {
     if ($(r.domId)) {
       const val = $(r.domId).value;
@@ -1046,6 +1068,7 @@ function measureBase() {
 }
 
 let lastGenKey = null;
+let initialReviewWorkKey = openedReviewWork ? '' : null;
 const WORK_KEY = 'agytornasz.work.v1';
 const imgTagOf = () => (state.customImage
   ? `${state.customImage.w}x${state.customImage.h}:${state.customImage.src.length}:${state.customImage.src.slice(-24)}`
@@ -1054,7 +1077,7 @@ const workKeyOf = () => [
   state.level, state.seed, state.side, state.sideKep, state.oraMode,
   state.vakterkepMode, state.vakterkepLayer, state.kozigazgatasMode, state.kozigazgatasLayer,
   state.megyeiMode, state.megyeiCounty, state.megyeiLayer,
-  state.termeszetMode, state.termeszetLayer, ...REGION_MAPS.map((r) => state[r.optKey]), state.budapestMode,
+  state.termeszetMode, state.termeszetLayer, state.europaTermeszetMode, ...REGION_MAPS.map((r) => state[r.optKey]), state.budapestMode,
   state.anatomiaMode, state.anatomiaTopic,
   state.customWords, state.customMsg, imgTagOf(),
   state.items.map((it) => `${it.id}:${Number(it.v) || 0}:${Number(it.l) || 0}:${it.m || ''}:${it.w || ''}`).join(','),
@@ -1093,12 +1116,71 @@ function qrUrlForState() {
 }
 
 function queryForState() {
-  return `?s=${encodeState(state)}${isStudent ? '&m=lap' : ''}${location.hash.startsWith('#s=') ? '' : location.hash}`;
+  const keepW = reviewWorkMode && initialWorkToken && initialReviewWorkKey === workKeyOf()
+    ? `&w=${encodeURIComponent(initialWorkToken)}`
+    : '';
+  return `?s=${encodeState(state)}${isStudent ? '&m=lap' : ''}${keepW}${location.hash.startsWith('#s=') ? '' : location.hash}`;
+}
+
+function buildReviewSummary() {
+  const sum = interactions.getSummary();
+  const whoParts = [state.head?.name, state.head?.group, state.head?.date].filter(Boolean);
+  const who = whoParts.length ? whoParts.join(' · ') : 'Névtelen tanuló';
+  const taskEls = [...document.querySelectorAll('#previewStage .page:not(.page--answer) .task[data-kind]')];
+  const tasks = taskEls.map((el) => {
+    const no = el.querySelector('.task__no')?.textContent?.trim() || '';
+    const title = el.querySelector('.task__title')?.childNodes?.[0]?.textContent?.trim() || '';
+    const uid = el.dataset.uid || '';
+    const st = el.dataset.taskStatus || '';
+    const hasInk = Boolean(uid && ink.strokes.get(uid)?.length);
+    return { no, title, uid, st, hasInk };
+  });
+  const score = sum.total > 0
+    ? `${sum.ok}/${sum.total} jó (${Math.round((sum.ok / sum.total) * 100)}%)${sum.mistakes > 0 ? ` · ${sum.mistakes} hibás` : ''}${sum.done < sum.total ? ` · ${sum.done}/${sum.total} kész` : ''}`
+    : `${tasks.length} feladat (kézi áttekintés)`;
+  return { who, score, sum, tasks };
+}
+
+function renderReviewBar() {
+  const bar = $('reviewBar');
+  if (!bar) return;
+  const show = reviewWorkMode && !isStudent && taskJobs(state).length > 0;
+  bar.hidden = !show;
+  if (!show) return;
+  const { who, score, sum, tasks } = buildReviewSummary();
+  if ($('reviewWho')) $('reviewWho').textContent = who;
+  if ($('reviewScore')) {
+    $('reviewScore').textContent = score;
+    $('reviewScore').classList.toggle('is-ok', sum.total > 0 && sum.done === sum.total && sum.mistakes === 0);
+    $('reviewScore').classList.toggle('is-bad', sum.mistakes > 0);
+  }
+  if ($('reviewChips')) {
+    $('reviewChips').innerHTML = tasks.map((t) => {
+      const cls = t.st === 'ok' ? 'is-ok' : t.st === 'bad' ? 'is-bad' : (t.hasInk ? 'is-ink' : '');
+      const mark = t.st === 'ok' ? '✓' : t.st === 'bad' ? '✕' : (t.hasInk ? '✎' : '—');
+      return `<button type="button" class="reviewchip ${cls}" data-review-uid="${escHtml(t.uid)}"><span>${escHtml(t.no)} ${escHtml(t.title)}</span><b>${mark}</b></button>`;
+    }).join('');
+  }
 }
 
 function syncPrintRoot(qrUrl = qrUrlForState()) {
   $('printRoot').innerHTML = sheetHTML({ ...state, answers: isStudent ? false : state.answers, qrUrl });
-  if (!$('printWork')?.checked && !isStudent) return;
+  if (reviewWorkMode && !isStudent) {
+    const firstHead = $('printRoot').querySelector('.page:not(.page--answer) .sheet-head');
+    if (firstHead) {
+      const { who, score, tasks } = buildReviewSummary();
+      const box = document.createElement('div');
+      box.className = 'reviewbar reviewbar--print';
+      box.innerHTML = `<div class="reviewbar__top"><div class="reviewbar__meta"><span class="reviewbar__badge">Értékelő összesítő</span><span class="reviewbar__who">${escHtml(who)}</span></div><strong class="reviewbar__score">${escHtml(score)}</strong></div>`
+        + `<div class="reviewbar__chips">${tasks.map((t) => {
+          const cls = t.st === 'ok' ? 'is-ok' : t.st === 'bad' ? 'is-bad' : (t.hasInk ? 'is-ink' : '');
+          const mark = t.st === 'ok' ? '✓' : t.st === 'bad' ? '✕' : (t.hasInk ? '✎' : '—');
+          return `<span class="reviewchip ${cls}">${escHtml(t.no)} ${escHtml(t.title)} <b>${mark}</b></span>`;
+        }).join('')}</div>`;
+      firstHead.after(box);
+    }
+  }
+  if (!$('printWork')?.checked && !isStudent && !reviewWorkMode) return;
   const pi = new Interactions($('printRoot'));
   pi.attach();
   pi.importState(interactions.exportState());
@@ -1126,7 +1208,7 @@ function render() {
     ensureTasksLoaded(missing, state).then(() => render());
     return;
   }
-  const genKey = [state.level, state.seed, state.side, state.sideKep, state.oraMode, state.vakterkepMode, state.vakterkepLayer, state.kozigazgatasMode, state.kozigazgatasLayer, state.megyeiMode, state.megyeiCounty, state.megyeiLayer, state.termeszetMode, state.termeszetLayer, ...REGION_MAPS.map((r) => state[r.optKey]), state.budapestMode, state.anatomiaMode, state.anatomiaTopic, state.customWords, state.customMsg].join('|');
+  const genKey = [state.level, state.seed, state.side, state.sideKep, state.oraMode, state.vakterkepMode, state.vakterkepLayer, state.kozigazgatasMode, state.kozigazgatasLayer, state.megyeiMode, state.megyeiCounty, state.megyeiLayer, state.termeszetMode, state.termeszetLayer, state.europaTermeszetMode, ...REGION_MAPS.map((r) => state[r.optKey]), state.budapestMode, state.anatomiaMode, state.anatomiaTopic, state.customWords, state.customMsg].join('|');
   const isFirst = lastGenKey === null;
   let restoreInter = null;
   if (isFirst) {
@@ -1137,6 +1219,7 @@ function render() {
       }
       restoreInter = pendingWork.inter || null;
       pendingWork = null;
+      if (openedReviewWork && !initialReviewWorkKey) initialReviewWorkKey = workKeyOf();
     } else {
       const saved = loadSavedWork();
       if (saved && saved.key === workKeyOf()) {
@@ -1394,6 +1477,8 @@ function bind() {
             };
           }
           pendingWork = { head: state.head, inter: parsed.inter || null, ink: parsed.ink || null };
+          reviewWorkMode = true;
+          if ($('printWork')) $('printWork').checked = true;
           lastGenKey = null;
           syncForm();
           render();
@@ -1538,6 +1623,8 @@ function bind() {
     document.querySelectorAll(`[data-head-out="${key}"]`).forEach((el) => {
       el.textContent = state.head[key];
     });
+    renderReviewBar();
+    scheduleSaveWork();
     history.replaceState(null, '', queryForState());
   });
 
@@ -1556,14 +1643,35 @@ function bind() {
   const doPrint = () => { syncPrintRoot(); window.print(); };
   $('printBtn')?.addEventListener('click', doPrint);
 
+  const fallbackCopy = (text) => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+    return ok;
+  };
   const copyWithFeedback = async (btn, url) => {
+    let copied = false;
     try {
       await navigator.clipboard.writeText(url);
+      copied = true;
+    } catch {
+      copied = fallbackCopy(url);
+    }
+    if (copied) {
       const old = btn.textContent;
       btn.textContent = 'Vágólapon';
       setTimeout(() => { btn.textContent = old; }, 1800);
-    } catch {
-      $('printHint').textContent = 'A böngésző nem engedte a vágólapot — másold ki a címsorból.';
+    } else {
+      window.prompt('Másold ki a linket:', url);
+      if (!isStudent && $('printHint')) {
+        $('printHint').textContent = 'A böngésző tiltotta a vágólapot — a link a felugró mezőből másolható.';
+      }
     }
   };
   $('copyLink').addEventListener('click', () =>
@@ -1617,7 +1725,7 @@ function bind() {
   $('copyWorkLinkBtn')?.addEventListener('click', () => {
     const w = buildWorkPayload();
     const url = `${location.origin}${location.pathname}?s=${encodeState({ ...state, answers: true })}&w=${packToken(w)}`;
-    if (url.length > 6000) {
+    if (url.length > 12000) {
       downloadWorkFile();
       const btn = $('copyWorkLinkBtn');
       const old = btn.textContent;
@@ -1664,8 +1772,20 @@ function bind() {
         if ($('workProgText')) $('workProgText').textContent = txt;
       }
     }
+    renderReviewBar();
   };
   const onWorkChange = () => { refreshUndo(); scheduleSaveWork(); };
+  $('reviewClose')?.addEventListener('click', () => {
+    reviewWorkMode = false;
+    renderReviewBar();
+  });
+  $('reviewChips')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-review-uid]');
+    const uid = btn?.dataset.reviewUid;
+    if (!uid) return;
+    const taskEl = [...document.querySelectorAll('#previewStage .page:not(.page--answer) .task[data-uid]')].find((el) => el.dataset.uid === uid);
+    taskEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
   interactions.onChange = onWorkChange;
   ink.onStroke = (idx, stroke) => {
     interactions.pushUndo(() => ink.removeStroke(idx, stroke));
@@ -1675,13 +1795,17 @@ function bind() {
   $('inkClear').addEventListener('click', () => {
     ink.clear();
     interactions.reset();
+    reviewWorkMode = false;
     try { localStorage.removeItem(WORK_KEY); } catch { /* tiltva */ }
     $('printRoot').innerHTML = '';
     refreshUndo();
   });
   ink.onChange = onWorkChange;
   if (isStudent || openedReviewWork) setInkMode(true);
-  if (openedReviewWork) scheduleSaveWork();
+  if (openedReviewWork) {
+    if ($('printWork')) $('printWork').checked = true;
+    scheduleSaveWork();
+  }
   refreshUndo();
 
   let rid = null;

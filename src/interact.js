@@ -103,46 +103,49 @@ export class Interactions {
     const root = this.root;
     closeNumberPad();
     closeLetterPad();
-    root.querySelectorAll('text[data-user]').forEach((t) => t.remove());
-    root.querySelectorAll('.seq__blank').forEach((b) => {
-      b.dataset.answer = '';
-      b.textContent = '';
-      b.classList.remove('is-ok', 'is-bad');
-    });
-    root.querySelectorAll('rect[data-cell][data-mark]').forEach((c) => {
-      c.dataset.mark = '0';
-      c.setAttribute('fill', '#ffffff');
-    });
-    /* Csak a sudoku KIJELÖLŐ kerete jön le (az jellel azonosítható) — a
-       tükörrajz és a nonogram rácsvonalai stroke-dal készülnek, azokat nem
-       szabad törölni. */
-    root.querySelectorAll('rect[data-cell][stroke="#1f4fbf"]').forEach((c) => {
-      c.setAttribute('stroke', 'none');
-      c.setAttribute('stroke-width', '0');
-    });
-    // nonogram, kakukk, különbség, térkép, színminta, színkéz, shikaku, kockaháló, óra, vaktérkép és jelkód jelölések törlése
-    root.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover],[data-sk-mark],[data-shikaku-mark],[data-shikaku-preview],[data-kocka-mark],[data-clock-user],[data-vk-pin]').forEach((el) => el.remove());
-    root.querySelectorAll('.task[data-task-status]').forEach((el) => delete el.dataset.taskStatus);
-    root.querySelectorAll('[data-blank],[data-jblank]').forEach((el) => el.classList.remove('is-peer', 'is-active-blank'));
-    root.querySelectorAll('[data-jblank] i').forEach((el) => {
-      el.textContent = '';
-      el.classList.remove('is-ok', 'is-bad');
-    });
-    root.querySelectorAll('rect[data-cell][data-state]').forEach((c) => {
-      delete c.dataset.state;
-      c.setAttribute('stroke', '#c9cfc6');
-      c.setAttribute('stroke-width', '1');
-    });
-    // az áthúzás előbb visszaadja a halványított számjegyeket, aztán tűnik el
-    root.querySelectorAll('[data-mark-strike]').forEach((el) => {
-      for (const n of el._faded || []) n.removeAttribute('opacity');
-      el.remove();
-    });
-    root.querySelectorAll('[data-trace],[data-mark-found],[data-mark-box]').forEach((el) => el.remove());
-    root.querySelectorAll('[data-target]').forEach((el) => {
-      delete el.dataset.struck;
-      el.removeAttribute('opacity');
-    });
+    const scopes = [...root.querySelectorAll('.page:not(.page--answer)')];
+    for (const scope of scopes.length ? scopes : [root]) {
+      scope.querySelectorAll('text[data-user]').forEach((t) => t.remove());
+      scope.querySelectorAll('.seq__blank').forEach((b) => {
+        b.dataset.answer = '';
+        b.textContent = '';
+        b.classList.remove('is-ok', 'is-bad');
+      });
+      scope.querySelectorAll('rect[data-cell][data-mark]').forEach((c) => {
+        c.dataset.mark = '0';
+        c.setAttribute('fill', '#ffffff');
+      });
+      /* Csak a sudoku KIJELÖLŐ kerete jön le (az jellel azonosítható) — a
+         tükörrajz és a nonogram rácsvonalai stroke-dal készülnek, azokat nem
+         szabad törölni. */
+      scope.querySelectorAll('rect[data-cell][stroke="#1f4fbf"]').forEach((c) => {
+        c.setAttribute('stroke', 'none');
+        c.setAttribute('stroke-width', '0');
+      });
+      // nonogram, kakukk, különbség, térkép, színminta, színkéz, shikaku, kockaháló, óra, vaktérkép és jelkód jelölések törlése
+      scope.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover],[data-sk-mark],[data-shikaku-mark],[data-shikaku-preview],[data-kocka-mark],[data-clock-user],[data-vk-pin]').forEach((el) => el.remove());
+      scope.querySelectorAll('.task[data-task-status]').forEach((el) => delete el.dataset.taskStatus);
+      scope.querySelectorAll('[data-blank],[data-jblank]').forEach((el) => el.classList.remove('is-peer', 'is-active-blank'));
+      scope.querySelectorAll('[data-jblank] i').forEach((el) => {
+        el.textContent = '';
+        el.classList.remove('is-ok', 'is-bad');
+      });
+      scope.querySelectorAll('rect[data-cell][data-state]').forEach((c) => {
+        delete c.dataset.state;
+        c.setAttribute('stroke', '#c9cfc6');
+        c.setAttribute('stroke-width', '1');
+      });
+      // az áthúzás előbb visszaadja a halványított számjegyeket, aztán tűnik el
+      scope.querySelectorAll('[data-mark-strike]').forEach((el) => {
+        for (const n of el._faded || []) n.removeAttribute('opacity');
+        el.remove();
+      });
+      scope.querySelectorAll('[data-trace],[data-mark-found],[data-mark-box]').forEach((el) => el.remove());
+      scope.querySelectorAll('[data-target]').forEach((el) => {
+        delete el.dataset.struck;
+        el.removeAttribute('opacity');
+      });
+    }
     // a feladatok saját állapota (pl. a kereső megtalált-szó halmaza)
     for (const fn of this._resetters) fn();
     this.undoStack.length = 0;
@@ -166,7 +169,8 @@ export class Interactions {
     this._exporters = [];
     this._importers = new Map();
     this._statusProbes = [];
-    this.root.querySelectorAll('.task[data-kind]').forEach((task) => {
+    const taskNodes = this.root.querySelectorAll('.page:not(.page--answer) .task[data-kind]');
+    (taskNodes.length ? taskNodes : this.root.querySelectorAll('.task[data-kind]')).forEach((task) => {
       delete task.dataset.taskStatus;
       const kind = task.dataset.kind;
       if (kind === 'tukor') this._tukor(task);
@@ -187,7 +191,7 @@ export class Interactions {
       else if (kind === 'kepes') this._kepes(task);
       else if (kind === 'jelkod') this._jelkod(task);
       else if (kind === 'ora') this._ora(task);
-      else if (['vakterkep', 'kozigazgatas', 'megyei', 'anatomia', 'termeszet', 'europa', 'budapest', 'afrika', 'azsia', 'eszak-amerika', 'del-amerika', 'oceania', 'usa'].includes(kind)) this._vakterkep(task);
+      else if (['vakterkep', 'kozigazgatas', 'megyei', 'anatomia', 'termeszet', 'europa', 'europa-termeszet', 'budapest', 'afrika', 'azsia', 'eszak-amerika', 'del-amerika', 'oceania', 'usa'].includes(kind)) this._vakterkep(task);
       this._blanks(task); // a szám- és betűbeírós mezők (számlálás, mérleg, számkereszt, útvonal, kódolt, árnyék, bűvös)
       this._bindA11y(task); // billentyűzetes fókusz és 2D rácsnavigáció
     });
@@ -486,10 +490,25 @@ export class Interactions {
     const targetEls = [...svg.querySelectorAll('[data-target]')];
     const targets = targetEls.map((r) => r.dataset.target);
     const found = new Set();
+    const segments = new Map();
     // a „Törlés” a DOM mellett a megtalált halmazt is ürítse, különben a
     // korábbi találatot nem lehet újra kijelölni
-    this._resetters.push(() => found.clear());
+    this._resetters.push(() => { found.clear(); segments.clear(); });
     let start = null;
+
+    const commitFound = (res) => {
+      if (!res || !res.ok || found.has(res.word)) return null;
+      svg.querySelector('[data-mark-box]')?.remove();
+      found.add(res.word);
+      const first = res.line[0], last = res.line[res.line.length - 1];
+      segments.set(res.word, [first.r, first.c, last.r, last.c]);
+      const keep = this._outline(res.line, OK);
+      keep.setAttribute('data-mark-found', '1');
+      keep.setAttribute('stroke-width', '2.4');
+      svg.appendChild(keep);
+      this._strike(svg, res.word);
+      return keep;
+    };
 
     const pick = (e) =>
       e.target?.closest?.('rect[data-cell]') ||
@@ -533,23 +552,14 @@ export class Interactions {
       start = null;
       if (!cell) { clearPreview(); return; }
       const res = this._markLine(svg, cells, from, cell, targets);
-      if (!res || !res.ok) { svg.querySelector('[data-mark-box]')?.remove(); return; }
-      if (found.has(res.word)) { svg.querySelector('[data-mark-box]')?.remove(); return; }
-
-      // az ideiglenes (piros/zöld) kijelölés megy, a találat körvonala marad
-      svg.querySelector('[data-mark-box]')?.remove();
-      // a helyes találat megmarad a táblában, és az oldalsávon áthúzzuk
-      found.add(res.word);
-      const keep = this._outline(res.line, OK);
-      keep.setAttribute('data-mark-found', '1');
-      keep.setAttribute('stroke-width', '2.4');
-      svg.appendChild(keep);
-      this._strike(svg, res.word);
+      const keep = commitFound(res);
+      if (!keep) { svg.querySelector('[data-mark-box]')?.remove(); return; }
       const strike = svg.querySelector(`[data-mark-strike="1"][data-for="${res.word}"]`);
       const target = svg.querySelector(`[data-target="${res.word}"]`);
       this._pushUndo(() => {
         keep.remove();
         found.delete(res.word);
+        segments.delete(res.word);
         if (strike) {
           for (const n of strike._faded || []) n.removeAttribute('opacity');
           strike.remove();
@@ -564,6 +574,34 @@ export class Interactions {
         ok: found.size >= targets.length,
       }));
     }
+
+    this._reg(
+      task,
+      () => (segments.size ? [...segments.values()] : null),
+      (arr) => {
+        if (!Array.isArray(arr)) return;
+        found.clear();
+        segments.clear();
+        svg.querySelectorAll('[data-mark-found]').forEach((el) => el.remove());
+        svg.querySelectorAll('[data-mark-strike]').forEach((el) => {
+          for (const n of el._faded || []) n.removeAttribute('opacity');
+          el.remove();
+        });
+        svg.querySelectorAll('[data-target]').forEach((el) => {
+          delete el.dataset.struck;
+          el.removeAttribute('opacity');
+        });
+        for (const seg of arr) {
+          if (!Array.isArray(seg) || seg.length < 4) continue;
+          const from = svg.querySelector(`rect[data-cell="${seg[0]},${seg[1]}"]`);
+          const to = svg.querySelector(`rect[data-cell="${seg[2]},${seg[3]}"]`);
+          if (!from || !to) continue;
+          const res = this._markLine(svg, cells, from, to, targets);
+          svg.querySelector('[data-mark-box]')?.remove();
+          commitFound(res);
+        }
+      }
+    );
   }
 
   /* Az oldalsávon a megtalált szám/szó áthúzása. */
@@ -3088,6 +3126,22 @@ export class Interactions {
     let poly = null;
     let pts = [];
     let lastCell = null;
+    let lastRawPt = null;
+
+    const makeTrace = (points, isBad = false) => {
+      svg.querySelectorAll('[data-trace]').forEach((el) => el.remove());
+      const el = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      el.setAttribute('fill', 'none');
+      el.setAttribute('stroke', isBad ? BAD : INK);
+      el.setAttribute('stroke-width', String(Math.max(2, cs * 0.2)));
+      el.setAttribute('stroke-linecap', 'round');
+      el.setAttribute('stroke-linejoin', 'round');
+      el.setAttribute('opacity', '0.9');
+      el.setAttribute('data-trace', '1');
+      el.setAttribute('points', points.map((q) => `${Math.round(q[0])},${Math.round(q[1])}`).join(' '));
+      svg.appendChild(el);
+      return el;
+    };
 
     const toSvg = (e) => {
       const p = svg.createSVGPoint();
@@ -3116,21 +3170,12 @@ export class Interactions {
       if (!cell) return;
       e.preventDefault();
       try { svg.setPointerCapture?.(e.pointerId); } catch { /* szintetikus esemény */ }
-      poly?.remove();
-      poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      poly.setAttribute('fill', 'none');
-      poly.setAttribute('stroke', INK);
-      poly.setAttribute('stroke-width', String(Math.max(2, cs * 0.2)));
-      poly.setAttribute('stroke-linecap', 'round');
-      poly.setAttribute('stroke-linejoin', 'round');
-      poly.setAttribute('opacity', '0.9');
-      poly.setAttribute('data-trace', '1');
-      svg.appendChild(poly);
+      pts = [[p.x, p.y]];
+      lastCell = cell;
+      lastRawPt = null;
+      poly = makeTrace(pts, false);
       const cur = poly; // a konkrét elemre hivatkozunk, nem a tömb végére
       this._pushUndo(() => cur.remove());
-      pts = [p];
-      lastCell = cell;
-      poly.setAttribute('points', `${p.x},${p.y}`);
     };
 
     const move = (e) => {
@@ -3139,23 +3184,73 @@ export class Interactions {
       const cell = cellAt(p);
       if (!cell) return;
       const [lr, lc] = lastCell;
+      let cellChanged = false;
       if (cell[0] !== lr || cell[1] !== lc) {
         if (blocked(lr, lc, cell[0], cell[1])) {
+          pts.push([p.x, p.y]);
+          poly.setAttribute('points', pts.map((q) => `${Math.round(q[0])},${Math.round(q[1])}`).join(' '));
           poly.setAttribute('stroke', BAD);
           poly = null; // falnak ütközött: itt megáll a vonal
+          lastRawPt = null;
           return;
         }
         lastCell = cell;
+        cellChanged = true;
       }
-      pts.push(p);
-      poly.setAttribute('points', pts.map((q) => `${q.x},${q.y}`).join(' '));
+      const last = pts[pts.length - 1];
+      if (!cellChanged && Math.hypot(p.x - last[0], p.y - last[1]) < cs * 0.16) {
+        lastRawPt = [p.x, p.y];
+        return;
+      }
+      pts.push([p.x, p.y]);
+      lastRawPt = null;
+      poly.setAttribute('points', pts.map((q) => `${Math.round(q[0])},${Math.round(q[1])}`).join(' '));
     };
 
-    const end = () => { poly = null; };
+    const end = () => {
+      if (poly && lastRawPt) {
+        pts.push(lastRawPt);
+        poly.setAttribute('points', pts.map((q) => `${Math.round(q[0])},${Math.round(q[1])}`).join(' '));
+      }
+      poly = null;
+      lastRawPt = null;
+    };
 
     svg.addEventListener('pointerdown', start);
     svg.addEventListener('pointermove', move);
     svg.addEventListener('pointerup', end);
     svg.addEventListener('pointercancel', end);
+
+    const readTrace = () => {
+      const cur = svg.querySelector('polyline[data-trace="1"]');
+      if (!cur) return null;
+      const raw = (cur.getAttribute('points') || '').trim();
+      if (!raw) return null;
+      const parsed = raw.split(/\s+/).map((s) => s.split(',').map((n) => Math.round(Number(n)))).filter((q) => q.length === 2 && Number.isFinite(q[0]) && Number.isFinite(q[1]));
+      if (!parsed.length) return null;
+      return { p: parsed, b: cur.getAttribute('stroke') === BAD ? 1 : 0 };
+    };
+
+    this._regStatus(task, () => {
+      const tr = readTrace();
+      if (!tr || !tr.p.length) return { done: false, ok: false };
+      if (tr.b) return { done: true, ok: false };
+      const firstCell = cellAt({ x: tr.p[0][0], y: tr.p[0][1] });
+      const last = tr.p[tr.p.length - 1];
+      const endCell = cellAt({ x: last[0], y: last[1] });
+      const reachedEnd = Boolean(endCell && endCell[0] === rows - 1 && endCell[1] === cols - 1);
+      const fromStart = Boolean(firstCell && firstCell[0] === 0 && firstCell[1] === 0);
+      const done = reachedEnd || (firstCell && firstCell[0] === rows - 1 && firstCell[1] === cols - 1 && endCell && endCell[0] === 0 && endCell[1] === 0);
+      return { done, ok: done && (fromStart ? reachedEnd : true) };
+    });
+
+    this._reg(
+      task,
+      readTrace,
+      (val) => {
+        svg.querySelectorAll('[data-trace]').forEach((el) => el.remove());
+        if (val && Array.isArray(val.p) && val.p.length) makeTrace(val.p, Boolean(val.b));
+      }
+    );
   }
 }

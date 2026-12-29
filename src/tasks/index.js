@@ -155,6 +155,7 @@ export const TASK_LIST = [
   lazyTask({ id: 'megyei', name: 'Vaktérkép (megyei)', hint: 'megyén belüli települések', cat: 'vakterkep', loader: () => import('./megyei.js') }),
   lazyTask({ id: 'termeszet', name: 'Vaktérkép (táj és vízrajz)', hint: 'folyók, tavak, hegységek és tájak', cat: 'vakterkep', loader: () => import('./termeszet.js') }),
   lazyTask({ id: 'europa', name: 'Vaktérkép (Európa)', hint: 'országok és fővárosok', cat: 'vakterkep', loader: () => import('./europa.js') }),
+  lazyTask({ id: 'europa-termeszet', name: 'Vaktérkép (Európa táj és vízrajz)', hint: 'folyók, tengerek, hegységek, szigetek', cat: 'vakterkep', loader: () => import('./europa-termeszet.js') }),
   lazyTask({ id: 'afrika', name: 'Vaktérkép (Afrika)', hint: 'országok és fővárosok', cat: 'vakterkep', loader: () => import('./afrika.js') }),
   lazyTask({ id: 'azsia', name: 'Vaktérkép (Ázsia)', hint: 'országok és fővárosok', cat: 'vakterkep', loader: () => import('./azsia.js') }),
   lazyTask({ id: 'eszak-amerika', name: 'Vaktérkép (Észak-Amerika)', hint: 'országok és fővárosok', cat: 'vakterkep', loader: () => import('./eszak-amerika.js') }),
@@ -263,6 +264,8 @@ export const ICONS = {
     '<path d="M3 16l4.5-7 3.5 4.5 3-4 4 6.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 19.5c2.5-1.2 4.5 1.2 7 0s4.5-1.2 7 0 2.5.6 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   europa:
     '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 7.5c1.5 1 3 .5 4.5 1.5s1 3 3 3.5M7 14c2 .5 3 2 5 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+  'europa-termeszet':
+    '<path d="M3 15l4-6 3 4 3.5-5 4 7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3.5 19c2.5-1.1 4.5 1.1 7 0s4.5-1.1 7 0 2.2.5 3.5 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="18.5" cy="6.5" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/>',
   afrika:
     '<path d="M7.5 4.5h6l3.5 3.5-1.5 3 2 3-3.5 6.5h-2.5l-1-6-3-2.5v-4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
   azsia:

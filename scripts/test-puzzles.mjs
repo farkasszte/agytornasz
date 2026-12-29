@@ -15,6 +15,7 @@ import { findPatternMatches } from '../src/tasks/szinminta.js';
 import { solveShikaku } from '../src/tasks/shikaku.js';
 import { HU_LAKES, HU_RIVERS } from '../src/data/hu-map.js';
 import { HU_NATURE_RIVERS, HU_NATURE_LAKES, HU_LANDSCAPES } from '../src/data/hu-nature.js';
+import { EU_RIVERS, EU_LAKES, EU_SEAS, EU_LANDFORMS } from '../src/data/eu-nature.js';
 import { EU_COUNTRIES } from '../src/data/eu-map.js';
 import { AF_ITEMS } from '../src/data/af-map.js';
 import { AS_ITEMS } from '../src/data/as-map.js';
@@ -1481,6 +1482,37 @@ for (const id of ['trail', 'trail-letter']) {
         }
         for (const out of [html, ansHtml]) {
           for (const mt of out.matchAll(/ y="([\d.]+)"/g)) if (+mt[1] > 635) fail(`budapest ${budapestMode} L${level}: kifut y=${mt[1]}`);
+        }
+      }
+    }
+  }
+}
+
+/* ── Európa domborzat és vízrajz: 3 mód × 3 szint × színezett/ff ── */
+{
+  if (EU_RIVERS.length < 22) fail(`europa-termeszet: kevés folyó (${EU_RIVERS.length})`);
+  if (EU_LAKES.length < 8) fail(`europa-termeszet: kevés tó (${EU_LAKES.length})`);
+  if (EU_SEAS.length < 14) fail(`europa-termeszet: kevés tenger (${EU_SEAS.length})`);
+  if (EU_LANDFORMS.length < 22) fail(`europa-termeszet: kevés táj/hegység (${EU_LANDFORMS.length})`);
+  const etMeta = task('europa-termeszet');
+  for (const level of [1, 2, 3]) {
+    for (const europaTermeszetMode of ['vizrajz', 'domborzat', 'holvan']) {
+      for (const color of [true, false]) {
+        const b = etMeta.build(new Rng(`et|${level}|${europaTermeszetMode}|${color}`), level, { europaTermeszetMode, color, uid: `et-${level}-${europaTermeszetMode}` });
+        const m = b.model;
+        if (m.mode !== europaTermeszetMode) fail(`europa-termeszet mód eltér: ${m.mode}`);
+        const html = b.body(false);
+        const ansHtml = b.body(true);
+        if (europaTermeszetMode === 'holvan') {
+          if (m.targets.length !== 3 || new Set(m.targets.map((t) => t.id)).size !== 3) fail(`europa-termeszet holvan L${level}: ismétlődő cél`);
+          if (!html.includes('data-vk-zone=')) fail(`europa-termeszet holvan L${level}: hiányzó data-vk-zone`);
+        } else {
+          if (m.questions.length !== 3 || new Set(m.questions.map((q) => q.target.id)).size !== 3) fail(`europa-termeszet ${europaTermeszetMode}: ismétlődő cél`);
+          for (const q of m.questions) if (new Set(q.choices).size !== 4) fail(`europa-termeszet ${europaTermeszetMode}: ismétlődő opció`);
+          if ((html.match(/data-vk-choice="/g) || []).length !== 12) fail(`europa-termeszet ${europaTermeszetMode}: hibás gombszám`);
+        }
+        for (const out of [html, ansHtml]) {
+          for (const mt of out.matchAll(/ y="([\d.]+)"/g)) if (+mt[1] > 635) fail(`europa-termeszet ${europaTermeszetMode} L${level}: kifut y=${mt[1]}`);
         }
       }
     }

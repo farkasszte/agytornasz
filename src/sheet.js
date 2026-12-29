@@ -41,6 +41,7 @@ function cachedUnit(task, job, cfg, side, key) {
     termeszetMode: cfg.termeszetMode || 'mix',
     termeszetLayer: cfg.termeszetLayer || 'teljes',
     europaMode: cfg.europaMode || 'mix',
+    europaTermeszetMode: cfg.europaTermeszetMode || 'mix',
     afrikaMode: cfg.afrikaMode || 'mix',
     azsiaMode: cfg.azsiaMode || 'mix',
     eszakAmerikaMode: cfg.eszakAmerikaMode || 'mix',
@@ -141,6 +142,7 @@ export function buildSheet(cfg) {
       : (job.id === 'megyei') ? `${cfg.megyeiMode || 'mix'}:${cfg.megyeiCounty || 'mix'}:${cfg.megyeiLayer || 'teljes'}`
       : (job.id === 'termeszet') ? `${cfg.termeszetMode || 'mix'}:${cfg.termeszetLayer || 'teljes'}`
       : (job.id === 'europa') ? (cfg.europaMode || 'mix')
+      : (job.id === 'europa-termeszet') ? (cfg.europaTermeszetMode || 'mix')
       : (job.id === 'afrika') ? (cfg.afrikaMode || 'mix')
       : (job.id === 'azsia') ? (cfg.azsiaMode || 'mix')
       : (job.id === 'eszak-amerika') ? (cfg.eszakAmerikaMode || 'mix')
