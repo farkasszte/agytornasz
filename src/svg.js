@@ -20,6 +20,15 @@ export function line(x1, y1, x2, y2, stroke = '#14181a', width = 3, extra = '') 
   return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="square"${extra}/>`;
 }
 
+export const BRAND_MARK = '<svg class="sheet-brand__mark" viewBox="0 0 32 32" aria-hidden="true">'
+  + '<rect x="1" y="1" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2"/>'
+  + '<path d="M16 2v28M2 16h28" stroke="currentColor" stroke-width="1.2" opacity=".4"/>'
+  + '<rect x="5.2" y="5.2" width="6.6" height="6.6" fill="currentColor"/>'
+  + '<circle cx="23.4" cy="8.5" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/>'
+  + '<path d="M8.5 19.6l3.6 6.6H4.9z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>'
+  + '<path d="M23.4 19.4l3.7 3.7-3.7 3.7-3.7-3.7z" fill="currentColor"/>'
+  + '</svg>';
+
 export function rect(x, y, w, h, { fill = 'none', stroke = 'none', width = 0, rx = 0, extra = '' } = {}) {
   const sw = width ? ` stroke-width="${width}"` : '';
   const st = stroke !== 'none' ? ` stroke="${stroke}"` : '';

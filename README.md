@@ -1,7 +1,7 @@
-# agytornász — feladatlap-műhely
+# Agytornász — feladatlap-műhely
 
 Nyomtatható és képernyőn kitölthető, generált agytornász-feladatlapok böngészőben.
-**Negyvenkettő** feladattípus 6 kategóriában, A4-es nyomtatás (és vektoros PDF),
+**Negyvennyolc** feladattípus 6 kategóriában, A4-es nyomtatás (és vektoros PDF),
 megoldókulcs, szabadon összeállítható és átrendezhető sorrend (legfeljebb 20 feladat
 laponként, típusonként 0–10 db).
 
@@ -32,12 +32,12 @@ bun run preview    # a build ellenőrzése, 3211
 Nincs backend, nincs fiók: minden a böngészőben készül. A látogatottságot
 anonim, süti nélküli Vercel Analytics méri, személyes adat nélkül.
 
-## Feladattípusok (42 db)
+## Feladattípusok (48 db)
 
 | id | név | rövid leírás | súly |
 |---|---|---|---|
 | `ora` | Analóg óra | óra leolvasása és mutatórajzolás | 1 |
-| `anatomia` | Anatómia | 8 témakör: csontváz, izomzat, agy, emésztőrendszer, szív, szem, fül, bőr | 1 |
+| `anatomia` | Anatómia | 14 témakör: csontváz, izomzat, agy, emésztőrendszer, szív, légzőrendszer, vese, fog, állati sejt, kéz csontjai, idegsejt, szem, fül, bőr | 1 |
 | `arnyek` | Árnyékpárosítás | melyik az árnyéka? | 1 |
 | `tukor-atlo` | Átlós tükörrajz | átlóra tükrözés | 1 |
 | `trail-letter` | Betű–szám vonal | A → 1 → B → 2 … | 1 |
@@ -72,12 +72,18 @@ anonim, süti nélküli Vercel Analytics méri, személyes adat nélkül.
 | `tukor-kep` | Tükörkép | fél kép kiegészítése (saját kép feltöltéssel is) | 1 |
 | `tukor` | Tükörrajz | négyzetek tükrözése | 1 |
 | `utvonal` | Útvonal-építés | melyik darab hiányzik? | 1 |
+| `afrika` | Vaktérkép (Afrika) | országok és fővárosok | 1 |
+| `azsia` | Vaktérkép (Ázsia) | országok és fővárosok | 1 |
 | `budapest` | Vaktérkép (Budapest) | 23 kerület és Duna-hidak | 1 |
+| `del-amerika` | Vaktérkép (Dél-Amerika) | országok és fővárosok | 1 |
+| `eszak-amerika` | Vaktérkép (Észak-Amerika) | országok és fővárosok | 1 |
 | `europa` | Vaktérkép (Európa) | országok és fővárosok | 1 |
 | `kozigazgatas` | Vaktérkép (közigazgatás) | megyék és járások | 1 |
 | `megyei` | Vaktérkép (megyei) | megyén belüli települések | 1 |
+| `oceania` | Vaktérkép (Óceánia) | országok és fővárosok | 1 |
 | `vakterkep` | Vaktérkép (országos) | Magyarország 3 játékmódban | 1 |
 | `termeszet` | Vaktérkép (táj és vízrajz) | folyók, tavak, hegységek és tájak | 1 |
+| `usa` | Vaktérkép (USA) | 50 tagállam és székhelyeik | 1 |
 
 ## Színes mód
 
@@ -92,13 +98,13 @@ harmadik paraméterében kapják meg (`opts.color`).
 
 ## Érintőképernyő
 
-- **Rajz mód**: a lapok fölé vászon kerül (`src/ink.js`), ujjal vagy tollal
+- **Kitöltés mód**: a lapok fölé vászon kerül (`src/ink.js`), ujjal vagy tollal
   lehet rájuk dolgozni; visszavonás és törlés oldalanként.
 - **Nagyítás**: 100–240% között, a lap 1:1 méretben is megnézhető; a nagyított
   lap az előnézetben görgethető. Mobilon ez a gyakorlati mód.
 - A vászon csak az előnézetben létezik: a nyomtatott lapra nem kerül rá, és a
   `#printRoot` másolatban nem is jelenik meg.
-- Rajz módban a feladat ellenőrzi magát (sorozat, sudoku, keresők, tükörrajz,
+- Kitöltés módban a feladat ellenőrzi magát (sorozat, sudoku, keresők, tükörrajz,
   labirintus: zöld/piros jelzés); a szabadkézi rajzot természetesen nem tudja megítélni.
 
 ## Szerkezet
@@ -111,7 +117,7 @@ src/style.css         design + A4 oldal-stílus + print media
 src/fonts.css         helyben tárolt woff2 (Zilla Slab, IBM Plex Sans)
 src/main.js           űrlap ⇄ állapot, előnézet, méretezés, export/import, nyomtatás
 src/sheet.js          lapösszeállítás, tördelés, oldal-HTML
-src/interact.js       Rajz mód interaktív ellenőrzés és billentyűzet-kezelés
+src/interact.js       Kitöltés mód interaktív ellenőrzés és billentyűzet-kezelés
 src/geo.js            könnyű földrajzi és anatómiai segédadatok
 src/rng.js            mulberry32 + seed → determinisztikus lap
 src/svg.js            SVG-segédek (vektoros nyomtatás)
@@ -165,8 +171,8 @@ export default {
 ## Tesztek
 
 ```bash
-bun run test                   # 5040 generálás + belső SVG-konzisztencia ellenőrzések
-bun run test:ui                # Chromium CDP böngészős UI-füstteszt (24 interaktív folyamattal)
+bun run test                   # 5760 generálás + belső SVG-konzisztencia ellenőrzések
+bun run test:ui                # Chromium CDP böngészős UI-füstteszt (30 interaktív folyamattal)
 ```
 
 ## Licenc és jogi oldal

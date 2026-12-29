@@ -1,4 +1,4 @@
-import { esc } from './svg.js';
+import { esc, BRAND_MARK } from './svg.js';
 
 export const LEVELS = { 1: 'könnyű', 2: 'közepes', 3: 'nehéz' };
 
@@ -25,7 +25,7 @@ export function renderPageHTML(page, { cfg, index, total, answer, totalJobs, qrH
         <div class="task__head">
           <span class="task__no">${u.no}.</span>
           <div class="task__meta">
-            <h2 class="task__title">${esc(u.title)}${u.tag ? `<span class="task__tag">${esc(u.tag)}</span>` : ''}${u.customLevel ? `<span class="task__tag">${esc(LEVELS[u.jobLevel])}</span>` : ''}</h2>
+            <h2 class="task__title">${esc(u.title)}${u.tag ? `<span class="task__tag">${esc(u.tag)}</span>` : ''}</h2>
             <p class="task__instr">${esc(u.instruction)}</p>
           </div>
           ${tools}
@@ -42,7 +42,7 @@ export function renderPageHTML(page, { cfg, index, total, answer, totalJobs, qrH
 
   return `<div class="page-stage"><div class="page${answer ? ' page--answer' : ''}${mono}${airy}">
     <header class="sheet-head">
-      <div class="sheet-brand">agytornász<small>${brand} · ${LEVELS[cfg.level]}</small></div>
+      <div class="sheet-brand">${BRAND_MARK}<span><b>Agytornász</b><small>${brand}</small></span></div>
       <div class="sheet-fields">
         ${field('Név', cfg.head.name, { key: 'name', editable: cfg.headEditable ?? cfg.editable, answer })}
         ${field('Dátum', cfg.head.date, { key: 'date', editable: cfg.headEditable ?? cfg.editable, answer })}
@@ -51,7 +51,7 @@ export function renderPageHTML(page, { cfg, index, total, answer, totalJobs, qrH
     </header>
     <div class="sheet-body">${tasks}</div>
     <footer class="sheet-foot${qrBlock ? ' sheet-foot--qr' : ''}">
-      <span>agytornász — feladatlap-műhely</span>
+      <span>Agytornász — feladatlap-műhely</span>
       <span>változat ${esc(String(cfg.seed))}</span>
       <span>${index} / ${total}</span>
       ${qrBlock}
@@ -64,7 +64,7 @@ export function renderEmptyPageHTML(cfg) {
   const airy = cfg.airy ? ' page--airy' : '';
   return `<div class="page-stage"><div class="page${mono}${airy}">
     <header class="sheet-head">
-      <div class="sheet-brand">agytornász<small>feladatlap · ${LEVELS[cfg.level]}</small></div>
+      <div class="sheet-brand">${BRAND_MARK}<span><b>Agytornász</b><small>feladatlap</small></span></div>
       <div class="sheet-fields">
         ${field('Név', cfg.head.name, { key: 'name', editable: cfg.headEditable ?? cfg.editable, answer: false })}
         ${field('Dátum', cfg.head.date, { key: 'date', editable: cfg.headEditable ?? cfg.editable, answer: false })}
@@ -78,7 +78,7 @@ export function renderEmptyPageHTML(cfg) {
       </div>
     </div>
     <footer class="sheet-foot">
-      <span>agytornász — feladatlap-műhely</span>
+      <span>Agytornász — feladatlap-műhely</span>
       <span>változat ${esc(String(cfg.seed))}</span>
       <span>1 / 1</span>
     </footer>

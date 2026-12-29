@@ -1,4 +1,4 @@
-const CACHE = 'agytornasz-v4';
+const CACHE = 'agytornasz-v5';
 
 async function fetchAndPut(cache, url) {
   if (await cache.match(url)) return null;

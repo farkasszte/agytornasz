@@ -1,6 +1,6 @@
-/* Emberi anatómia: 8 témakör, koordináták és magyar/latin elnevezések.
-   Források: Wikimedia Commons (Human skeleton front — Public Domain),
-   Bioicons / Servier Medical Art (CC BY 3.0). */
+/* Emberi anatómia: 14 témakör, koordináták és magyar/latin elnevezések.
+   Források: Wikimedia Commons (PD / CC BY-SA 3.0),
+   Bioicons / Servier Medical Art (CC BY 3.0) & DBCLS TogoTV (CC BY 4.0). */
 
 export const ANATOMY_TOPICS = {
   csontvaz: {
@@ -159,6 +159,109 @@ export const ANATOMY_TOPICS = {
       ['receptor', 'Tapintótest', 'Tapintó idegvégződés', 'Corpusculum tactus', 115, 275, 2],
     ],
   },
+  legzo: {
+    id: 'legzo',
+    name: 'Légzőrendszer',
+    vb: [0, 0, 366.7, 417.1],
+    source: 'Bioicons / Servier Medical Art (CC BY 3.0)',
+    parts: [
+      ['gege', 'Gége', 'Gége (hangképző szerv)', 'Larynx', 183, 28, 1],
+      ['legcso', 'Légcső', 'Légcső', 'Trachea', 183, 102, 1],
+      ['fohorgo', 'Főhörgő', 'Bal főhörgő', 'Bronchus principalis', 210, 148, 1],
+      ['jobbtudo', 'Jobb tüdő', 'Jobb tüdő (3 lebeny)', 'Pulmo dexter', 112, 238, 1],
+      ['baltudo', 'Bal tüdő', 'Bal tüdő (2 lebeny)', 'Pulmo sinister', 274, 245, 1],
+      ['rekeszizom', 'Rekeszizom', 'Rekeszizom', 'Diaphragma', 175, 386, 1],
+      ['mellhartya', 'Mellhártya', 'Mellhártya (pleura)', 'Pleura', 76, 305, 2],
+      ['bordak', 'Bordák', 'Bordák (keresztmetszet)', 'Costae', 322, 198, 2],
+    ],
+  },
+  vese: {
+    id: 'vese',
+    name: 'Vese',
+    vb: [-60, -40, 1720, 2670],
+    source: 'Wikimedia Commons / Piotr Michał Jaworski (CC BY-SA 3.0)',
+    parts: [
+      ['vesekereg', 'Vesekéreg', 'Vesekéreg', 'Cortex renalis', 960, 220, 1],
+      ['vesevelo', 'Vesevelő', 'Vesepiramis (velő)', 'Medulla renalis', 720, 680, 1],
+      ['vesemedence', 'Vesemedence', 'Vesemedence', 'Pelvis renalis', 720, 1320, 1],
+      ['hugyvezetek', 'Húgyvezeték', 'Húgyvezeték', 'Ureter', 385, 1760, 1],
+      ['vesearteria', 'Veseartéria', 'Veseartéria (verőér)', 'Arteria renalis', 155, 1045, 1],
+      ['vesevena', 'Vesevéna', 'Vesevéna (gyűjtőér)', 'Vena renalis', 145, 1270, 1],
+      ['vesetok', 'Vesetok', 'Vesetok (rostos tok)', 'Capsula fibrosa', 1470, 1120, 2],
+      ['vesekehely', 'Vesekelyhek', 'Vesekelyhek', 'Calyces renales', 1120, 1220, 2],
+      ['veseoszlop', 'Veseoszlop', 'Veseoszlop', 'Columna renalis', 1055, 760, 2],
+    ],
+  },
+  fog: {
+    id: 'fog',
+    name: 'Fog',
+    vb: [95.8, 0, 288.8, 497.3],
+    source: 'Bioicons / Servier Medical Art (CC BY 3.0)',
+    parts: [
+      ['zomanc', 'Fogzománc', 'Fogzománc', 'Enamelum', 210, 56, 1],
+      ['dentin', 'Dentin', 'Fogállomány (dentin)', 'Dentinum', 260, 108, 1],
+      ['fogbel', 'Fogbél', 'Fogbélüreg (pulpa)', 'Pulpa dentis', 240, 162, 1],
+      ['iny', 'Íny', 'Fogíny', 'Gingiva', 138, 148, 1],
+      ['idegerek', 'Idegek és erek', 'Fogbél idegei és erei', 'Vasa et nervi pulpae', 190, 286, 1],
+      ['allcsont', 'Állcsont', 'Fogmedri csont', 'Os alveolare', 352, 265, 2],
+      ['cement', 'Fogcement', 'Fogcement', 'Cementum', 306, 316, 2],
+      ['gyokercsucs', 'Gyökércsúcsi erek', 'Gyökércsúcsi erek', 'Foramen apicis dentis', 278, 434, 2],
+    ],
+  },
+  sejt: {
+    id: 'sejt',
+    name: 'Állati sejt',
+    vb: [-90, 50, 610, 370],
+    source: 'Wikimedia Commons / LadyofHats (Public Domain)',
+    parts: [
+      ['sejtmag', 'Sejtmag', 'Sejtmag', 'Nucleus', 228, 132, 1],
+      ['golgi', 'Golgi-készülék', 'Golgi-apparátus', 'Apparatus golgianus', 136, 148, 1],
+      ['mitokondrium', 'Mitokondrium', 'Mitokondrium', 'Mitochondrium', 362, 166, 1],
+      ['sejtplazma', 'Sejtplazma', 'Citoplazma', 'Cytoplasma', 415, 232, 1],
+      ['sejthartya', 'Sejthártya', 'Sejtmembrán', 'Membrana cellularis', 325, 342, 1],
+      ['magvacska', 'Magvacska', 'Magvacska', 'Nucleolus', 208, 162, 2],
+      ['endoplazmas', 'Endoplazmatikus hálózat', 'Endoplazmatikus retikulum', 'Reticulum endoplasmaticum', 168, 226, 2],
+      ['centriolum', 'Sejtközpont', 'Centriólum', 'Centrosoma', 305, 224, 2],
+      ['lizoszoma', 'Lizoszóma', 'Lizoszóma', 'Lysosoma', 300, 122, 2],
+      ['ostor', 'Ostor', 'Ostor (ostorfonal)', 'Flagellum', -44, 336, 2],
+    ],
+  },
+  kez: {
+    id: 'kez',
+    name: 'Kéz csontjai',
+    vb: [60, 10, 280, 385],
+    source: 'Bioicons / DBCLS TogoTV (CC BY 4.0)',
+    parts: [
+      ['orsocsont', 'Orsócsont', 'Orsócsont (hüvelyk felől)', 'Radius', 228, 362, 1],
+      ['singcsont', 'Singcsont', 'Singcsont (kisujj felől)', 'Ulna', 176, 362, 1],
+      ['keztocsontok', 'Kéztőcsontok', 'Kéztőcsontok (csukló)', 'Ossa carpi', 212, 288, 1],
+      ['kezkozep', 'Kézközépcsontok', 'Kézközépcsontok', 'Ossa metacarpi', 198, 215, 1],
+      ['alapperc', 'Alapperc', 'Ujj alapperc (közelebbi)', 'Phalanx proximalis', 186, 132, 1],
+      ['kozepperc', 'Középperc', 'Ujj középperc', 'Phalanx media', 180, 82, 2],
+      ['koromperc', 'Körömperc', 'Ujj körömperc (távolabbi)', 'Phalanx distalis', 176, 46, 2],
+      ['huvelyk', 'Hüvelykujj', 'Hüvelykujj kézközépcsontja', 'Pollex', 272, 224, 2],
+    ],
+  },
+  idegsejt: {
+    id: 'idegsejt',
+    name: 'Idegsejt',
+    vb: [10, 15, 380, 195],
+    source: 'Wikimedia Commons / Dhp1080 (CC BY-SA 3.0)',
+    parts: [
+      ['dendritek', 'Dendritek', 'Dendritek (rövid nyúlványok)', 'Dendrita', 64, 72, 1],
+      ['sejttest', 'Sejttest', 'Idegi sejttest (szóma)', 'Perikaryon', 96, 152, 1],
+      ['veloshuvely', 'Velőshüvely', 'Mielinhüvely', 'Stratum myelini', 150, 137, 1],
+      ['axon', 'Axon', 'Axon (tengelyfonal)', 'Axon', 295, 114, 1],
+      ['vegfacska', 'Végfácska', 'Axonvégződés (végfácska)', 'Telodendrion', 322, 82, 1],
+      ['sejtmag', 'Sejtmag', 'Idegsejt magja', 'Nucleus', 101, 138, 2],
+      ['ranvier', 'Ranvier-befűződés', 'Ranvier-féle befűződés', 'Nodus ranvieri', 204, 147, 2],
+      ['schwann', 'Schwann-sejt', 'Schwann-sejt magja', 'Cellula Schwanni', 255, 139, 2],
+    ],
+  },
 };
 
-export const ANATOMY_TOPIC_IDS = ['csontvaz', 'izomzat', 'agy', 'emeszto', 'sziv', 'szem', 'ful', 'bor'];
+export const ANATOMY_TOPIC_IDS = [
+  'csontvaz', 'izomzat', 'agy', 'emeszto', 'sziv',
+  'legzo', 'vese', 'fog', 'sejt', 'kez', 'idegsejt',
+  'szem', 'ful', 'bor',
+];

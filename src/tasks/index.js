@@ -155,11 +155,17 @@ export const TASK_LIST = [
   lazyTask({ id: 'megyei', name: 'Vaktérkép (megyei)', hint: 'megyén belüli települések', cat: 'vakterkep', loader: () => import('./megyei.js') }),
   lazyTask({ id: 'termeszet', name: 'Vaktérkép (táj és vízrajz)', hint: 'folyók, tavak, hegységek és tájak', cat: 'vakterkep', loader: () => import('./termeszet.js') }),
   lazyTask({ id: 'europa', name: 'Vaktérkép (Európa)', hint: 'országok és fővárosok', cat: 'vakterkep', loader: () => import('./europa.js') }),
+  lazyTask({ id: 'afrika', name: 'Vaktérkép (Afrika)', hint: 'országok és fővárosok', cat: 'vakterkep', loader: () => import('./afrika.js') }),
+  lazyTask({ id: 'azsia', name: 'Vaktérkép (Ázsia)', hint: 'országok és fővárosok', cat: 'vakterkep', loader: () => import('./azsia.js') }),
+  lazyTask({ id: 'eszak-amerika', name: 'Vaktérkép (Észak-Amerika)', hint: 'országok és fővárosok', cat: 'vakterkep', loader: () => import('./eszak-amerika.js') }),
+  lazyTask({ id: 'del-amerika', name: 'Vaktérkép (Dél-Amerika)', hint: 'országok és fővárosok', cat: 'vakterkep', loader: () => import('./del-amerika.js') }),
+  lazyTask({ id: 'oceania', name: 'Vaktérkép (Óceánia)', hint: 'országok és fővárosok', cat: 'vakterkep', loader: () => import('./oceania.js') }),
+  lazyTask({ id: 'usa', name: 'Vaktérkép (USA)', hint: '50 tagállam és székhelyeik', cat: 'vakterkep', loader: () => import('./usa.js') }),
   lazyTask({ id: 'budapest', name: 'Vaktérkép (Budapest)', hint: '23 kerület és Duna-hidak', cat: 'vakterkep', loader: () => import('./budapest.js') }),
   lazyTask({
     id: 'anatomia',
     name: 'Anatómia',
-    hint: '8 témakör: csontváz, izomzat…',
+    hint: '14 témakör: csontváz, szervrendszerek, sejt…',
     cat: 'eszleles',
     loader: () => import('./anatomia.js'),
     ready: (m, cfg) => m.isAnatomyReady(cfg?.anatomiaTopic || 'mix'),
@@ -257,6 +263,18 @@ export const ICONS = {
     '<path d="M3 16l4.5-7 3.5 4.5 3-4 4 6.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 19.5c2.5-1.2 4.5 1.2 7 0s4.5-1.2 7 0 2.5.6 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   europa:
     '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 7.5c1.5 1 3 .5 4.5 1.5s1 3 3 3.5M7 14c2 .5 3 2 5 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+  afrika:
+    '<path d="M7.5 4.5h6l3.5 3.5-1.5 3 2 3-3.5 6.5h-2.5l-1-6-3-2.5v-4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+  azsia:
+    '<path d="M4 9l4-4 7 1 5 4-2 5-4 2-3.5-2.5-3 3L5 14z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="18.5" cy="17" r="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+  'eszak-amerika':
+    '<path d="M4 5.5l6.5-1.5 6 2-1.5 4.5-4.5 2 1.5 4.5 2.5 2.5-2 1-3-3.5-2.5-5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+  'del-amerika':
+    '<path d="M8 4l6 1.5 4 4-2.5 4.5-3 6-1.5.5-1.5-5.5-2.5-5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+  oceania:
+    '<path d="M4.5 12.5l4-3.5 5 1 1 4.5-4.5 2-4.5-.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M17.5 16l2-2.5M18 7.5h.01M14.5 5.5h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  usa:
+    '<path d="M3.5 7.5h15.5l1.5 3-2 3.5-3.5.5-1.5 3-3-1.5H4.5l-1-4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3.5 18.5h4M9.5 19h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   budapest:
     '<path d="M12.5 3c-.5 4 1.5 7.5 0 11.5s-1.5 4.5-1 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 9h14M5 15h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/>',
   anatomia:

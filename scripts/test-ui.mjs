@@ -159,22 +159,44 @@ try {
   await cdp.send('Page.navigate', { url });
   await Bun.sleep(900);
 
-  // 1) QR-kód, elrendezés (2 fejléc, nincs gap az oldalsáv fölött) és Rajz mód bekapcsolása
+  // 1) QR-kód, elrendezés (2 fejléc, nincs gap az oldalsáv fölött, új bal panel opciók) és Kitöltés mód bekapcsolása
   const layout = await cdp.eval(() => {
     const top = document.querySelector('.topbar--app')?.getBoundingClientRect();
     const panel = document.querySelector('.panel--app')?.getBoundingClientRect();
     const bar = document.querySelector('.sheetbar')?.getBoundingClientRect();
+    const segTexts = [...document.querySelectorAll('.seg--compact label span')].map((el) => el.textContent.trim());
+    const inkBtn = document.getElementById('inkBtn');
+    const fold = document.getElementById('optFold');
+    const closedBefore = fold ? !fold.open : false;
+    fold?.querySelector('summary')?.click();
+    const openedAfter = fold ? fold.open : false;
+    fold?.querySelector('summary')?.click();
     return {
       panelGap: panel && top ? Math.round(panel.top - top.bottom) : -1,
       barGap: bar && top ? Math.round(bar.top - top.bottom) : -1,
       barH: bar ? Math.round(bar.height) : -1,
       hasThirdBar: Boolean(document.querySelector('.preview__bar')),
       hasQr: Boolean(document.querySelector('#previewStage .sheet-foot--qr .sheet-qr__svg')),
+      hasTopPrint: Boolean(document.getElementById('topPrintBtn')),
+      hasAgeSmalls: document.querySelectorAll('.seg--compact small').length > 0,
+      segTexts,
+      inkText: inkBtn?.textContent.trim(),
+      inkInPanel: Boolean(inkBtn?.closest('.panel--app')),
+      inkHasTitle: Boolean(inkBtn?.getAttribute('title')),
+      noInkBanner: !document.getElementById('inkHint'),
+      inkToolsInPanel: Boolean(document.getElementById('inkTools')?.closest('.panel--app')),
+      copyLinkHasTitle: Boolean(document.getElementById('copyLink')?.getAttribute('title')),
+      optFoldOk: closedBefore && openedAfter,
     };
   });
   assert(layout.panelGap === 0, `rés az oldalsáv fölött: ${layout.panelGap}px`);
   assert(layout.barGap === 0 && !layout.hasThirdBar && layout.barH <= 64, `fejléc-elrendezés hibás: ${JSON.stringify(layout)}`);
   assert(layout.hasQr, 'hiányzik a QR-kód a lap láblécéből');
+  assert(!layout.hasTopPrint, 'topPrintBtn még mindig létezik a fejlécben');
+  assert(!layout.hasAgeSmalls && layout.segTexts.join(',') === 'Könnyű,Közepes,Nehéz', `életkor jelölés/szint hibás: ${JSON.stringify(layout.segTexts)}`);
+  assert(layout.inkText === 'Kitöltés' && layout.inkInPanel && layout.inkHasTitle && layout.noInkBanner && layout.inkToolsInPanel, `Kitöltés / eszköz gombok hibásak: ${JSON.stringify(layout)}`);
+  assert(layout.copyLinkHasTitle, 'hiányzik a Link másolása gomb tooltipje');
+  assert(layout.optFoldOk, 'Lapbeállítások chevron összecsukás nem működik');
 
   await cdp.eval(() => { document.getElementById('inkBtn').click(); });
   await Bun.sleep(100);
@@ -576,12 +598,17 @@ try {
   await Bun.sleep(200);
   const optsCheck = await cdp.eval(() => ({
     airyPage: document.querySelector('#previewStage .page')?.classList.contains('page--airy'),
-    hasLevelTag: Boolean(document.querySelector('#previewStage .task__tag')),
+    noLevelOnSheet: !document.querySelector('#previewStage .task__tag')
+      && !/könnyű|közepes|nehéz/i.test(document.querySelector('#previewStage .sheet-brand')?.textContent || ''),
+    hasSheetLogo: Boolean(document.querySelector('#previewStage .sheet-brand__mark'))
+      && (document.querySelector('#previewStage .sheet-brand b')?.textContent === 'Agytornász')
+      && (document.querySelector('.topbar--app .brand__name')?.textContent === 'Agytornász'),
+    itemLvlSaved: document.querySelector('[data-item-level="0"]')?.value === '1',
     hasExport: Boolean(document.getElementById('exportSetsBtn')),
     hasImport: Boolean(document.getElementById('importSetsBtn')),
     urlHasLvl: location.search.includes('?s=z'),
   }));
-  assert(optsCheck.airyPage && optsCheck.hasLevelTag && optsCheck.hasExport && optsCheck.hasImport && optsCheck.urlHasLvl, `új opciók hibásak: ${JSON.stringify(optsCheck)}`);
+  assert(optsCheck.airyPage && optsCheck.noLevelOnSheet && optsCheck.hasSheetLogo && optsCheck.itemLvlSaved && optsCheck.hasExport && optsCheck.hasImport && optsCheck.urlHasLvl, `új opciók hibásak: ${JSON.stringify(optsCheck)}`);
 
   // sudoku közvetlen billentyűzetes számbevitel
   await cdp.send('Page.navigate', {
@@ -914,8 +941,47 @@ try {
     `Új vaktérképek választós módja hibás: ${JSON.stringify(map3ChoiceDone)}`
   );
 
+  // 17) További kontinensek (Afrika, Ázsia, Észak-Amerika, Dél-Amerika, Óceánia) és az USA államai (holvan + választós)
+  const regionKinds = ['afrika', 'azsia', 'eszak-amerika', 'del-amerika', 'oceania', 'usa'];
+  await cdp.send('Page.navigate', {
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: regionKinds, l: 1, a: 0, afm: 'holvan', asm: 'holvan', nam: 'holvan', sam: 'holvan', ocm: 'holvan', usm: 'holvan' }))}`,
+  });
+  await Bun.sleep(900);
+  await cdp.eval(() => {
+    const ink = document.getElementById('inkBtn');
+    if (ink && ink.getAttribute('aria-pressed') !== 'true') ink.click();
+  });
+  await Bun.sleep(150);
+  const regInline = await cdp.eval(() => ['afMode', 'asMode', 'naMode', 'saMode', 'ocMode', 'usMode'].every((id) => Boolean(document.getElementById(id))));
+  assert(regInline, 'Kontinens / USA inline játékmód-választók hiányoznak');
+
+  for (const kind of regionKinds) {
+    for (let ti = 0; ti < 3; ti++) {
+      const pt = await cdp.eval(`() => {
+        const t = document.querySelector('#previewStage [data-kind="${kind}"]');
+        const svg = t.querySelector('svg');
+        const card = t.querySelector('[data-vk-target="${ti}"]');
+        svg.scrollIntoView({ block: 'center' });
+        const p = svg.createSVGPoint();
+        p.x = Number(card.dataset.x);
+        p.y = Number(card.dataset.y);
+        const sp = p.matrixTransform(svg.getScreenCTM());
+        return { x: sp.x, y: sp.y };
+      }`);
+      await cdp.mouseClick(pt.x, pt.y);
+    }
+  }
+  const regDone = await cdp.eval(`() => ({
+    statuses: ${JSON.stringify(regionKinds)}.map((k) => document.querySelector('#previewStage [data-kind="' + k + '"]')?.dataset.taskStatus),
+    prog: document.getElementById('workProgText')?.textContent,
+  })`);
+  assert(
+    regDone.statuses.every((s) => s === 'ok') && regDone.prog?.includes('Minden kész (6/6)'),
+    `Kontinensek/USA holvan kitöltés hibás: ${JSON.stringify(regDone)}`
+  );
+
   ws.close();
-  console.log('UI füstteszt rendben (24 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
+  console.log('UI füstteszt rendben (30 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanulói mód).');
 } finally {
   try { browser?.kill(); } catch {}
   try { preview.kill(); } catch {}

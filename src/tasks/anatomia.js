@@ -1,6 +1,6 @@
-/* Emberi anatómia feladatlap-generátor: 4 témakör (Csontváz, Agy, Emésztőrendszer, Szív),
+/* Emberi anatómia feladatlap-generátor: 14 témakör,
    2 játékmód (Névválasztós, Mutasd meg!), 3 nehézségi szint (magyar → pontosított → latin).
-   Források: Wikimedia Commons (Public Domain), Bioicons / Servier Medical Art (CC BY 3.0). */
+   Források: Wikimedia Commons (PD / CC BY-SA 3.0), Bioicons / Servier (CC BY 3.0) & DBCLS (CC BY 4.0). */
 
 import { ANATOMY_TOPICS, ANATOMY_TOPIC_IDS } from '../data/anat-meta.js';
 import { PIN_COLORS, drawChoiceCardsSVG, drawLocateCardsSVG } from './choice-ui.js';
@@ -15,6 +15,12 @@ const LOADERS = {
   agy: () => import('../data/anat-agy.js'),
   emeszto: () => import('../data/anat-emeszto.js'),
   sziv: () => import('../data/anat-sziv.js'),
+  legzo: () => import('../data/anat-legzo.js'),
+  vese: () => import('../data/anat-vese.js'),
+  fog: () => import('../data/anat-fog.js'),
+  sejt: () => import('../data/anat-sejt.js'),
+  kez: () => import('../data/anat-kez.js'),
+  idegsejt: () => import('../data/anat-idegsejt.js'),
   szem: () => import('../data/anat-szem.js'),
   ful: () => import('../data/anat-ful.js'),
   bor: () => import('../data/anat-bor.js'),
@@ -240,7 +246,7 @@ function buildMutasd(rng, topic, artRaw, level, isColor, uid) {
 export default {
   id: 'anatomia',
   name: 'Anatómia',
-  hint: '8 témakör: csontváz, izomzat…',
+  hint: '14 témakör: csontváz, szervrendszerek, sejt…',
   build(rng, level, opts = {}) {
     const reqMode = ['valasztos', 'mutasd', 'mix'].includes(opts.anatomiaMode)
       ? opts.anatomiaMode

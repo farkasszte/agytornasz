@@ -41,6 +41,12 @@ function cachedUnit(task, job, cfg, side, key) {
     termeszetMode: cfg.termeszetMode || 'mix',
     termeszetLayer: cfg.termeszetLayer || 'teljes',
     europaMode: cfg.europaMode || 'mix',
+    afrikaMode: cfg.afrikaMode || 'mix',
+    azsiaMode: cfg.azsiaMode || 'mix',
+    eszakAmerikaMode: cfg.eszakAmerikaMode || 'mix',
+    delAmerikaMode: cfg.delAmerikaMode || 'mix',
+    oceaniaMode: cfg.oceaniaMode || 'mix',
+    usaMode: cfg.usaMode || 'mix',
     budapestMode: cfg.budapestMode || 'mix',
     anatomiaMode: cfg.anatomiaMode || 'mix',
     anatomiaTopic: cfg.anatomiaTopic || 'mix',
@@ -135,6 +141,12 @@ export function buildSheet(cfg) {
       : (job.id === 'megyei') ? `${cfg.megyeiMode || 'mix'}:${cfg.megyeiCounty || 'mix'}:${cfg.megyeiLayer || 'teljes'}`
       : (job.id === 'termeszet') ? `${cfg.termeszetMode || 'mix'}:${cfg.termeszetLayer || 'teljes'}`
       : (job.id === 'europa') ? (cfg.europaMode || 'mix')
+      : (job.id === 'afrika') ? (cfg.afrikaMode || 'mix')
+      : (job.id === 'azsia') ? (cfg.azsiaMode || 'mix')
+      : (job.id === 'eszak-amerika') ? (cfg.eszakAmerikaMode || 'mix')
+      : (job.id === 'del-amerika') ? (cfg.delAmerikaMode || 'mix')
+      : (job.id === 'oceania') ? (cfg.oceaniaMode || 'mix')
+      : (job.id === 'usa') ? (cfg.usaMode || 'mix')
       : (job.id === 'budapest') ? (cfg.budapestMode || 'mix')
       : (job.id === 'anatomia') ? `${cfg.anatomiaMode || 'mix'}:${cfg.anatomiaTopic || 'mix'}`
       : '';

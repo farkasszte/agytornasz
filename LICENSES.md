@@ -30,10 +30,12 @@ adatokat használnak:
 |---|---|---|---|
 | Lucide (106 ikon, `src/icons.js`) | © Lucide Contributors | ISC | tükörkép, képes, árnyék, számláló |
 | Ország- és megyehatárok, Budapest, tájak (`hu-map.js`, `bp-map.js`, `hu-nature.js`) | OpenStreetMap / geoHungary | ODbL 1.0 | vaktérképek (országos, Budapest, táj és vízrajz) |
-| Folyók, tavak és Európa térképe (`hu-map.js`, `eu-map.js`) | Natural Earth | Public Domain | magyar vízrajz és Európa vaktérkép |
+| Folyók, tavak, kontinensek és USA államai (`hu-map.js`, `eu/af/as/na/sa/oc/us-map.js`) | Natural Earth (50m) | Public Domain | magyar vízrajz, kontinens- és USA-vaktérképek |
 | Járások és településadatok (`src/data/hu-admin.js`) | KSH / `ZoliQua/Praxisterkep` + OpenStreetMap | MIT / ODbL 1.0 | közigazgatás és megyei vaktérkép |
-| Emberi csontváz (`src/data/anat-csontvaz.js`) | Wikimedia Commons / LadyofHats | Public Domain | anatómia (csontváz) |
-| Anatómiai ábrák (`src/data/anat-*.js`: agy, emésztő, szív, izomzat, szem, fül, bőr) | Bioicons / Servier Medical Art (`smart.servier.com`) | CC BY 3.0 | anatómia |
+| Emberi csontváz és állati sejt (`anat-csontvaz.js`, `anat-sejt.js`) | Wikimedia Commons / LadyofHats | Public Domain | anatómia (csontváz, állati sejt) |
+| Anatómiai ábrák (`agy`, `emeszto`, `sziv`, `izomzat`, `legzo`, `fog`, `szem`, `ful`, `bor`) | Bioicons / Servier Medical Art (`smart.servier.com`) | CC BY 3.0 | anatómia |
+| Kéz csontjai (`src/data/anat-kez.js`) | Bioicons / DBCLS TogoTV | CC BY 4.0 | anatómia (kéz csontjai) |
+| Vese és idegsejt (`src/data/anat-vese.js`, `src/data/anat-idegsejt.js`) | Wikimedia Commons / Piotr Michał Jaworski (`KidneyStructures.svg`), User:Dhp1080 (`Neuron.svg`) | CC BY-SA 3.0 | anatómia (vese, idegsejt) |
 
 Az ISC licenc szövege:
 

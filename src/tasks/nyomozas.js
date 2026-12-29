@@ -414,7 +414,7 @@ export default {
         s += text(W / 2, legendY + 22, lines[2], { size: 15, weight: 500, fill: '#454e4b' });
       }
 
-      s += text(W / 2, H - 18, 'Keresd ki a nyomok alapján, mi hová tartozik! (Rajz módban kattintással léptetheted a válaszokat)', { size: 14, fill: '#59625f' });
+      s += text(W / 2, H - 18, 'Keresd ki a nyomok alapján, mi hová tartozik! (Kitöltés módban kattintással léptetheted a válaszokat)', { size: 14, fill: '#59625f' });
       return svgWrap(W, H, s);
     };
 

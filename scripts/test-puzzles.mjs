@@ -16,6 +16,12 @@ import { solveShikaku } from '../src/tasks/shikaku.js';
 import { HU_LAKES, HU_RIVERS } from '../src/data/hu-map.js';
 import { HU_NATURE_RIVERS, HU_NATURE_LAKES, HU_LANDSCAPES } from '../src/data/hu-nature.js';
 import { EU_COUNTRIES } from '../src/data/eu-map.js';
+import { AF_ITEMS } from '../src/data/af-map.js';
+import { AS_ITEMS } from '../src/data/as-map.js';
+import { NA_ITEMS } from '../src/data/na-map.js';
+import { SA_ITEMS } from '../src/data/sa-map.js';
+import { OC_ITEMS } from '../src/data/oc-map.js';
+import { US_ITEMS } from '../src/data/us-map.js';
 import { BP_DISTRICTS, BP_BRIDGES } from '../src/data/bp-map.js';
 import { HU_DISTRICTS, HU_COUNTY_SETTLEMENTS } from '../src/data/hu-admin.js';
 import { COUNTY_NAMES } from '../src/tasks/megyei.js';
@@ -1409,28 +1415,43 @@ for (const id of ['trail', 'trail-letter']) {
   }
 }
 
-/* ── Európa vaktérkép: 3 mód × 3 szint × színezett/ff ── */
+/* ── Európa, további 5 kontinens és az USA 50 állama: 3 mód × 3 szint × színezett/ff ── */
 {
-  if (EU_COUNTRIES.length < 40) fail(`europa: kevés ország (${EU_COUNTRIES.length})`);
-  const euMeta = task('europa');
-  for (const level of [1, 2, 3]) {
-    for (const europaMode of ['orszag-terkep', 'fovaros', 'holvan']) {
-      for (const color of [true, false]) {
-        const b = euMeta.build(new Rng(`eu|${level}|${europaMode}|${color}`), level, { europaMode, color, uid: `eu-${level}-${europaMode}` });
-        const m = b.model;
-        if (m.mode !== europaMode) fail(`europa mód eltér: ${m.mode}`);
-        const html = b.body(false);
-        const ansHtml = b.body(true);
-        if (europaMode === 'holvan') {
-          if (m.targets.length !== 3 || new Set(m.targets.map((t) => t.id)).size !== 3) fail(`europa holvan L${level}: ismétlődő cél`);
-          if (!html.includes('data-vk-zone=')) fail(`europa holvan L${level}: hiányzó data-vk-zone`);
-        } else {
-          if (m.questions.length !== 3 || new Set(m.questions.map((q) => q.target.id)).size !== 3) fail(`europa ${europaMode}: ismétlődő cél`);
-          for (const q of m.questions) if (new Set(q.choices).size !== 4) fail(`europa ${europaMode}: ismétlődő opció`);
-          if ((html.match(/data-vk-choice="/g) || []).length !== 12) fail(`europa ${europaMode}: hibás gombszám`);
-        }
-        for (const out of [html, ansHtml]) {
-          for (const mt of out.matchAll(/ y="([\d.]+)"/g)) if (+mt[1] > 635) fail(`europa ${europaMode} L${level}: kifut y=${mt[1]}`);
+  const regions = [
+    { id: 'europa', optKey: 'europaMode', terkep: 'orszag-terkep', items: EU_COUNTRIES, minItems: 40 },
+    { id: 'afrika', optKey: 'afrikaMode', terkep: 'orszag-terkep', items: AF_ITEMS, minItems: 50 },
+    { id: 'azsia', optKey: 'azsiaMode', terkep: 'orszag-terkep', items: AS_ITEMS, minItems: 45 },
+    { id: 'eszak-amerika', optKey: 'eszakAmerikaMode', terkep: 'orszag-terkep', items: NA_ITEMS, minItems: 20 },
+    { id: 'del-amerika', optKey: 'delAmerikaMode', terkep: 'orszag-terkep', items: SA_ITEMS, minItems: 12 },
+    { id: 'oceania', optKey: 'oceaniaMode', terkep: 'orszag-terkep', items: OC_ITEMS, minItems: 14 },
+    { id: 'usa', optKey: 'usaMode', terkep: 'allam-terkep', items: US_ITEMS, minItems: 50 },
+  ];
+  for (const r of regions) {
+    if (r.items.length < r.minItems) fail(`${r.id}: kevés elem (${r.items.length} < ${r.minItems})`);
+    for (const [, nm, , , cx, cy, capX, capY] of r.items) {
+      if (cx < 8 || cx > 632 || cy < 8 || cy > 552) fail(`${r.id} ${nm}: középpont a kereten kívül (${cx}, ${cy})`);
+      if (capX < 8 || capX > 632 || capY < 8 || capY > 552) fail(`${r.id} ${nm}: főváros a kereten kívül (${capX}, ${capY})`);
+    }
+    const meta = task(r.id);
+    for (const level of [1, 2, 3]) {
+      for (const mode of [r.terkep, 'fovaros', 'holvan']) {
+        for (const color of [true, false]) {
+          const b = meta.build(new Rng(`${r.id}|${level}|${mode}|${color}`), level, { [r.optKey]: mode, color, uid: `${r.id}-${level}-${mode}` });
+          const m = b.model;
+          if (m.mode !== mode) fail(`${r.id} mód eltér: ${m.mode}`);
+          const html = b.body(false);
+          const ansHtml = b.body(true);
+          if (mode === 'holvan') {
+            if (m.targets.length !== 3 || new Set(m.targets.map((t) => t.id)).size !== 3) fail(`${r.id} holvan L${level}: ismétlődő cél`);
+            if (!html.includes('data-vk-zone=')) fail(`${r.id} holvan L${level}: hiányzó data-vk-zone`);
+          } else {
+            if (m.questions.length !== 3 || new Set(m.questions.map((q) => q.target.id)).size !== 3) fail(`${r.id} ${mode}: ismétlődő cél`);
+            for (const q of m.questions) if (new Set(q.choices).size !== 4) fail(`${r.id} ${mode}: ismétlődő opció`);
+            if ((html.match(/data-vk-choice="/g) || []).length !== 12) fail(`${r.id} ${mode}: hibás gombszám`);
+          }
+          for (const out of [html, ansHtml]) {
+            for (const mt of out.matchAll(/ y="([\d.]+)"/g)) if (+mt[1] > 635) fail(`${r.id} ${mode} L${level}: kifut y=${mt[1]}`);
+          }
         }
       }
     }
