@@ -5,7 +5,7 @@ import { Rng } from '../src/rng.js';
 import { ICONS, SIL_SAME } from '../src/icons.js';
 import { pathCrossings } from '../src/route.js';
 import { FAMILY_KEYS } from '../src/tasks/ketkez.js';
-import { buildSheet, sheetHTML } from '../src/sheet.js';
+import { buildSheet, sheetHTML, packPages } from '../src/sheet.js';
 import { solve as solveNonogram } from '../src/tasks/nonogram.js';
 import { solutions as countKereszt } from '../src/tasks/kereszt.js';
 import { solveMagic } from '../src/tasks/buvos.js';
@@ -547,8 +547,23 @@ for (const id of ['trail', 'trail-letter']) {
   if (missing.length) fail(`jelkód saját üzenet: hiányzó betűk a kulcsból (${missing.join('')})`);
 }
 
-/* ── sorrendtartó lapösszeállítás és példányonkénti változat ── */
+/* ── okos lapkitöltés és példányonkénti változat ── */
 {
+  const sCompact = buildSheet({
+    items: [
+      { id: 'szamkereso', v: 0 },
+      { id: 'labirintus', v: 0 },
+      { id: 'sorozat', v: 0 },
+    ],
+    level: 2,
+    seed: 99,
+    head: {},
+  });
+  const compactOrder = sCompact.pages.map((p) => p.map((u) => u.id));
+  if (JSON.stringify(compactOrder) !== '[["szamkereso","sorozat"],["labirintus"]]') {
+    fail(`okos lapkitöltés hibás: ${JSON.stringify(compactOrder)}`);
+  }
+
   const s1 = buildSheet({
     items: [
       { id: 'szamkereso', v: 0 },
@@ -561,8 +576,8 @@ for (const id of ['trail', 'trail-letter']) {
     head: {},
   });
   const order = s1.pages.map((p) => p.map((u) => u.id));
-  if (JSON.stringify(order) !== '[["szamkereso"],["labirintus"],["szamkereso","sorozat"]]') {
-    fail(`sorrendtartó tördelés hibás: ${JSON.stringify(order)}`);
+  if (JSON.stringify(order) !== '[["szamkereso","szamkereso"],["labirintus"],["sorozat"]]') {
+    fail(`lapösszeállítás hibás: ${JSON.stringify(order)}`);
   }
   const s2 = buildSheet({
     items: [
@@ -578,7 +593,7 @@ for (const id of ['trail', 'trail-letter']) {
   if (s1.pages[0][0].body(false) !== s2.pages[0][0].body(false)) {
     fail('példány-újragenerálás: az első számkereső is megváltozott');
   }
-  if (s1.pages[2][0].body(false) === s2.pages[2][0].body(false)) {
+  if (s1.pages[0][1].body(false) === s2.pages[0][1].body(false)) {
     fail('példány-újragenerálás: a második számkereső nem változott');
   }
 }
@@ -1516,6 +1531,14 @@ for (const id of ['trail', 'trail-letter']) {
         }
       }
     }
+  }
+}
+
+/* ── Okos lapkitöltés (üres féloldalak összevonása) ── */
+{
+  const packed = packPages([{ id: 'a', weight: 1 }, { id: 'b', weight: 2 }, { id: 'c', weight: 1 }]);
+  if (packed.length !== 2 || packed[0].map((x) => x.id).join(',') !== 'a,c' || packed[1][0].id !== 'b') {
+    fail(`packPages hibásan csomagolt: ${JSON.stringify(packed)}`);
   }
 }
 

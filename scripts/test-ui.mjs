@@ -1108,7 +1108,7 @@ try {
     localStorage.clear();
     return { workLink: out, studentCheck: st };
   });
-  assert(workLink.includes('&w='), `Megoldás-link nem tartalmaz &w= tokent: ${workLink}`);
+  assert(workLink.includes('&w=c'), `Megoldás-link nem tömörített (&w=c) tokent használ: ${workLink}`);
 
   await cdp.send('Page.navigate', { url: workLink });
   await Bun.sleep(750);
@@ -1144,8 +1144,72 @@ try {
     `Tanári Megoldás-link visszatöltése hiányos: ${JSON.stringify({ studentCheck, teacherReview })}`
   );
 
+  // 19) Kicsinyítés 100% alá + osztályszintű több diák JSON összesítő + név nélküli beadás jelzés
+  const zoomCheck = await cdp.eval(() => {
+    const out = document.getElementById('zoomOut');
+    const fit = document.getElementById('zoomFit');
+    const beforeDisabled = out.disabled;
+    out.click();
+    out.click();
+    const downLbl = document.getElementById('zoomLabel')?.textContent;
+    const fitShown = !fit.hidden;
+    fit.click();
+    const resetLbl = document.getElementById('zoomLabel')?.textContent;
+    return { beforeDisabled, downLbl, fitShown, resetLbl, stillEnabled: !out.disabled };
+  });
+  assert(
+    !zoomCheck.beforeDisabled && zoomCheck.downLbl === '60%' && zoomCheck.fitShown && zoomCheck.resetLbl === '100%' && zoomCheck.stillEnabled,
+    `100% alatti kicsinyítés hibás: ${JSON.stringify(zoomCheck)}`
+  );
+
+  // Több diák JSON betöltése az osztály-összesítőbe
+  await cdp.eval(() => {
+    const s = encodeURIComponent(JSON.stringify({ i: ['kodolt'], a: 1 }));
+    const f1 = new File([JSON.stringify({ app: 'agytornasz', kind: 'work', v: 1, savedAt: '2026-12-29', state: JSON.stringify({ i: ['kodolt'], a: 1 }), head: { name: 'Anna', group: '3.a', date: '2026-12-29' }, inter: { 'kodolt-0-0': ['M'] } })], 'anna.json', { type: 'application/json' });
+    const f2 = new File([JSON.stringify({ app: 'agytornasz', kind: 'work', v: 1, savedAt: '2026-12-29', state: JSON.stringify({ i: ['kodolt'], a: 1 }), head: { name: 'Béla', group: '3.a', date: '2026-12-29' }, inter: { 'kodolt-0-0': [] } })], 'bela.json', { type: 'application/json' });
+    void s;
+    const dt = new DataTransfer();
+    dt.items.add(f1);
+    dt.items.add(f2);
+    const inp = document.getElementById('importSetsFile');
+    inp.dataset.mode = 'batch';
+    inp.files = dt.files;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await Bun.sleep(600);
+  const batchRes = await cdp.eval(() => ({
+    shown: !document.getElementById('classReviewBar')?.hidden,
+    stats: document.getElementById('classSummaryStats')?.textContent || '',
+    rows: document.querySelectorAll('#classTableWrap tbody tr').length,
+    csvBtn: Boolean(document.getElementById('classCsvBtn')),
+  }));
+  assert(
+    batchRes.shown && batchRes.stats.includes('2 tanuló') && batchRes.rows === 2 && batchRes.csvBtn,
+    `Osztály-összesítő hibás: ${JSON.stringify(batchRes)}`
+  );
+  await cdp.eval(() => {
+    document.querySelector('[data-open-batch="1"]')?.click();
+  });
+  await Bun.sleep(250);
+  const openedSecond = await cdp.eval(() => document.getElementById('reviewWho')?.textContent || '');
+  assert(openedSecond.includes('Béla'), `Második diák megnyitása az összesítőből hibás: ${openedSecond}`);
+
+  // Diák név nélküli beadás figyelmeztetése
+  await cdp.send('Page.navigate', { url: classLink });
+  await Bun.sleep(600);
+  const nameGuard = await cdp.eval(async () => {
+    const btn = document.getElementById('copyWorkLinkBtn');
+    btn.click();
+    await new Promise((r) => setTimeout(r, 40));
+    return {
+      btnText: btn.textContent,
+      missingCls: document.querySelector('#previewStage input[data-head="name"]')?.classList.contains('is-missing'),
+    };
+  });
+  assert(nameGuard.btnText === 'Írd be a neved!' && nameGuard.missingCls, `Üres diák-név figyelmeztetés hibás: ${JSON.stringify(nameGuard)}`);
+
   ws.close();
-  console.log('UI füstteszt rendben (30+ feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanár-diák linkes körút).');
+  console.log('UI füstteszt rendben (30+ feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanár-diák linkes körút, kicsinyítés, osztály CSV).');
 } finally {
   try { browser?.kill(); } catch {}
   try { preview.kill(); } catch {}

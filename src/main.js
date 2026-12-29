@@ -181,6 +181,20 @@ function encodeState(s) {
   return packToken(obj);
 }
 
+function toBase64Url(buf) {
+  let bin = '';
+  for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(str) {
+  const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  return buf;
+}
+
 function packToken(obj) {
   const rawJson = JSON.stringify(obj);
   const bytes = new TextEncoder().encode(rawJson);
@@ -189,21 +203,46 @@ function packToken(obj) {
   const buf = new Uint8Array(bytes.length + 1);
   buf[0] = salt;
   for (let i = 0; i < bytes.length; i++) buf[i + 1] = bytes[i] ^ ((prng() * 256) | 0);
-  let bin = '';
-  for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
-  return 'z' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return 'z' + toBase64Url(buf);
 }
 
 function parseStateToken(raw) {
   if (!raw.startsWith('z')) return JSON.parse(raw);
-  const b64 = raw.slice(1).replace(/-/g, '+').replace(/_/g, '/');
-  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
-  const buf = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  const buf = fromBase64Url(raw.slice(1));
   const prng = mulberry32(buf[0] + 1);
   const plain = new Uint8Array(buf.length - 1);
   for (let i = 0; i < plain.length; i++) plain[i] = buf[i + 1] ^ ((prng() * 256) | 0);
   return JSON.parse(new TextDecoder().decode(plain));
+}
+
+async function packWorkToken(obj) {
+  const fallback = packToken(obj);
+  if (typeof CompressionStream !== 'function') return fallback;
+  try {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    const cs = new CompressionStream('deflate-raw');
+    const w = cs.writable.getWriter();
+    w.write(bytes);
+    w.close();
+    const out = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+    const compressed = 'c' + toBase64Url(out);
+    return compressed.length < fallback.length ? compressed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function parseWorkToken(raw) {
+  if (raw.startsWith('c') && typeof DecompressionStream === 'function') {
+    const bytes = fromBase64Url(raw.slice(1));
+    const ds = new DecompressionStream('deflate-raw');
+    const w = ds.writable.getWriter();
+    w.write(bytes);
+    w.close();
+    const text = await new Response(ds.readable).text();
+    return JSON.parse(text);
+  }
+  return parseStateToken(raw);
 }
 
 function downloadJson(filename, data) {
@@ -397,11 +436,11 @@ function decodeState() {
   }
 }
 
-function decodeWorkParam() {
+async function decodeWorkParam() {
   try {
     const raw = new URLSearchParams(location.search).get('w') || '';
     if (!raw) return null;
-    const w = parseStateToken(raw);
+    const w = await parseWorkToken(raw);
     if (!w || typeof w !== 'object') return null;
     return w;
   } catch {
@@ -412,7 +451,7 @@ function decodeWorkParam() {
 const state = decodeState() || structuredClone(DEFAULT);
 const isStudent = new URLSearchParams(location.search).get('m') === 'lap';
 const initialWorkToken = !isStudent ? (new URLSearchParams(location.search).get('w') || '') : '';
-let pendingWork = !isStudent ? decodeWorkParam() : null;
+let pendingWork = !isStudent ? await decodeWorkParam() : null;
 const openedReviewWork = Boolean(pendingWork);
 let reviewWorkMode = openedReviewWork;
 if (pendingWork?.head && typeof pendingWork.head === 'object') {
@@ -853,8 +892,9 @@ function renderSavedSets(note = '') {
       <span class="savedsets__head">Mentett összeállítások</span>
       <div class="savedsets__io">
         <button type="button" class="linkbtn" id="exportSetsBtn" title="Mentett összeállítások (vagy a jelenlegi lap) exportálása JSON fájlba" ${canExport ? '' : 'disabled'}>Export</button>
-        <button type="button" class="linkbtn" id="importSetsBtn" title="Összeállítások importálása JSON fájlból">Import</button>
-        <input type="file" id="importSetsFile" accept="application/json,.json" hidden>
+        <button type="button" class="linkbtn" id="importSetsBtn" title="Összeállítás vagy diák-megoldás (.json) importálása">Import</button>
+        <button type="button" class="linkbtn" id="batchWorkBtn" title="Több diák .json megoldásának egyidejű összesítése és CSV export">Osztály CSV</button>
+        <input type="file" id="importSetsFile" accept="application/json,.json" multiple hidden>
       </div>
     </div>
     <div class="savedsets__form">
@@ -1293,15 +1333,136 @@ function fitAll() {
   document.querySelectorAll('#previewStage .page-stage').forEach((s) => fitStage(s, zoom));
   const lbl = $('zoomLabel');
   if (lbl) lbl.textContent = Math.round(zoom * 100) + '%';
-  if ($('zoomOut')) $('zoomOut').disabled = zoom <= 1;
-  if ($('zoomIn')) $('zoomIn').disabled = zoom >= 2.4;
-  if ($('zoomFit')) $('zoomFit').hidden = zoom <= 1;
+  if ($('zoomOut')) $('zoomOut').disabled = zoom <= 0.41;
+  if ($('zoomIn')) $('zoomIn').disabled = zoom >= 2.39;
+  if ($('zoomFit')) $('zoomFit').hidden = Math.abs(zoom - 1) < 0.01;
 }
 
 function setZoom(z) {
-  zoom = Math.min(2.4, Math.max(1, Math.round(z * 20) / 20));
+  zoom = Math.min(2.4, Math.max(0.4, Math.round(z * 20) / 20));
   fitAll();
   requestAnimationFrame(fitAll);
+}
+
+let classBatch = [];
+let activeBatchIdx = -1;
+
+function openSingleWork(parsed) {
+  if (!parsed || parsed.kind !== 'work' || typeof parsed.state !== 'string') return false;
+  const decoded = decodeStateFromRaw(parsed.state);
+  if (!decoded) return false;
+  Object.assign(state, decoded);
+  if (parsed.head && typeof parsed.head === 'object') {
+    state.head = {
+      name: String(parsed.head.name || '').slice(0, 48),
+      date: String(parsed.head.date || '').slice(0, 48),
+      group: String(parsed.head.group || '').slice(0, 48),
+    };
+  }
+  pendingWork = { head: state.head, inter: parsed.inter || null, ink: parsed.ink || null };
+  reviewWorkMode = true;
+  if ($('printWork')) $('printWork').checked = true;
+  lastGenKey = null;
+  syncForm();
+  render();
+  if (!ink.active) $('inkBtn')?.click();
+  return true;
+}
+
+async function evaluateWorkRecord(parsed) {
+  const decoded = decodeStateFromRaw(parsed.state);
+  if (!decoded) return null;
+  await ensureTasksLoaded(decoded.items.map((it) => it.id), decoded);
+  const head = {
+    name: String(parsed.head?.name || '').slice(0, 48),
+    date: String(parsed.head?.date || '').slice(0, 48),
+    group: String(parsed.head?.group || '').slice(0, 48),
+  };
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-99999px;top:0;width:794px;visibility:hidden;pointer-events:none';
+  host.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(host);
+  try {
+    host.innerHTML = sheetHTML({ ...decoded, answers: false, editable: false, headEditable: false });
+    const ev = new Interactions(host);
+    ev.attach();
+    ev.importState(parsed.inter || {});
+    const sum = ev.getSummary();
+    const inkMap = parsed.ink && typeof parsed.ink === 'object' ? parsed.ink : {};
+    const tasks = [...host.querySelectorAll('.page:not(.page--answer) .task[data-kind]')].map((el) => {
+      const uid = el.dataset.uid || '';
+      const st = el.dataset.taskStatus || '';
+      const title = el.querySelector('.task__title')?.childNodes?.[0]?.textContent?.trim() || el.dataset.kind || '';
+      const hasInk = Boolean(uid && Array.isArray(inkMap[uid]) && inkMap[uid].length);
+      const mark = st === 'ok' ? '✓' : st === 'bad' ? '✕' : (hasInk ? '✎' : '—');
+      const cls = st === 'ok' ? 'is-ok' : st === 'bad' ? 'is-bad' : (hasInk ? 'is-ink' : '');
+      return { title, mark, cls };
+    });
+    const pct = sum.total > 0 ? Math.round((sum.ok / sum.total) * 100) : null;
+    return {
+      raw: parsed,
+      name: head.name || 'Névtelen tanuló',
+      group: head.group || '',
+      date: head.date || parsed.savedAt || '',
+      sum,
+      pct,
+      tasks,
+    };
+  } finally {
+    host.remove();
+  }
+}
+
+function renderClassSummary() {
+  const bar = $('classReviewBar');
+  if (!bar) return;
+  const show = classBatch.length > 0 && !isStudent;
+  bar.hidden = !show;
+  if (!show) return;
+  const graded = classBatch.filter((r) => r.pct != null);
+  const avg = graded.length ? Math.round(graded.reduce((s, r) => s + r.pct, 0) / graded.length) : null;
+  if ($('classSummaryStats')) {
+    $('classSummaryStats').textContent = avg != null
+      ? `${classBatch.length} tanuló · Átlag: ${avg}%`
+      : `${classBatch.length} tanuló`;
+  }
+  const wrap = $('classTableWrap');
+  if (!wrap) return;
+  wrap.innerHTML = `<table class="classtable">
+    <thead><tr><th>Név</th><th>Csoport</th><th>Dátum</th><th>Eredmény</th><th>Feladatok</th><th></th></tr></thead>
+    <tbody>${classBatch.map((r, i) => {
+      const scoreText = r.sum.total > 0
+        ? `${r.sum.ok}/${r.sum.total} (${r.pct}%)${r.sum.mistakes > 0 ? ` · ${r.sum.mistakes} hibás` : ''}`
+        : 'kézi';
+      const chips = r.tasks.map((t, ti) => `<span class="classchip ${t.cls}" title="${escHtml(t.title)}">${ti + 1}. ${t.mark}</span>`).join('');
+      return `<tr class="${i === activeBatchIdx ? 'is-active' : ''}">
+        <td><strong>${escHtml(r.name)}</strong></td>
+        <td>${escHtml(r.group || '—')}</td>
+        <td>${escHtml(r.date || '—')}</td>
+        <td class="classtable__num">${escHtml(scoreText)}</td>
+        <td><div class="classchips">${chips}</div></td>
+        <td><button type="button" class="linkbtn" data-open-batch="${i}">Megnyitás</button></td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
+function buildClassCsv() {
+  if (!classBatch.length) return '';
+  const maxTasks = Math.max(0, ...classBatch.map((r) => r.tasks.length));
+  const cols = ['Név', 'Csoport', 'Dátum', 'Jó', 'Kész', 'Összesen', 'Hibás', 'Százalék (%)'];
+  for (let i = 0; i < maxTasks; i++) {
+    const title = classBatch.find((r) => r.tasks[i]?.title)?.tasks[i].title || `Feladat ${i + 1}`;
+    cols.push(`${i + 1}. ${title}`);
+  }
+  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [cols.map(cell).join(';')];
+  for (const r of classBatch) {
+    const row = [r.name, r.group, r.date, r.sum.ok, r.sum.done, r.sum.total, r.sum.mistakes, r.pct ?? ''];
+    for (let i = 0; i < maxTasks; i++) row.push(r.tasks[i]?.mark || '');
+    lines.push(row.map(cell).join(';'));
+  }
+  return '\uFEFF' + lines.join('\r\n');
 }
 
 /* ── húzással történő átrendezés a sorrendlistában ────────── */
@@ -1426,8 +1587,12 @@ function bind() {
       return;
     }
 
-    if (e.target.id === 'importSetsBtn') {
-      $('importSetsFile')?.click();
+    if (e.target.id === 'importSetsBtn' || e.target.id === 'batchWorkBtn') {
+      const inp = $('importSetsFile');
+      if (inp) {
+        inp.dataset.mode = e.target.id === 'batchWorkBtn' ? 'batch' : '';
+        inp.click();
+      }
       return;
     }
 
@@ -1457,32 +1622,48 @@ function bind() {
   $('controls').addEventListener('change', async (e) => {
     if (e.target.id === 'typeSearch' || e.target.id === 'saveName' || e.target.id === 'tukorKepScale') return;
     if (e.target.id === 'importSetsFile') {
-      const file = e.target.files?.[0];
+      const files = [...(e.target.files || [])];
+      const forceBatch = e.target.dataset.mode === 'batch' || e.target.dataset.mode === 'append';
+      const appendBatch = e.target.dataset.mode === 'append';
+      e.target.dataset.mode = '';
       e.target.value = '';
-      if (!file) return;
+      if (!files.length) return;
       try {
-        const parsed = JSON.parse(await file.text());
+        const parsedFiles = [];
+        for (const f of files) {
+          try {
+            parsedFiles.push(JSON.parse(await f.text()));
+          } catch { /* hibás fájl kihagyása */ }
+        }
+        if (!parsedFiles.length) {
+          renderSavedSets('Érvénytelen vagy hibás JSON fájl.');
+          return;
+        }
+        const workFiles = parsedFiles.filter((p) => p?.kind === 'work' && typeof p.state === 'string');
+        if (workFiles.length > 1 || (forceBatch && workFiles.length >= 1)) {
+          const rows = [];
+          for (const wf of workFiles) {
+            const ev = await evaluateWorkRecord(wf);
+            if (ev) rows.push(ev);
+          }
+          if (!rows.length) {
+            renderSavedSets('Nem található érvényes diák-megoldás.');
+            return;
+          }
+          classBatch = appendBatch ? [...classBatch, ...rows] : rows;
+          classBatch.sort((a, b) => a.name.localeCompare(b.name, 'hu'));
+          activeBatchIdx = 0;
+          openSingleWork(classBatch[0].raw);
+          renderClassSummary();
+          renderSavedSets(`${classBatch.length} diák megoldása összesítve.`);
+          return;
+        }
+        const parsed = parsedFiles[0];
         if (parsed?.kind === 'work' && typeof parsed.state === 'string') {
-          const decoded = decodeStateFromRaw(parsed.state);
-          if (!decoded) {
+          if (!openSingleWork(parsed)) {
             renderSavedSets('Érvénytelen diák-megoldás fájl.');
             return;
           }
-          Object.assign(state, decoded);
-          if (parsed.head && typeof parsed.head === 'object') {
-            state.head = {
-              name: String(parsed.head.name || '').slice(0, 48),
-              date: String(parsed.head.date || '').slice(0, 48),
-              group: String(parsed.head.group || '').slice(0, 48),
-            };
-          }
-          pendingWork = { head: state.head, inter: parsed.inter || null, ink: parsed.ink || null };
-          reviewWorkMode = true;
-          if ($('printWork')) $('printWork').checked = true;
-          lastGenKey = null;
-          syncForm();
-          render();
-          if (!ink.active) $('inkBtn')?.click();
           const who = state.head.name || state.head.group || 'tanuló';
           renderSavedSets(`Megoldás betöltve (${who}).`);
           return;
@@ -1617,6 +1798,9 @@ function bind() {
     const key = inp.dataset.head;
     const val = inp.value;
     state.head[key] = val.trim();
+    if (key === 'name' && state.head.name) {
+      document.querySelectorAll('#previewStage input[data-head="name"]').forEach((el) => el.classList.remove('is-missing'));
+    }
     document.querySelectorAll(`#previewStage input[data-head="${key}"]`).forEach((el) => {
       if (el !== inp) el.value = val;
     });
@@ -1715,25 +1899,84 @@ function bind() {
       ink: w.ink || {},
     });
   };
+  let warnedNoNameUntil = 0;
+  const checkStudentNameReady = (btn) => {
+    if (!isStudent || (state.head?.name || '').trim()) return true;
+    if (Date.now() < warnedNoNameUntil) {
+      warnedNoNameUntil = 0;
+      return true;
+    }
+    warnedNoNameUntil = Date.now() + 6000;
+    const nameInp = document.querySelector('#previewStage input[data-head="name"]');
+    if (nameInp) {
+      nameInp.classList.add('is-missing');
+      nameInp.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      nameInp.focus({ preventScroll: true });
+    }
+    if (btn) {
+      const old = btn.textContent;
+      btn.textContent = 'Írd be a neved!';
+      setTimeout(() => { if (btn.textContent === 'Írd be a neved!') btn.textContent = old; }, 2400);
+    }
+    return false;
+  };
   $('exportWorkBtn')?.addEventListener('click', () => {
-    downloadWorkFile();
     const btn = $('exportWorkBtn');
+    if (!checkStudentNameReady(btn)) return;
+    downloadWorkFile();
     const old = btn.textContent;
     btn.textContent = 'Letöltve';
     setTimeout(() => { btn.textContent = old; }, 1800);
   });
-  $('copyWorkLinkBtn')?.addEventListener('click', () => {
+  $('copyWorkLinkBtn')?.addEventListener('click', async () => {
+    const btn = $('copyWorkLinkBtn');
+    if (!checkStudentNameReady(btn)) return;
     const w = buildWorkPayload();
-    const url = `${location.origin}${location.pathname}?s=${encodeState({ ...state, answers: true })}&w=${packToken(w)}`;
+    const token = await packWorkToken(w);
+    const url = `${location.origin}${location.pathname}?s=${encodeState({ ...state, answers: true })}&w=${token}`;
     if (url.length > 12000) {
       downloadWorkFile();
-      const btn = $('copyWorkLinkBtn');
       const old = btn.textContent;
       btn.textContent = 'Fájl letöltve';
       setTimeout(() => { btn.textContent = old; }, 2000);
       return;
     }
-    copyWithFeedback($('copyWorkLinkBtn'), url);
+    copyWithFeedback(btn, url);
+  });
+
+  $('reviewBatchBtn')?.addEventListener('click', () => {
+    const inp = $('importSetsFile');
+    if (inp) { inp.dataset.mode = 'batch'; inp.click(); }
+  });
+  $('classAddMoreBtn')?.addEventListener('click', () => {
+    const inp = $('importSetsFile');
+    if (inp) { inp.dataset.mode = 'append'; inp.click(); }
+  });
+  $('classCloseBtn')?.addEventListener('click', () => {
+    classBatch = [];
+    activeBatchIdx = -1;
+    renderClassSummary();
+  });
+  $('classCsvBtn')?.addEventListener('click', () => {
+    const csv = buildClassCsv();
+    if (!csv) return;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `osztaly-osszesito-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  $('classTableWrap')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-open-batch]');
+    if (!btn) return;
+    const idx = Number(btn.dataset.openBatch);
+    const rec = classBatch[idx];
+    if (!rec) return;
+    activeBatchIdx = idx;
+    openSingleWork(rec.raw);
+    renderClassSummary();
   });
 
   // nagyítás

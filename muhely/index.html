@@ -184,7 +184,7 @@
             <span class="preview__meta" id="pageInfo">—</span>
             <div class="preview__buttons">
               <div class="zoombar" role="group" aria-label="Nagyítás">
-                <button type="button" class="btn btn--ghost btn--tiny" id="zoomOut" title="Kisebb" disabled>−</button>
+                <button type="button" class="btn btn--ghost btn--tiny" id="zoomOut" title="Kisebb">−</button>
                 <span id="zoomLabel">100%</span>
                 <button type="button" class="btn btn--ghost btn--tiny" id="zoomIn" title="Nagyobb">+</button>
                 <button type="button" class="linkbtn" id="zoomFit" hidden>illesztés</button>
@@ -202,10 +202,25 @@
               </div>
               <div class="reviewbar__stats">
                 <strong class="reviewbar__score" id="reviewScore"></strong>
+                <button type="button" class="btn btn--ghost btn--tiny" id="reviewBatchBtn" title="Több diák .json megoldásának egyidejű összesítése és CSV export">Több diák CSV</button>
                 <button type="button" class="linkbtn" id="reviewClose" title="Összesítő elrejtése">Elrejtés</button>
               </div>
             </div>
             <div class="reviewbar__chips" id="reviewChips"></div>
+          </aside>
+          <aside class="reviewbar classbar" id="classReviewBar" hidden aria-live="polite">
+            <div class="reviewbar__top">
+              <div class="reviewbar__meta">
+                <span class="reviewbar__badge">Osztály-összesítő</span>
+                <strong class="reviewbar__score" id="classSummaryStats"></strong>
+              </div>
+              <div class="reviewbar__stats">
+                <button type="button" class="btn btn--primary btn--sm" id="classCsvBtn">CSV letöltése</button>
+                <button type="button" class="btn btn--ghost btn--sm" id="classAddMoreBtn">+ Fájlok</button>
+                <button type="button" class="linkbtn" id="classCloseBtn">Bezárás</button>
+              </div>
+            </div>
+            <div class="classbar__wrap" id="classTableWrap"></div>
           </aside>
           <div class="page-stack" id="previewStage"></div>
         </div>

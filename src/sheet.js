@@ -102,22 +102,22 @@ export function taskJobs(cfg) {
   return jobs.slice(0, MAX_TASKS);
 }
 
-/* Sorrendtartó tördelés: a fél oldalas feladatok kettesével osztoznak egy lapon,
-   az egész oldalas (weight > 1) mindig külön oldalt kap — a felhasználó
-   sorrendje megmarad. */
+/* Okos lapkitöltés: a fél oldalas (weight <= 1) feladatok az első szabad
+   féloldalra csúsznak be, így az egész oldalas feladatok között sem marad
+   felesleges üres féloldal. */
 export function packPages(items, getWeight = (u) => u.weight) {
   const pages = [];
-  let cur = [];
+  const halfPages = [];
   for (const item of items) {
-    if (getWeight(item) > 1) {
-      if (cur.length) { pages.push(cur); cur = []; }
+    if ((getWeight(item) || 1) > 1) {
       pages.push([item]);
+    } else if (halfPages.length) {
+      pages[halfPages.shift()].push(item);
     } else {
-      cur.push(item);
-      if (cur.length === 2) { pages.push(cur); cur = []; }
+      halfPages.push(pages.length);
+      pages.push([item]);
     }
   }
-  if (cur.length) pages.push(cur);
   return pages;
 }
 
