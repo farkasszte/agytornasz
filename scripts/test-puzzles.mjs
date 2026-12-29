@@ -28,6 +28,7 @@ import { HU_DISTRICTS, HU_COUNTY_SETTLEMENTS } from '../src/data/hu-admin.js';
 import { COUNTY_NAMES } from '../src/tasks/megyei.js';
 import { ANATOMY_TOPIC_IDS } from '../src/data/anat-meta.js';
 import { validCubeViews } from '../src/tasks/kocka.js';
+import { unfoldHoles } from '../src/tasks/hajtogatas.js';
 import { qrMatrix, qrSVG } from '../src/qr.js';
 
 await ensureTasksLoaded(TASK_LIST.map((t) => t.id));
@@ -545,6 +546,33 @@ for (const id of ['trail', 'trail-letter']) {
   if (msg !== 'BOLDOGSZÜLINAPOT') fail(`jelkód saját üzenet: "${msg}" != BOLDOGSZÜLINAPOT`);
   const missing = [...new Set(msg)].filter((ch) => !key.includes(ch));
   if (missing.length) fail(`jelkód saját üzenet: hiányzó betűk a kulcsból (${missing.join('')})`);
+}
+
+/* ── Papírhajtogatás: szimmetrikus lyukak, nincs kicímzett / határon kívüli lyuk ── */
+{
+  const hMeta = task('hajtogatas');
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 8; seed++) {
+      const b = hMeta.build(new Rng(`haj|${level}|${seed}`), level, { color: seed % 2 === 0 });
+      const rows = b.model.rows;
+      if (rows.length !== 2) fail(`hajtogatas L${level}: 2 sor kell (${rows.length})`);
+      for (const row of rows) {
+        if (!row.holes.length) fail(`hajtogatas L${level}: nincs lyuk`);
+        const recomputed = unfoldHoles(row.steps, row.punches);
+        if (JSON.stringify(recomputed) !== JSON.stringify(row.holes)) {
+          fail(`hajtogatas L${level}: visszanyitás eltér (${JSON.stringify(recomputed)} vs ${JSON.stringify(row.holes)})`);
+        }
+        // Legalább annyi kiterített lyuk legyen, ahányat a hajtások száma (2^k) és a vágás indukál
+        if (row.holes.length < row.punches.length * 2) {
+          fail(`hajtogatas L${level}: túl kevés szimmetrikus lyuk (${row.holes.length})`);
+        }
+      }
+      const html = b.body(false);
+      const ans = b.body(true);
+      if ((html.match(/data-fold-cell="/g) || []).length !== 32) fail(`hajtogatas L${level}: 32 kattintható cella kell`);
+      if (ans.includes('data-fold-cell="')) fail(`hajtogatas L${level}: megoldókulcsban ne legyen aktív cella`);
+    }
+  }
 }
 
 /* ── okos lapkitöltés és példányonkénti változat ── */

@@ -32,7 +32,7 @@ bun run preview    # a build ellenőrzése, 3211
 Nincs backend, nincs fiók: minden a böngészőben készül. A látogatottságot
 anonim, süti nélküli Vercel Analytics méri, személyes adat nélkül.
 
-## Feladattípusok (49 db)
+## Feladattípusok (50 db)
 
 | id | név | rövid leírás | súly |
 |---|---|---|---|
@@ -59,6 +59,7 @@ anonim, süti nélküli Vercel Analytics méri, személyes adat nélkül.
 | `sudoku-4` | Mikro sudoku | 4×4, négy mezős dobozok | 1 |
 | `sudoku` | Minisudoku | 6×6, hat mezős dobozok | 1 |
 | `nonogram` | Nonogram | színezd ki a képet | 1 |
+| `hajtogatas` | Papírhajtogatás | kinyitott lyukak helye | 1 |
 | `sudoku-9` | Sudoku | 9×9, kilenc mezős dobozok | 2 |
 | `trail` | Szám–betű vonal | 1 → A → 2 → B … | 1 |
 | `szamkereso` | Számkereső | számsorok a rácsban | 1 |

@@ -1208,8 +1208,37 @@ try {
   });
   assert(nameGuard.btnText === 'Írd be a neved!' && nameGuard.missingCls, `Üres diák-név figyelmeztetés hibás: ${JSON.stringify(nameGuard)}`);
 
+  // 20) Papírhajtogatás (50. feladattípus): valódi egérkattintás a helyes lyukakra + státusz
+  await cdp.send('Page.navigate', {
+    url: `http://127.0.0.1:${PREVIEW_PORT}/muhely/?s=${encodeURIComponent(JSON.stringify({ i: ['hajtogatas'], l: 1, a: 0 }))}&m=lap`,
+  });
+  await Bun.sleep(600);
+  const foldCount = await cdp.eval(() => document.querySelectorAll('#previewStage [data-kind="hajtogatas"] [data-fold-cell][data-ans="1"]').length);
+  assert(foldCount >= 4, `Papírhajtogatás kevés helyes lyukat adott: ${foldCount}`);
+  for (let fi = 0; fi < foldCount; fi++) {
+    const pt = await cdp.eval(`() => {
+      const el = document.querySelectorAll('#previewStage [data-kind="hajtogatas"] [data-fold-cell][data-ans="1"]')[${fi}];
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      return { x, y, hitTag: hit?.tagName, hitCell: hit?.dataset?.foldCell || hit?.className?.baseVal || hit?.className || '' };
+    }`);
+    assert(pt.hitCell && pt.hitCell.includes(','), `Papírhajtogatás elementFromPoint elakadt: ${JSON.stringify(pt)}`);
+    await cdp.mouseClick(pt.x, pt.y);
+  }
+  const foldDone = await cdp.eval(() => ({
+    marks: document.querySelectorAll('#previewStage [data-kind="hajtogatas"] [data-fold-mark]').length,
+    status: document.querySelector('#previewStage [data-kind="hajtogatas"]')?.dataset.taskStatus,
+    prog: document.getElementById('workProgText')?.textContent,
+  }));
+  assert(
+    foldDone.marks === foldCount && foldDone.status === 'ok' && foldDone.prog?.includes('Minden kész (1/1)'),
+    `Papírhajtogatás kitöltés hibás: ${JSON.stringify(foldDone)}`
+  );
+
   ws.close();
-  console.log('UI füstteszt rendben (30+ feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanár-diák linkes körút, kicsinyítés, osztály CSV).');
+  console.log('UI füstteszt rendben (50 feladattípus, QR, helyi mentés, kitöltött nyomtatás, tanár-diák linkes körút, kicsinyítés, osztály CSV, papírhajtogatás).');
 } finally {
   try { browser?.kill(); } catch {}
   try { preview.kill(); } catch {}

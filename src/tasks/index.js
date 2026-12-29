@@ -25,6 +25,7 @@ import szinkez from './szinkez.js';
 import ora from './ora.js';
 import shikaku from './shikaku.js';
 import kocka from './kocka.js';
+import hajtogatas from './hajtogatas.js';
 import kepes from './kepes.js';
 import iranykez from './iranykez.js';
 
@@ -148,6 +149,7 @@ export const TASK_LIST = [
   { ...ora, cat: 'logika', weight: 1 },
   { ...shikaku, cat: 'ter', weight: 1 },
   { ...kocka, cat: 'ter', weight: 1 },
+  { ...hajtogatas, cat: 'ter', weight: 1 },
   { ...kepes, cat: 'eszleles', weight: 1 },
   { ...iranykez, cat: 'mozgas', weight: 1 },
   lazyTask({ id: 'vakterkep', name: 'Vaktérkép (országos)', hint: 'Magyarország 3 játékmódban', cat: 'vakterkep', loader: () => import('./vakterkep.js') }),
@@ -250,6 +252,8 @@ export const ICONS = {
     '<rect x="3" y="3" width="18" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 3v18M3 12h8M11 10h10" stroke="currentColor" stroke-width="1.4"/>',
   kocka:
     '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" stroke="currentColor" stroke-width="1.4"/>',
+  hajtogatas:
+    '<path d="M4 4h11l5 5v11H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 4v5h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="9.5" cy="14" r="1.7" fill="currentColor"/><circle cx="14.5" cy="14" r="1.7" fill="none" stroke="currentColor" stroke-width="1.4"/>',
   kepes:
     '<path d="M4 4h11v5H4zM9 4v16h5V4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 9h5" stroke="currentColor" stroke-width="1.4"/><circle cx="18.5" cy="16.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
   iranykez:

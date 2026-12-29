@@ -122,8 +122,8 @@ export class Interactions {
         c.setAttribute('stroke', 'none');
         c.setAttribute('stroke-width', '0');
       });
-      // nonogram, kakukk, különbség, térkép, színminta, színkéz, shikaku, kockaháló, óra, vaktérkép és jelkód jelölések törlése
-      scope.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover],[data-sk-mark],[data-shikaku-mark],[data-shikaku-preview],[data-kocka-mark],[data-clock-user],[data-vk-pin]').forEach((el) => el.remove());
+      // nonogram, kakukk, különbség, térkép, színminta, színkéz, shikaku, kockaháló, hajtogatás, óra, vaktérkép és jelkód jelölések törlése
+      scope.querySelectorAll('[data-nmark],[data-kakukk-mark],[data-diff-mark],[data-map-mark],[data-sm-mark],[data-sm-hover],[data-sk-mark],[data-shikaku-mark],[data-shikaku-preview],[data-kocka-mark],[data-fold-mark],[data-clock-user],[data-vk-pin]').forEach((el) => el.remove());
       scope.querySelectorAll('.task[data-task-status]').forEach((el) => delete el.dataset.taskStatus);
       scope.querySelectorAll('[data-blank],[data-jblank]').forEach((el) => el.classList.remove('is-peer', 'is-active-blank'));
       scope.querySelectorAll('[data-jblank] i').forEach((el) => {
@@ -188,6 +188,7 @@ export class Interactions {
       else if (kind === 'szinkez' || kind === 'iranykez') this._bimanual(task);
       else if (kind === 'shikaku') this._shikaku(task);
       else if (kind === 'kocka') this._kocka(task);
+      else if (kind === 'hajtogatas') this._hajtogatas(task);
       else if (kind === 'kepes') this._kepes(task);
       else if (kind === 'jelkod') this._jelkod(task);
       else if (kind === 'ora') this._ora(task);
@@ -2204,6 +2205,101 @@ export class Interactions {
         for (const [r, col] of Object.entries(obj)) {
           const el = cards.find((c) => c.dataset.kockaRow === r && c.dataset.kockaCol === String(col));
           if (el) picked.set(r, el);
+        }
+        refresh();
+      }
+    );
+  }
+
+  /* ── papírhajtogatás: kiterített lap lyukainak kijelölése kattintással ── */
+  _hajtogatas(task) {
+    const svg = task.querySelector('svg');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const cells = [...svg.querySelectorAll('[data-fold-cell]')];
+    if (!cells.length) return;
+    const byRow = new Map();
+    for (const c of cells) {
+      const r = c.dataset.foldRow;
+      if (!byRow.has(r)) byRow.set(r, []);
+      byRow.get(r).push(c);
+    }
+    const picked = new Map(); // row -> Set<"r,c">
+    for (const r of byRow.keys()) picked.set(r, new Set());
+
+    const refresh = () => {
+      svg.querySelectorAll('[data-fold-mark]').forEach((el) => el.remove());
+      for (const [r, list] of byRow) {
+        const set = picked.get(r);
+        const targetCount = Number(list[0]?.dataset.targetCount || 0);
+        const complete = targetCount > 0 && set.size >= targetCount;
+        for (const cellKey of set) {
+          const el = list.find((c) => c.dataset.foldCell === cellKey);
+          if (!el) continue;
+          const dot = document.createElementNS(NS, 'circle');
+          dot.setAttribute('cx', el.dataset.cx);
+          dot.setAttribute('cy', el.dataset.cy);
+          dot.setAttribute('r', '12.5');
+          dot.setAttribute('fill', complete ? (el.dataset.ans === '1' ? OK : BAD) : INK);
+          dot.setAttribute('pointer-events', 'none');
+          dot.setAttribute('data-fold-mark', r);
+          svg.appendChild(dot);
+        }
+      }
+    };
+
+    const toggle = (r, cellKey, on) => {
+      const set = picked.get(r);
+      if (!set) return;
+      if (on) set.add(cellKey);
+      else set.delete(cellKey);
+      refresh();
+    };
+
+    this._resetters.push(() => {
+      for (const set of picked.values()) set.clear();
+      refresh();
+    });
+
+    cells.forEach((el) => {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', () => {
+        if (!this.active) return;
+        const r = el.dataset.foldRow;
+        const key = el.dataset.foldCell;
+        const set = picked.get(r);
+        const was = set.has(key);
+        toggle(r, key, !was);
+        this._pushUndo(() => toggle(r, key, was));
+      });
+    });
+
+    this._regStatus(task, () => {
+      let done = true;
+      let ok = true;
+      for (const [r, list] of byRow) {
+        const set = picked.get(r);
+        const targetCount = Number(list[0]?.dataset.targetCount || 0);
+        if (set.size < targetCount) { done = false; ok = false; break; }
+        const rowOk = set.size === targetCount && list.every((c) => set.has(c.dataset.foldCell) === (c.dataset.ans === '1'));
+        if (!rowOk) ok = false;
+      }
+      return { done, ok };
+    });
+
+    this._reg(
+      task,
+      () => {
+        const out = {};
+        for (const [r, set] of picked) if (set.size) out[r] = [...set];
+        return Object.keys(out).length ? out : null;
+      },
+      (obj) => {
+        if (!obj || typeof obj !== 'object') return;
+        for (const [r, set] of picked) {
+          set.clear();
+          const arr = obj[r];
+          if (Array.isArray(arr)) for (const k of arr) set.add(String(k));
         }
         refresh();
       }
